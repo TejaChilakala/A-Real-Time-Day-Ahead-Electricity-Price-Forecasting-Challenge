@@ -88,3 +88,48 @@ def test_fetch_series_and_coverage(monkeypatch, tmp_path):
     # Fehlender Tag wird gemeldet
     df = fp.fetch_series("sdac", "2025-10-27", "2025-10-27", refresh=False)
     assert fp.coverage(df, "2025-10-27", "2025-10-27", "sdac")["days_missing"] == ["2025-10-27"]
+
+
+import fetch_entsoe_load as fl  # noqa: E402
+
+
+def _load_doc(series):
+    """series: list of (business_type, start, end, res, [(pos, qty)])"""
+    body = ""
+    for bt, start, end, res, pts in series:
+        points = "".join(f"<Point><position>{p}</position><quantity>{q}</quantity></Point>" for p, q in pts)
+        body += (f"<TimeSeries><mRID>{bt}</mRID><businessType>{bt}</businessType><curveType>A01</curveType>"
+                 f"<Period><timeInterval><start>{start}</start><end>{end}</end></timeInterval>"
+                 f"<resolution>{res}</resolution>{points}</Period></TimeSeries>")
+    return f'<GL_MarketDocument xmlns="urn:x">{body}</GL_MarketDocument>'
+
+
+def test_load_day_and_week(monkeypatch, tmp_path):
+    day_pts = [(i, 50000 + i) for i in range(1, 101)]  # 26.10.: 25 h = 100 Viertelstunden
+    docs = {
+        "A01": _load_doc([("A04", "2025-10-25T22:00Z", "2025-10-26T23:00Z", "PT15M", day_pts)]),
+        "A31": _load_doc([("A60", "2025-10-25T22:00Z", "2025-10-26T23:00Z", "P1D", [(1, 40000)]),
+                          ("A61", "2025-10-25T22:00Z", "2025-10-26T23:00Z", "P1D", [(1, 60000)])]),
+    }
+    calls = []
+    monkeypatch.setattr(fl, "OUT", tmp_path)
+    monkeypatch.setattr(ea, "get_xml", lambda p: calls.append(p) or docs[p["processType"]])
+
+    day = fl.fetch_series("day_DE_LU", "2025-10-26", "2025-10-26", refresh=False)
+    assert len(day) == 100 and day.load_mw.iloc[0] == 50001
+    cov = fl.coverage(day, "2025-10-26", "2025-10-26")
+    assert cov["days_missing"] == [] and cov["days_incomplete"] == []
+
+    week = fl.fetch_series("week_DE_LU", "2025-10-26", "2025-10-26", refresh=False)
+    assert sorted(week.business_type) == ["A60", "A61"] and set(week.resolution_min) == {1440}
+    cov = fl.coverage(week, "2025-10-26", "2025-10-26")
+    assert cov["days_incomplete"] == [] and set(cov["types"]) == {"A60/1440min", "A61/1440min"}
+
+    assert calls[0]["documentType"] == "A65" and calls[0]["outBiddingZone_Domain"] == ea.AREAS["DE_LU"]
+    assert calls[1]["processType"] == "A31"
+
+
+def test_daily_value_on_23h_day_with_a03():
+    xml = _doc([("2026-03-28T23:00Z", "2026-03-29T22:00Z", "P1D", [(1, 42)])], curve="A03")
+    df = ea.parse_timeseries(xml, "price.amount")
+    assert df.value.tolist() == [42]

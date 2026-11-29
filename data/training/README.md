@@ -6,10 +6,10 @@ Skript unter `scripts/data/` und ein Manifest (Quelle, Parameter, Abrufzeit, Lü
 | Quelle | Variablen | Skript | Ablage | Stand |
 |---|---|---|---|---|
 | ENTSO-E A44 (SDAC, EXAA) | 1, 5 (1b wird daraus berechnet) | `fetch_entsoe_prices.py` | `entsoe/` | Skript fertig, Abruf lokal (API-Key) |
-| ENTSO-E A65 (Lastprognosen) | 2, 3, 4 | – | `entsoe/` | offen |
+| ENTSO-E A65 (Lastprognosen) | 2, 3, 4 | `fetch_entsoe_load.py` | `entsoe/` | Skript fertig, Abruf lokal (API-Key) |
 | JAO Core (MaxBex) | 6 | – | `jao/` | offen |
-| Open-Meteo Single Runs IFS | 14–16d | – | `open_meteo/` | offen |
-| Open-Meteo Ensemble IFS-ENS | 16c | – | `open_meteo/` | offen |
+| ECMWF IFS 00 UTC, Google-Spiegel | 14–16d | `fetch_ifs_google.py` | `ifs_oper/` | Download läuft (ab 01.10.2025) |
+| ECMWF IFS-ENS, Google-Spiegel | 16c | – | – | offen (Umfang zu entscheiden) |
 | Open-Meteo Single Runs ICON-D2 | 7 | – | `open_meteo/` | offen |
 | LSDF ICON-D2 / -EPS (nur KIT-VM) | 8–13 | – | nur Merkmale | offen |
 

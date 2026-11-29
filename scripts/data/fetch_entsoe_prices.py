@@ -6,7 +6,7 @@ getrennt nach classificationSequence. Native Auflösung bleibt erhalten
 (60 min bis 30.09.2025, 15 min ab 01.10.2025 für SDAC).
 
 Aufruf (aus dem Repo-Wurzelverzeichnis):
-    python scripts/data/fetch_entsoe_prices.py                 # 2024-01-01 bis morgen
+    python scripts/data/fetch_entsoe_prices.py                 # 2025-09-20 bis morgen
     python scripts/data/fetch_entsoe_prices.py --start 2025-09-01 --end 2026-11-29
 
 Ablage:
@@ -105,7 +105,7 @@ def coverage(df: pd.DataFrame, start_day: str, end_day: str, name: str) -> dict:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     tomorrow = (pd.Timestamp.now(tz="Europe/Berlin") + pd.Timedelta(days=1)).date().isoformat()
-    p.add_argument("--start", default="2024-01-01", help="erster Liefertag (Berlin), Standard 2024-01-01")
+    p.add_argument("--start", default="2025-09-20", help="erster Liefertag (Berlin), Standard 2025-09-20 (d-7-Lags für 01.10.2025)")
     p.add_argument("--end", default=tomorrow, help="letzter Liefertag (Berlin), Standard morgen")
     p.add_argument("--only", choices=list(SERIES), help="nur eine Reihe")
     p.add_argument("--refresh", action="store_true", help="Roh-XML neu laden")

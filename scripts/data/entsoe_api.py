@@ -112,11 +112,12 @@ def parse_timeseries(text: str | None, value_tag: str) -> pd.DataFrame:
             end = pd.Timestamp(period.findtext("timeInterval/end"))
             res = period.findtext("resolution")
             step = pd.Timedelta(minutes=_RES_MIN[res])
-            n_slots = int((end - start) / step)
             points = {
                 int(p.findtext("position")): float(p.findtext(value_tag))
                 for p in period.iter("Point")
             }
+            # round statt int: P1D/P7D über 23-h-Tage ergibt sonst 0 Slots
+            n_slots = max(round((end - start) / step), max(points, default=0))
             if curve == "A03":
                 last = None
                 for pos in range(1, n_slots + 1):
