@@ -46,3 +46,6 @@ Thumbs.db
 # Credentials
 *.env
 .env
+
+# unfertige Downloads
+/data/training/**/.tmp_*/
