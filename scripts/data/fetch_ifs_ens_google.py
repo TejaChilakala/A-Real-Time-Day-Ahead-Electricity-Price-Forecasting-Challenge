@@ -1,6 +1,6 @@
 """Variable 16c: IFS-Ensemble (enfo, 00 UTC, 0,25°) aus dem Google-Spiegel als Flächenmittel je Mitglied.
 
-Je Lauf werden für die 50 gestörten Mitglieder (type pf) die Felder 100u, 100v und ssrd
+Je Lauf werden für die 50 gestörten Mitglieder (type pf) die Felder 100u, 100v, ssrd und 2t
 der Schritte 48–96 h (alle 6 h) per Byte-Bereich geladen, im Speicher auf den Ausschnitt
 46–57° N / 3–17° O zugeschnitten und sofort zu Regionsmitteln verdichtet
 (scripts/data/regions.py: Eisers Cluster c1/c5/c25 sowie Offshore N1, N2, N3, O,
@@ -8,6 +8,7 @@ leistungsgewichtet an den Parkstandorten). Gitterfelder werden nicht gespeichert
 
     wind100 = Mittel über die Region von sqrt(100u² + 100v²)  [m/s]  (Betrag je Zelle vor dem Mitteln)
     ssrd    = Mittel über die Region, seit Laufstart aufsummiert [J/m²]
+    t2m     = Mittel über die Region [K]; für Temperatur die Regionen pop_c1/c5/c25 (bevölkerungsgewichtet)
 
 Die Streuung (Standardabweichung über die Mitglieder) wird erst bei der Merkmalsbildung berechnet.
 
@@ -45,7 +46,7 @@ import regions  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_OUT = REPO / "data" / "training" / "ifs_enfo_regions"
-PARAMS = ("100u", "100v", "ssrd")
+PARAMS = ("100u", "100v", "ssrd", "2t")
 DEFAULT_STEPS = list(range(48, 97, 6))
 
 
@@ -119,18 +120,21 @@ def fetch_run(run: pd.Timestamp, out: Path, steps: list[int], n_members: int, po
     wstack = np.stack([W[n] for n in names])  # region, lat, lon
     wind = np.full((len(names), len(members), len(steps)), np.nan, dtype="float32")
     ssrd = np.full_like(wind, np.nan)
+    t2m = np.full_like(wind, np.nan)
     missing = []
     for mi, mem in enumerate(members):
         for si, step in enumerate(steps):
-            u, v, s = (fields.get((p, mem, step)) for p in PARAMS)
-            if u is None or v is None or s is None:
+            u, v, s, t = (fields.get((p, mem, step)) for p in PARAMS)
+            if u is None or v is None or s is None or t is None:
                 missing.append(f"m{mem}/{step}h")
                 continue
             wind[:, mi, si] = np.tensordot(wstack, np.hypot(u, v), axes=([1, 2], [0, 1]))
             ssrd[:, mi, si] = np.tensordot(wstack, s, axes=([1, 2], [0, 1]))
+            t2m[:, mi, si] = np.tensordot(wstack, t, axes=([1, 2], [0, 1]))
     ds = xr.Dataset(
         {"wind100": (("region", "member", "step"), wind, {"units": "m s-1", "long_name": "Regionsmittel von sqrt(100u²+100v²)"}),
-         "ssrd": (("region", "member", "step"), ssrd, {"units": "J m-2", "long_name": "Regionsmittel ssrd, seit Laufstart aufsummiert"})},
+         "ssrd": (("region", "member", "step"), ssrd, {"units": "J m-2", "long_name": "Regionsmittel ssrd, seit Laufstart aufsummiert"}),
+         "t2m": (("region", "member", "step"), t2m, {"units": "K", "long_name": "Regionsmittel Temperatur 2 m (pop_* = bevölkerungsgewichtet)"})},
         coords={"region": names, "member": members, "step": steps,
                 "time": run.tz_localize(None),
                 "valid_time": ("step", [run.tz_localize(None) + pd.Timedelta(hours=s) for s in steps])},
@@ -144,7 +148,7 @@ def fetch_run(run: pd.Timestamp, out: Path, steps: list[int], n_members: int, po
     fd, tmp = tempfile.mkstemp(suffix=".nc", dir=path.parent)
     os.close(fd)
     try:
-        ds.to_netcdf(tmp, engine="h5netcdf", encoding={v: {"zlib": True, "complevel": 4} for v in ("wind100", "ssrd")})
+        ds.to_netcdf(tmp, engine="h5netcdf", encoding={v: {"zlib": True, "complevel": 4} for v in ("wind100", "ssrd", "t2m")})
         os.replace(tmp, path)
     finally:
         Path(tmp).unlink(missing_ok=True)
@@ -163,6 +167,8 @@ def main() -> None:
     p.add_argument("--runs-parallel", type=int, default=2)
     p.add_argument("--fields-parallel", type=int, default=12)
     a = p.parse_args()
+    if not regions.POPULATION_FILE.exists():
+        raise SystemExit(f"Bevölkerungsraster fehlt: {regions.POPULATION_FILE} (regions.prepare_population)")
     runs = list(pd.date_range(a.start, a.end, freq="D", tz="UTC"))
     t0 = time.time()
     with ThreadPoolExecutor(a.fields_parallel) as fpool, ThreadPoolExecutor(a.runs_parallel) as rpool:

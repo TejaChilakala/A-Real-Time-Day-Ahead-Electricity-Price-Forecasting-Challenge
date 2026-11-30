@@ -10,6 +10,13 @@ N3 Nordsee fern, O Ostsee, jeweils als leistungsgewichtetes Mittel an den
 Parkstandorten (Zelle des Parks, Gewicht = Nennleistung in MW). Stichtag 30.11.2026:
 Parks "in Betrieb" oder "in Teilbetrieb" laut Wikipedia-Liste der deutschen
 Offshore-Windparks (abgerufen 30.11.2026), volle Nennleistung, Gewichte fest über alle Tage.
+
+Bevölkerungsgewichtet (für Temperatur), Regionen pop_c{1,5,25}_NN: Gewicht einer
+0,25°-Zelle = Einwohner (Zensus 2022, 1-km-Gitter), die in dieser Zelle und im
+jeweiligen Cluster wohnen. Jede 1-km-Zelle wird dem nächsten Cluster-Punkt (0,02°)
+zugeordnet; Zellen ohne Cluster-Punkt in der Nähe (Ausland) zählen nicht.
+Eingabe: data/training/regions/zensus2022_population_1km.parquet (lat, lon, population),
+erzeugt mit prepare_population().
 """
 
 from __future__ import annotations
@@ -21,6 +28,7 @@ import pandas as pd
 
 REPO = Path(__file__).resolve().parents[2]
 GRID_STEP = 0.25
+POPULATION_FILE = REPO / "data" / "training" / "regions" / "zensus2022_population_1km.parquet"
 
 # name: (region, MW, lat, lon)  –  Stichtag 30.11.2026
 OFFSHORE_FARMS = [
@@ -82,6 +90,8 @@ def region_weights(lat: np.ndarray, lon: np.ndarray) -> dict[str, np.ndarray]:
             m = (pts.cluster_id == cid).to_numpy()
             np.add.at(w, (il[m], jl[m]), 1.0)
             weights[f"c{c}_{int(cid):02d}"] = w / w.sum()
+    if POPULATION_FILE.exists():
+        weights.update(population_weights(lat, lon))
     farms = pd.DataFrame(OFFSHORE_FARMS, columns=["name", "region", "mw", "lat", "lon"])
     for region, g in farms.groupby("region"):
         w = np.zeros((len(lat), len(lon)))
@@ -97,3 +107,48 @@ def weights_table(lat: np.ndarray, lon: np.ndarray) -> pd.DataFrame:
         i, j = np.nonzero(w)
         rows.append(pd.DataFrame({"region": name, "latitude": lat[i], "longitude": lon[j], "weight": w[i, j]}))
     return pd.concat(rows, ignore_index=True)
+
+
+def prepare_population(csv_path: Path) -> pd.DataFrame:
+    """Zensus-2022-CSV (1-km-Gitter, ETRS89-LAEA-Mittelpunkte) -> lat/lon/population, gespeichert als Parquet."""
+    from pyproj import Transformer
+
+    raw = pd.read_csv(csv_path, sep=None, engine="python", encoding="latin-1", dtype=str)
+    cols = {c.lower(): c for c in raw.columns}
+    x = next(cols[c] for c in cols if c.startswith("x_mp"))
+    y = next(cols[c] for c in cols if c.startswith("y_mp"))
+    pop = next(cols[c] for c in cols if "einwohner" in c)
+    df = pd.DataFrame({
+        "x": pd.to_numeric(raw[x], errors="coerce"),
+        "y": pd.to_numeric(raw[y], errors="coerce"),
+        # geheim gehaltene Werte ("-", "–") werden als 0 gezählt
+        "population": pd.to_numeric(raw[pop].str.replace(r"[^0-9]", "", regex=True), errors="coerce").fillna(0),
+    }).dropna(subset=["x", "y"])
+    lon, lat = Transformer.from_crs(3035, 4326, always_xy=True).transform(df.x.to_numpy(), df.y.to_numpy())
+    out = pd.DataFrame({"lat": lat, "lon": lon, "population": df.population.to_numpy()})
+    out = out[out.population > 0].reset_index(drop=True)
+    POPULATION_FILE.parent.mkdir(parents=True, exist_ok=True)
+    out.to_parquet(POPULATION_FILE, index=False)
+    return out
+
+
+def population_weights(lat: np.ndarray, lon: np.ndarray, max_dist_deg: float = 0.03) -> dict[str, np.ndarray]:
+    """Population-weighted cell weights per cluster (pop_c{1,5,25}_NN); each sums to 1."""
+    from scipy.spatial import cKDTree
+
+    pop = pd.read_parquet(POPULATION_FILE)
+    weights: dict[str, np.ndarray] = {}
+    for c in (1, 5, 25):
+        pts = pd.read_parquet(REPO / "data" / "clustering" / f"icon_d2_clustering_c{c}.parquet")
+        dist, idx = cKDTree(pts[["lat", "lon"]].to_numpy()).query(pop[["lat", "lon"]].to_numpy())
+        ok = dist <= max_dist_deg
+        cid = pts.cluster_id.to_numpy()[idx[ok]]
+        il = _cell_index(pop.lat.to_numpy()[ok], lat)
+        jl = _cell_index(pop.lon.to_numpy()[ok], lon)
+        p = pop.population.to_numpy()[ok]
+        for k in sorted(np.unique(cid)):
+            w = np.zeros((len(lat), len(lon)))
+            m = cid == k
+            np.add.at(w, (il[m], jl[m]), p[m])
+            weights[f"pop_c{c}_{int(k):02d}"] = w / w.sum()
+    return weights
