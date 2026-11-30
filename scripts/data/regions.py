@@ -6,12 +6,10 @@ Cluster = Anzahl der Cluster-Punkte, die in diese Zelle fallen (Flächenanteil).
 Randzellen zählen also nur anteilig.
 
 Offshore (Entscheidung 30.11.2026): N1 Borkum/Norderney, N2 Helgoland/Amrum/Sylt,
-N3 Nordsee fern, O Ostsee. Zwei Varianten je Region:
-  *_cap : leistungsgewichtetes Mittel an den Parkstandorten (Zelle des Parks,
-          Gewicht = Nennleistung in MW). Stichtag 30.11.2026: Parks "in Betrieb"
-          oder "in Teilbetrieb" laut Wikipedia-Liste der deutschen Offshore-Windparks
-          (abgerufen 30.11.2026), volle Nennleistung, Gewichte fest über alle Tage.
-  *_box : einfaches Mittel über alle Zellen eines Rechtecks um die Parkgruppe.
+N3 Nordsee fern, O Ostsee, jeweils als leistungsgewichtetes Mittel an den
+Parkstandorten (Zelle des Parks, Gewicht = Nennleistung in MW). Stichtag 30.11.2026:
+Parks "in Betrieb" oder "in Teilbetrieb" laut Wikipedia-Liste der deutschen
+Offshore-Windparks (abgerufen 30.11.2026), volle Nennleistung, Gewichte fest über alle Tage.
 """
 
 from __future__ import annotations
@@ -64,16 +62,6 @@ OFFSHORE_FARMS = [
     ("Windanker", "O", 315, 54.906, 14.005),  # Teilbetrieb 2026
 ]
 
-# Rechtecke um die Hauptgruppen (lat_min, lat_max, lon_min, lon_max), auf 0,25° gerastert.
-# Nordergründe (Jade-Mündung) liegt außerhalb von N2_box und zählt nur in N2_cap.
-OFFSHORE_BOXES = {
-    "N1": (53.50, 54.25, 6.00, 7.25),
-    "N2": (54.25, 55.25, 6.75, 8.00),
-    "N3": (54.25, 54.75, 5.50, 6.50),
-    "O": (54.50, 55.00, 12.50, 14.25),
-}
-
-
 def _cell_index(values: np.ndarray, axis: np.ndarray) -> np.ndarray:
     """Index of the nearest grid coordinate on a regular axis (ascending or descending)."""
     return np.abs(values[:, None] - axis[None, :]).argmin(axis=1)
@@ -98,10 +86,7 @@ def region_weights(lat: np.ndarray, lon: np.ndarray) -> dict[str, np.ndarray]:
     for region, g in farms.groupby("region"):
         w = np.zeros((len(lat), len(lon)))
         np.add.at(w, (_cell_index(g.lat.to_numpy(), lat), _cell_index(g.lon.to_numpy(), lon)), g.mw.to_numpy())
-        weights[f"{region}_cap"] = w / w.sum()
-        a, b, c0, d = OFFSHORE_BOXES[region]
-        box = np.outer((lat >= a) & (lat <= b), (lon >= c0) & (lon <= d)).astype(float)
-        weights[f"{region}_box"] = box / box.sum()
+        weights[region] = w / w.sum()
     return weights
 
 

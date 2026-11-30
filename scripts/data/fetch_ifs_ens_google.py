@@ -3,8 +3,8 @@
 Je Lauf werden für die 50 gestörten Mitglieder (type pf) die Felder 100u, 100v und ssrd
 der Schritte 48–96 h (alle 6 h) per Byte-Bereich geladen, im Speicher auf den Ausschnitt
 46–57° N / 3–17° O zugeschnitten und sofort zu Regionsmitteln verdichtet
-(scripts/data/regions.py: Eisers Cluster c1/c5/c25 sowie Offshore N1, N2, N3, O jeweils
-leistungsgewichtet (_cap) und als Rechteck (_box)). Gitterfelder werden nicht gespeichert.
+(scripts/data/regions.py: Eisers Cluster c1/c5/c25 sowie Offshore N1, N2, N3, O,
+leistungsgewichtet an den Parkstandorten). Gitterfelder werden nicht gespeichert.
 
     wind100 = Mittel über die Region von sqrt(100u² + 100v²)  [m/s]  (Betrag je Zelle vor dem Mitteln)
     ssrd    = Mittel über die Region, seit Laufstart aufsummiert [J/m²]
@@ -135,7 +135,7 @@ def fetch_run(run: pd.Timestamp, out: Path, steps: list[int], n_members: int, po
                 "time": run.tz_localize(None),
                 "valid_time": ("step", [run.tz_localize(None) + pd.Timedelta(hours=s) for s in steps])},
         attrs={"source": "ECMWF Open Data, IFS enfo 0p25, type pf; Google-Spiegel (Fallback AWS)",
-               "regions": "scripts/data/regions.py (c1/c5/c25 Eiser-Cluster; Offshore N1,N2,N3,O _cap/_box, Stichtag 30.11.2026)",
+               "regions": "scripts/data/regions.py (c1/c5/c25 Eiser-Cluster; Offshore N1,N2,N3,O leistungsgewichtet, Stichtag 30.11.2026)",
                "available_at": json.dumps({str(k): v.astimezone(timezone.utc).isoformat(timespec="seconds") for k, v in sorted(lastmod.items())}),
                "missing_fields": json.dumps(missing),
                "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
