@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Evaluate completed forecasts and generate the paper tables and figures.
+"""Evaluate completed forecasts (point and SQRA metrics).
 
 This post-processing runner is intentionally separate from
 ``run_full_experiment.py``.  By default it never fits a LEAR or SQRA model
@@ -25,13 +25,8 @@ from experiment_manifest import SQRA_RUNS, lear_runs
 
 
 REPO_ROOT = Path(__file__).resolve().parent
-VALID_STAGES = ("evaluation", "plots")
-PLOT_SCRIPTS = (
-    "generate_mae_tables.py",
-    "generate_comptime_tables.py",
-    "plot_prob_forecast_example.py",
-    "plot_exaa_epex_correlation.py",
-)
+# The paper plot stage was removed together with visualization/ (see git history).
+VALID_STAGES = ("evaluation",)
 POINT_FORECAST_COLUMNS = frozenset(("delivery_date", "mtu", "y_pred", "y_true"))
 SQRA_FORECAST_COLUMNS = frozenset(
     (
@@ -210,54 +205,13 @@ def _sqra_forecast_requirements(config: ExperimentConfig) -> list[CsvRequirement
     ]
 
 
-def _runtime_requirements(config: ExperimentConfig) -> list[CsvRequirement]:
-    runtime_columns = frozenset(("forecast_day",))
-    requirements = [
-        CsvRequirement(
-            f"point runtime {run.name}",
-            run.output_dir(config.results_root) / "runtime.csv",
-            runtime_columns,
-        )
-        for run in lear_runs()
-    ]
-    requirements.extend(
-        CsvRequirement(
-            f"SQRA runtime {name}",
-            run.output_dir(config.results_root) / "runtime.csv",
-            runtime_columns,
-        )
-        for name, run in SQRA_RUNS.items()
-    )
-    return requirements
-
-
-def _price_requirements(config: ExperimentConfig) -> list[CsvRequirement]:
-    return [
-        CsvRequirement(
-            "EPEX DE-LU price cache",
-            config.entsoe_price_cache_dir / "prices_da.csv",
-            frozenset(("price_da",)),
-        ),
-        CsvRequirement(
-            "EXAA price cache",
-            config.exaa_price_cache_dir / "prices_exaa.csv",
-            frozenset(("price_exaa",)),
-        ),
-    ]
-
-
 def _requirements(config: ExperimentConfig, stages: set[str]) -> list[CsvRequirement]:
     requirements: list[CsvRequirement] = []
     if "evaluation" in stages:
         requirements.extend(_point_forecast_requirements(config))
         requirements.extend(_sqra_forecast_requirements(config))
-    if "plots" in stages:
-        requirements.extend(_point_forecast_requirements(config))
-        requirements.extend(_sqra_forecast_requirements(config))
-        requirements.extend(_runtime_requirements(config))
-        requirements.extend(_price_requirements(config))
 
-    # Evaluation and plots share most inputs.  Validate each physical file once.
+    # Validate each physical file once.
     unique: dict[Path, CsvRequirement] = {}
     for requirement in requirements:
         existing = unique.get(requirement.path)
@@ -358,27 +312,6 @@ def _anc_outputs_exist(config: ExperimentConfig) -> bool:
     )
 
 
-def _plot_scripts(
-    config: ExperimentConfig,
-    *,
-    include_anc: bool = False,
-) -> list[str]:
-    scripts = list(PLOT_SCRIPTS)
-    if include_anc or _anc_outputs_exist(config):
-        scripts.append("plot_anc_bar.py")
-    return scripts
-
-
-def _run_plots(config: ExperimentConfig) -> None:
-    for script in _plot_scripts(config):
-        _run_logged_command(
-            [_execution_python(), REPO_ROOT / "visualization" / script],
-            config,
-            stage="plots",
-            name=Path(script).stem,
-        )
-
-
 def _parse_stages(value: str, parser: argparse.ArgumentParser) -> set[str]:
     stages = {part.strip().lower() for part in value.split(",") if part.strip()}
     if not stages:
@@ -393,8 +326,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--stages",
-        default="evaluation,plots",
-        help="Comma-separated post-processing stages: evaluation,plots",
+        default="evaluation",
+        help="Comma-separated post-processing stages: evaluation",
     )
     parser.add_argument(
         "--preflight",
@@ -411,7 +344,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         action="store_true",
         help=(
             "Run both ERA5 C=5, D=112 ANC variants before the selected "
-            "evaluation/plot stages."
+            "evaluation stage."
         ),
     )
     args = parser.parse_args(argv)
@@ -426,9 +359,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print("ANC   ERA5 C=5 D=112 fundamental + EXAA-enriched")
         if "evaluation" in stages:
             print("EVAL  28 point models + 6 SQRA models")
-        if "plots" in stages:
-            for script in _plot_scripts(config, include_anc=args.anc):
-                print(f"PLOT  visualization/{script}")
         return 0
 
     errors = _preflight(config, stages, include_anc=args.anc)
@@ -447,8 +377,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         _run_anc(config)
     if "evaluation" in stages:
         _run_evaluation(config)
-    if "plots" in stages:
-        _run_plots(config)
     return 0
 
 
