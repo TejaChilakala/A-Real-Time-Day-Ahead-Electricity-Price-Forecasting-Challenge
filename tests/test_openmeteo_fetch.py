@@ -35,3 +35,8 @@ def test_find_start_binary_search(monkeypatch):
     monkeypatch.setattr(om, "available", lambda run, pts: calls.append(run) or run.normalize() >= first)
     got = om.find_start(pd.Timestamp("2025-10-01", tz="UTC"), pd.Timestamp("2026-04-05", tz="UTC"), None)
     assert got == first and len(calls) <= 10
+
+
+def test_is_empty():
+    assert om.is_empty([{"hourly": {"wind_speed_120m": [None, None]}}, {"hourly": {"wind_speed_120m": [None]}}])
+    assert not om.is_empty([{"hourly": {"wind_speed_120m": [None, 3.0]}}])

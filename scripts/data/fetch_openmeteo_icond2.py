@@ -112,6 +112,12 @@ def find_start(lo: pd.Timestamp, hi: pd.Timestamp, pts: pd.DataFrame) -> pd.Time
     return hi
 
 
+def is_empty(doc: dict | list) -> bool:
+    """True, wenn die Antwort keinen einzigen Windwert enthält (Lauf fehlt im Open-Meteo-Archiv)."""
+    docs = doc if isinstance(doc, list) else [doc]
+    return all(v is None for d in docs for v in d.get("hourly", {}).get("wind_speed_120m", []))
+
+
 def to_frame(doc: dict | list, run: pd.Timestamp, pts: pd.DataFrame) -> pd.DataFrame:
     """Antwort (eine Liste je Punkt) → lange Tabelle run_utc, point, timestamp_utc, wind_speed_120m."""
     docs = doc if isinstance(doc, list) else [doc]
@@ -147,6 +153,18 @@ def main() -> None:
             print(f"erster verfügbarer Tag bei Open-Meteo: {start:%Y-%m-%d}", flush=True)
 
         runs = [d + pd.Timedelta(hours=h) for d in pd.date_range(start, pd.Timestamp(a.end, tz="UTC"), freq="D") for h in RUNS]
+        # Gespeicherte, aber leere Läufe einmal neu anfragen; danach als runs_empty führen.
+        empty = set(manifest.get("runs_empty", []))
+        retry = []
+        for f in sorted((OUT / "raw").glob("*.json.gz")):
+            tag = f.name[:11]
+            if tag not in empty and tag not in manifest.get("runs_retried", []) \
+                    and is_empty(json.loads(gzip.decompress(f.read_bytes()))):
+                retry.append(tag)
+                f.unlink()
+        if retry:
+            print(f"leere Läufe, werden einmal neu angefragt: {retry}", flush=True)
+            manifest["runs_retried"] = sorted(set(manifest.get("runs_retried", [])) | set(retry))
         todo = [r for r in runs if not (OUT / "raw" / f"{r:%Y%m%d_%H}.json.gz").exists()
                 and r.strftime("%Y%m%d_%H") not in manifest.get("runs_not_available", [])]
         print(f"{len(runs)} Läufe {start:%Y-%m-%d} bis {a.end}, davon offen {len(todo)} "
@@ -160,7 +178,16 @@ def main() -> None:
                 path = OUT / "raw" / f"{run:%Y%m%d_%H}.json.gz"
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(gzip.compress(json.dumps(doc).encode()))
-                print(f"[{i}/{len(todo)}] {run:%Y-%m-%d %H} UTC: ok", flush=True)
+                tag = run.strftime("%Y%m%d_%H")
+                if is_empty(doc):
+                    if tag in manifest.get("runs_retried", []):
+                        manifest["runs_empty"] = sorted(set(manifest.get("runs_empty", [])) | {tag})
+                    else:  # beim nächsten Start einmal neu versuchen
+                        path.unlink()
+                        manifest["runs_retried"] = sorted(set(manifest.get("runs_retried", [])) | {tag})
+                    print(f"[{i}/{len(todo)}] {run:%Y-%m-%d %H} UTC: leer (fehlt im Open-Meteo-Archiv)", flush=True)
+                else:
+                    print(f"[{i}/{len(todo)}] {run:%Y-%m-%d %H} UTC: ok", flush=True)
             time.sleep(PAUSE_S)
     except DailyLimit as exc:
         print(f"Tageslimit erreicht ({exc}). Morgen denselben Befehl erneut starten.", flush=True)
@@ -179,6 +206,9 @@ def main() -> None:
             "points": f"{len(pts)} (c25-Schwerpunkte + Offshore N1,N2,N3,O), points.csv",
             "runs_utc": list(RUNS), "forecast_hours": HOURS,
             "runs_downloaded": len(files), "rows": len(df), "missing_values": n_nan,
+            "note_runs_empty": "Läufe in runs_empty fehlen im Open-Meteo-Archiv (alle Werte leer, Neuversuch erfolglos). "
+                               "Merkmalsbildung: nächstälteren der Läufe 03/06/09 UTC nehmen; fehlt 03 UTC, "
+                               "Liefertag bei den Cut-offs D-1 07:00/08:00 weglassen.",
             "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         })
         manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
