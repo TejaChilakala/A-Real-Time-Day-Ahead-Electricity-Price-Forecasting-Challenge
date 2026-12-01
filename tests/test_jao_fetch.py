@@ -14,7 +14,7 @@ import fetch_jao_maxbex as fj  # noqa: E402
 def test_day_bounds_and_mtus_dst():
     assert fj.day_bounds("2025-10-26") == ("2025-10-25T22:00:00.000Z", "2025-10-26T23:00:00.000Z")
     assert fj.day_bounds("2026-01-15") == ("2026-01-14T23:00:00.000Z", "2026-01-15T23:00:00.000Z")
-    assert [fj.expected_mtus(d) for d in ("2025-10-26", "2026-03-29", "2026-01-15")] == [100, 92, 96]
+    assert [fj.expected_mtus(d) for d in ("2025-10-26", "2026-03-29", "2026-01-15")] == [25, 23, 24]
 
 
 def test_to_frame_maxbex_columns():

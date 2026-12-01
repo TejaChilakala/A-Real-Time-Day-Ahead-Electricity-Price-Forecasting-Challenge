@@ -1,9 +1,9 @@
 """Variable 6: Core Flow-Based Day-Ahead aus dem JAO Publication Tool (ohne API-Schlüssel).
 
 Lädt je Liefertag (Europe/Berlin) zwei Endpunkte:
-    maxExchanges  MaxBex je Zonenpaar (z. B. DE>AT, FR>DE) je Viertelstunde [MW]
+    maxExchanges  MaxBex je Zonenpaar (z. B. DE>AT, FR>DE) je Stunde [MW]
     maxNetPos     minimale/maximale Nettoposition je Zone (maxDE = max. Export,
-                  minDE = max. Import mit negativem Vorzeichen) je Viertelstunde [MW]
+                  minDE = max. Import mit negativem Vorzeichen) je Stunde [MW]
 
 Die Merkmale (max. Import/Export DE-LU) werden erst bei der Merkmalsbildung gebildet;
 hier wird alles ungekürzt gesichert. Veröffentlichung laut eigener Prüfung an D-1 ca. 10:45
@@ -49,9 +49,10 @@ def day_bounds(day: str) -> tuple[str, str]:
 
 
 def expected_mtus(day: str) -> int:
+    """Core DA rechnet stündlich (auch nach der 15-min-Umstellung von SDAC): 23/24/25 Werte je Tag."""
     a = pd.Timestamp(day).tz_localize(TZ)
     b = (pd.Timestamp(day) + pd.Timedelta(days=1)).tz_localize(TZ)
-    return int((b - a) / pd.Timedelta(minutes=15))
+    return int((b - a) / pd.Timedelta(hours=1))
 
 
 def _get(session: requests.Session, endpoint: str, day: str) -> dict:
@@ -93,7 +94,7 @@ def fetch_day(session: requests.Session, key: str, day: str, refresh: bool) -> l
 
 
 def to_frame(rows: list[dict], key: str) -> pd.DataFrame:
-    """Rohzeilen -> eine Zeile je Viertelstunde, Spalten wie DE>AT (MaxBex) bzw. minDE/maxDE."""
+    """Rohzeilen -> eine Zeile je Stunde, Spalten wie DE>AT (MaxBex) bzw. minDE/maxDE."""
     if not rows:
         return pd.DataFrame()
     df = pd.DataFrame(rows).drop(columns=["id"], errors="ignore")
