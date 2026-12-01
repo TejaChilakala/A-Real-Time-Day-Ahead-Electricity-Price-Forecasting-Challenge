@@ -87,6 +87,7 @@ def fetch_day(session: requests.Session, key: str, day: str, refresh: bool) -> l
     if path.exists() and not refresh:
         return json.loads(gzip.decompress(path.read_bytes()))["data"]
     doc = _get(session, ENDPOINTS[key], day)
+    time.sleep(0.7)  # unter JAOs Grenze von 100 Anfragen pro Minute bleiben
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_bytes(gzip.compress(json.dumps(doc).encode()))
