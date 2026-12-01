@@ -5,8 +5,8 @@ Lädt je Liefertag (Europe/Berlin) zwei Endpunkte:
     maxNetPos     minimale/maximale Nettoposition je Zone (maxDE = max. Export,
                   minDE = max. Import mit negativem Vorzeichen) je Stunde [MW]
 
-Die Merkmale (max. Import/Export DE-LU) werden erst bei der Merkmalsbildung gebildet;
-hier wird alles ungekürzt gesichert. Veröffentlichung laut eigener Prüfung an D-1 ca. 10:45
+Die Rohantworten werden ungekürzt gesichert, die CSV enthalten nur die DE-Spalten.
+Die Merkmale (max. Import/Export DE-LU) werden erst bei der Merkmalsbildung gebildet. Veröffentlichung laut eigener Prüfung an D-1 ca. 10:45
 (nutzbar ab Cut-off 11:00).
 
 Nach dem JAO-Leitfaden (publicationtool.jao.eu/ApiDocument/JAO_API_Documentation_PublicationTool_1.0.pdf):
@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -104,6 +105,19 @@ def to_frame(rows: list[dict], key: str) -> pd.DataFrame:
     return df.set_index("timestamp_utc").sort_index().reset_index()
 
 
+def de_columns(df: pd.DataFrame, key: str) -> pd.DataFrame:
+    """Nur DE-bezogene Spalten für die CSV (Rohdateien bleiben vollständig).
+
+    maxbex: Zonenpaare mit DE auf einer Seite (z. B. DE>AT, FR>DE, DE>DE_NO2_BigHub);
+    maxnetpos: minDE/maxDE und die ALEGrO-Seite minALDE/maxALDE.
+    """
+    if key == "maxbex":
+        keep = [c for c in df.columns if ">" in c and "DE" in re.split("[>_]", c)]
+    else:
+        keep = [c for c in df.columns if c in ("minDE", "maxDE", "minALDE", "maxALDE")]
+    return df[["timestamp_utc", *keep]]
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--start", default="2025-10-01")
@@ -123,7 +137,7 @@ def main() -> None:
 
         for i, day in enumerate(days, 1):
             try:
-                frames[day] = to_frame(fetch_day(session, key, day, a.refresh), key)
+                frames[day] = de_columns(to_frame(fetch_day(session, key, day, a.refresh), key), key)
             except Exception as exc:  # noqa: BLE001
                 errors[day] = str(exc)
                 print(f"  FEHLER {exc}", flush=True)
@@ -143,8 +157,7 @@ def main() -> None:
         print(f"{key}: {len(df)} Zeilen, {len(df.columns)} Spalten, fehlend {len(manifest['series'][key]['days_missing'])}, "
               f"unvollständig {len(incomplete)}", flush=True)
         if key == "maxbex" and not df.empty:
-            de = [c for c in df.columns if ">" in c and "DE" in c.split(">")]
-            print(f"  DE-Grenzen: {sorted(de)}")
+            print(f"  DE-Grenzen: {sorted(c for c in df.columns if '>' in c)}")
         if key == "maxnetpos" and not df.empty:
             print(f"  Spalten DE: {[c for c in df.columns if c.endswith('DE')]}")
     (OUT / "manifest_jao.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False))

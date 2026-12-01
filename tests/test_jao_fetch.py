@@ -36,3 +36,11 @@ def test_fetch_day_uses_cache(monkeypatch, tmp_path):
     assert calls == [("maxNetPos", "2026-01-15")]
     raw = tmp_path / "raw" / "maxNetPos" / "2026-01-15.json.gz"
     assert json.loads(gzip.decompress(raw.read_bytes()))["data"][0]["maxDE"] == 12000
+
+
+def test_de_columns_only():
+    df = fj.to_frame([{"id": 1, "dateTimeUtc": "2026-01-14T23:00:00Z", "border_DE_AT": 1, "border_FR_DE": 2,
+                       "border_AT_CZ": 3, "border_DE_DE_NO2_BigHub": 4, "border_NO2_BigHub_DE_DE": 5}], "maxbex")
+    assert list(fj.de_columns(df, "maxbex").columns) == ["timestamp_utc", "DE>AT", "FR>DE", "DE>DE_NO2_BigHub", "NO2>BigHub_DE_DE"]
+    np_ = fj.to_frame([{"id": 1, "dateTimeUtc": "2026-01-14T23:00:00Z", "minDE": -1, "maxDE": 2, "minFR": -3, "maxALDE": 4}], "maxnetpos")
+    assert list(fj.de_columns(np_, "maxnetpos").columns) == ["timestamp_utc", "minDE", "maxDE", "maxALDE"]
