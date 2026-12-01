@@ -70,7 +70,17 @@ def fetch_series(name: str, start_day: str, end_day: str, refresh: bool) -> pd.D
     df = df.drop_duplicates(["timestamp_utc", "resolution_min", "business_type"], keep="last")
     df = df.sort_values(["timestamp_utc", "business_type", "resolution_min"]).reset_index(drop=True)
     df.insert(1, "timestamp_berlin", df.timestamp_utc.dt.tz_convert("Europe/Berlin"))
+    df.insert(2, "delivery_day", delivery_day(df))
     return df.rename(columns={"value": "load_mw"})
+
+
+def delivery_day(df: pd.DataFrame) -> pd.Series:
+    """Liefertag (Berlin). Tageswerte (P1D) der Wochenprognose beginnen in den Wochen nach der
+    Zeitumstellung um 23:00 statt 00:00 Ortszeit (feste UTC-Tagesgrenze); sie gehören zur
+    nächstgelegenen Mitternacht, also zum Folgetag. Viertelstundenwerte: Kalendertag."""
+    local = df.timestamp_berlin.dt.tz_localize(None)
+    nearest = (local + pd.Timedelta(hours=12)).dt.normalize()
+    return nearest.where(df.resolution_min >= 1440, local.dt.normalize()).dt.strftime("%Y-%m-%d")
 
 
 def coverage(df: pd.DataFrame, start_day: str, end_day: str) -> dict:
@@ -79,10 +89,10 @@ def coverage(df: pd.DataFrame, start_day: str, end_day: str) -> dict:
     if df.empty:
         return {"days_requested": len(days), "days_missing": [d.date().isoformat() for d in days],
                 "days_incomplete": [], "types": {}}
-    local_day = df.timestamp_berlin.dt.normalize()
+    local_day = df["delivery_day"] if "delivery_day" in df else df.timestamp_berlin.dt.date.astype(str)
     missing, incomplete = [], []
     for d in days:
-        sub = df[local_day == d]
+        sub = df[local_day == d.date().isoformat()]
         if sub.empty:
             missing.append(d.date().isoformat())
             continue

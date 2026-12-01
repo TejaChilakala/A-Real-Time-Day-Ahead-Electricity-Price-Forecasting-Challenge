@@ -95,46 +95,15 @@
     "rows": 842,
     "days_requested": 428,
     "days_missing": [
-      "2025-10-31",
       "2026-03-23",
       "2026-03-24",
       "2026-03-25",
       "2026-03-26",
       "2026-03-27",
       "2026-03-28",
-      "2026-03-29",
-      "2026-10-31"
+      "2026-03-29"
     ],
-    "days_incomplete": [
-      {
-        "day": "2025-10-26",
-        "business_type": "A60",
-        "resolution_min": 1440,
-        "n": 2,
-        "expected": 1
-      },
-      {
-        "day": "2025-10-26",
-        "business_type": "A61",
-        "resolution_min": 1440,
-        "n": 2,
-        "expected": 1
-      },
-      {
-        "day": "2026-10-25",
-        "business_type": "A60",
-        "resolution_min": 1440,
-        "n": 2,
-        "expected": 1
-      },
-      {
-        "day": "2026-10-25",
-        "business_type": "A61",
-        "resolution_min": 1440,
-        "n": 2,
-        "expected": 1
-      }
-    ],
+    "days_incomplete": [],
     "types": {
       "A60/1440min": {
         "first": "2025-10-01 00:00:00+02:00",
@@ -146,6 +115,7 @@
         "last": "2026-12-02 00:00:00+01:00",
         "n": 421
       }
-    }
+    },
+    "note": "Tageswerte nach der Zeitumstellung um 23:00 Ortszeit werden dem Folgetag zugeordnet (Spalte delivery_day); 23.–29.03.2026 fehlt bei ENTSO-E."
   }
 }

@@ -133,3 +133,10 @@ def test_daily_value_on_23h_day_with_a03():
     xml = _doc([("2026-03-28T23:00Z", "2026-03-29T22:00Z", "P1D", [(1, 42)])], curve="A03")
     df = ea.parse_timeseries(xml, "price.amount")
     assert df.value.tolist() == [42]
+
+
+def test_week_values_at_23h_belong_to_next_day():
+    ts = pd.to_datetime(["2025-10-26T22:00Z", "2025-10-31T23:00Z", "2025-10-01T10:15Z"], utc=True)
+    df = pd.DataFrame({"timestamp_utc": ts, "timestamp_berlin": ts.tz_convert("Europe/Berlin"),
+                       "resolution_min": [1440, 1440, 15]})
+    assert fl.delivery_day(df).tolist() == ["2025-10-27", "2025-11-01", "2025-10-01"]
