@@ -57,14 +57,17 @@ def _get(session: requests.Session, endpoint: str, day: str) -> dict:
     a, b = day_bounds(day)
     for attempt in range(6):
         try:
-            r = session.get(BASE + endpoint, params={"FromUTC": a, "ToUTC": b}, timeout=120)
-        except requests.RequestException:
+            r = session.get(BASE + endpoint, params={"FromUTC": a, "ToUTC": b}, timeout=(15, 90))
+        except requests.RequestException as exc:
+            print(f"  {endpoint} {day}: Versuch {attempt + 1} ohne Antwort ({type(exc).__name__})", flush=True)
             time.sleep(5 * (attempt + 1))
             continue
         if r.status_code == 429:
+            print(f"  {endpoint} {day}: Ratenlimit, warte 60 s", flush=True)
             time.sleep(60)
             continue
         if r.status_code >= 500:
+            print(f"  {endpoint} {day}: HTTP {r.status_code}, neuer Versuch", flush=True)
             time.sleep(5 * (attempt + 1))
             continue
         r.raise_for_status()
@@ -109,6 +112,7 @@ def main() -> None:
     manifest = {"source": "JAO Publication Tool, Core FB DA (" + BASE + ")", "start": a.start, "end": a.end,
                 "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "series": {}}
     t0 = time.time()
+    print(f"{len(days)} Liefertage {a.start} bis {a.end}, Ziel {OUT}", flush=True)
     for key in ENDPOINTS:
         frames, errors = {}, {}
 
@@ -120,7 +124,7 @@ def main() -> None:
 
         with ThreadPoolExecutor(a.parallel) as pool:
             for i, _ in enumerate(pool.map(job, days), 1):
-                if i % 25 == 0 or i == len(days):
+                if len(days) <= 31 or i % 25 == 0 or i == len(days):
                     print(f"[{key} {i}/{len(days)} {time.time() - t0:5.0f}s] Fehler bisher: {len(errors)}", flush=True)
 
         df = pd.concat([frames[d] for d in days if d in frames and not frames[d].empty], ignore_index=True)
