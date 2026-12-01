@@ -41,6 +41,12 @@ SERIES = {
     "week_DE_LU": ("A31", "DE_LU", "Variable 4: Wochen-Lastprognose DE-LU (Min/Max je Tag)"),
 }
 
+NOTES = {
+    "week_DE_LU": "Liefertag in Spalte delivery_day (Tageswerte nach der Zeitumstellung stehen um 23:00 "
+                  "Ortszeit des Vortags). 23.-29.03.2026 fehlt bei ENTSO-E (auch nach --refresh am 01.12.2026); "
+                  "Cut-offs D-3 bis D-1 09:00 lassen diese Liefertage im Training weg.",
+}
+
 
 def fetch_series(name: str, start_day: str, end_day: str, refresh: bool) -> pd.DataFrame:
     process, area, _ = SERIES[name]
@@ -142,6 +148,7 @@ def main() -> None:
             "fetched_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "rows": len(df),
             **cov,
+            **({"note": NOTES[name]} if name in NOTES else {}),
         }
         print(f"[{name}] {len(df)} Werte → {out.relative_to(ea.REPO_ROOT)}")
         print(f"  Typen/Auflösung: {', '.join(cov['types']) or '-'}")
