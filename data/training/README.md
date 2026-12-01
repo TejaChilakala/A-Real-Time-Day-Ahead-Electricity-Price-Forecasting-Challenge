@@ -5,7 +5,7 @@ Skript unter `scripts/data/` und ein Manifest (Quelle, Parameter, Abrufzeit, Lü
 
 | Quelle | Variablen | Skript | Ablage | Stand |
 |---|---|---|---|---|
-| ENTSO-E A44 (SDAC, EXAA) | 1, 5 (1b wird daraus berechnet) | `fetch_entsoe_prices.py` | `entsoe/` | **geladen** 20.09.2025–02.12.2026, EXAA lückenlos; SDAC 21.11.2026 fehlt bei ENTSO-E, wird automatisch aus energy-charts ergänzt (Spalte `source`) |
+| ENTSO-E A44 (SDAC, EXAA) | 1, 5 (1b wird daraus berechnet) | `fetch_entsoe_prices.py` | `entsoe/` | **geladen** 20.09.2025–02.12.2026, EXAA lückenlos; SDAC lückenlos (21.11.2026 fehlt bei ENTSO-E, aus energy-charts ergänzt, Spalte `source`) |
 | ENTSO-E A65 (Lastprognosen) | 2, 3, 4 | `fetch_entsoe_load.py` | `entsoe/` | **geladen** 01.10.2025–02.12.2026, Tageslast DE-LU/FR/NL/AT lückenlos; Wochenlast fehlt 23.–29.03.2026 (ENTSO-E) |
 | JAO Core (MaxBex, min/max Nettoposition) | 6 | `fetch_jao_maxbex.py` | `jao/` | Skript fertig (stündlich, CSV nur DE-Spalten); Download 01.10.2025–29.11.2026 heute Abend |
 | ECMWF IFS 00 UTC, Google-Spiegel | 14–16d | `fetch_ifs_google.py` | `ifs_oper/` | gesichert: 425 Läufe 01.10.2025–29.11.2026, keine Lücke; `sd` erst ab 21.11.2025 |
