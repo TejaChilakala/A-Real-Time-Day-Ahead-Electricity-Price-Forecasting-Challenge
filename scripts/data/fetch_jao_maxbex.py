@@ -9,7 +9,9 @@ Die Merkmale (max. Import/Export DE-LU) werden erst bei der Merkmalsbildung gebi
 hier wird alles ungekürzt gesichert. Veröffentlichung laut eigener Prüfung an D-1 ca. 10:45
 (nutzbar ab Cut-off 11:00).
 
-Der JAO-Server antwortet nicht aus Cloud-Rechenzentren, daher lokal ausführen:
+Nach dem JAO-Leitfaden (publicationtool.jao.eu/ApiDocument/JAO_API_Documentation_PublicationTool_1.0.pdf):
+kein Schlüssel nötig, Anfragen nacheinander, komprimiert, max. 100/min, Rückweisungen über "rejected".
+Nicht im Veröffentlichungsfenster am Vormittag laufen lassen (dann sehr langsam).
     python scripts/data/fetch_jao_maxbex.py                       # 2025-10-01 bis 2026-11-29
     python scripts/data/fetch_jao_maxbex.py --start 2026-11-01 --end 2026-11-03   # Kurztest
 
@@ -24,7 +26,6 @@ import argparse
 import gzip
 import json
 import time
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -35,14 +36,14 @@ REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "data" / "training" / "jao"
 BASE = "https://publicationtool.jao.eu/core/api/data/"
 ENDPOINTS = {"maxbex": "maxExchanges", "maxnetpos": "maxNetPos"}
-HEADERS = {"User-Agent": "kit-seminar-dayahead (python-requests)"}
+HEADERS = {"User-Agent": "kit-seminar-dayahead (python-requests)", "Accept-Encoding": "gzip"}
 TZ = "Europe/Berlin"
 
 
 def day_bounds(day: str) -> tuple[str, str]:
-    """FromUTC/ToUTC für einen Berliner Liefertag (00:00 bis 23:59 lokal), DST-sicher."""
+    """FromUtc/ToUtc für einen Berliner Liefertag (00:00 bis 24:00 lokal), DST-sicher."""
     a = pd.Timestamp(day).tz_localize(TZ)
-    b = (pd.Timestamp(day) + pd.Timedelta(hours=23, minutes=59)).tz_localize(TZ)
+    b = (pd.Timestamp(day) + pd.Timedelta(days=1)).tz_localize(TZ)
     f = "%Y-%m-%dT%H:%M:%S.000Z"
     return a.tz_convert("UTC").strftime(f), b.tz_convert("UTC").strftime(f)
 
@@ -54,25 +55,29 @@ def expected_mtus(day: str) -> int:
 
 
 def _get(session: requests.Session, endpoint: str, day: str) -> dict:
+    """Ein Liefertag je Anfrage, nacheinander; Wiederholung mit wachsendem Abstand (JAO-Leitfaden)."""
     a, b = day_bounds(day)
-    for attempt in range(6):
+    wait = 10
+    for attempt in range(5):
         try:
-            r = session.get(BASE + endpoint, params={"FromUTC": a, "ToUTC": b}, timeout=(15, 90))
+            r = session.get(BASE + endpoint, params={"FromUtc": a, "ToUtc": b}, timeout=(20, 330))
         except requests.RequestException as exc:
-            print(f"  {endpoint} {day}: Versuch {attempt + 1} ohne Antwort ({type(exc).__name__})", flush=True)
-            time.sleep(5 * (attempt + 1))
-            continue
-        if r.status_code == 429:
-            print(f"  {endpoint} {day}: Ratenlimit, warte 60 s", flush=True)
-            time.sleep(60)
-            continue
-        if r.status_code >= 500:
-            print(f"  {endpoint} {day}: HTTP {r.status_code}, neuer Versuch", flush=True)
-            time.sleep(5 * (attempt + 1))
-            continue
-        r.raise_for_status()
-        return r.json()
-    raise RuntimeError(f"{endpoint} {day}: keine Antwort nach 6 Versuchen")
+            print(f"  {endpoint} {day}: Versuch {attempt + 1} ohne Antwort ({type(exc).__name__}), warte {wait} s", flush=True)
+        else:
+            if r.status_code == 429:
+                wait = max(wait, int(r.headers.get("Retry-After", 60)))
+                print(f"  {endpoint} {day}: Ratenlimit, warte {wait} s", flush=True)
+            elif r.status_code >= 500:
+                print(f"  {endpoint} {day}: HTTP {r.status_code}, warte {wait} s", flush=True)
+            else:
+                r.raise_for_status()
+                doc = r.json()
+                if doc.get("rejected"):
+                    raise RuntimeError(f"{endpoint} {day}: abgelehnt: {doc.get('messages')}")
+                return doc
+        time.sleep(wait)
+        wait *= 2
+    raise RuntimeError(f"{endpoint} {day}: keine Antwort nach 5 Versuchen")
 
 
 def fetch_day(session: requests.Session, key: str, day: str, refresh: bool) -> list[dict]:
@@ -102,7 +107,6 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--start", default="2025-10-01")
     p.add_argument("--end", default="2026-11-29")
-    p.add_argument("--parallel", type=int, default=4)
     p.add_argument("--refresh", action="store_true", help="Zwischenspeicher ignorieren")
     a = p.parse_args()
 
@@ -116,16 +120,14 @@ def main() -> None:
     for key in ENDPOINTS:
         frames, errors = {}, {}
 
-        def job(day: str):
+        for i, day in enumerate(days, 1):
             try:
                 frames[day] = to_frame(fetch_day(session, key, day, a.refresh), key)
             except Exception as exc:  # noqa: BLE001
                 errors[day] = str(exc)
-
-        with ThreadPoolExecutor(a.parallel) as pool:
-            for i, _ in enumerate(pool.map(job, days), 1):
-                if len(days) <= 31 or i % 25 == 0 or i == len(days):
-                    print(f"[{key} {i}/{len(days)} {time.time() - t0:5.0f}s] Fehler bisher: {len(errors)}", flush=True)
+                print(f"  FEHLER {exc}", flush=True)
+            if len(days) <= 31 or i % 25 == 0 or i == len(days):
+                print(f"[{key} {i}/{len(days)} {time.time() - t0:5.0f}s] {day}, Fehler bisher: {len(errors)}", flush=True)
 
         df = pd.concat([frames[d] for d in days if d in frames and not frames[d].empty], ignore_index=True)
         if not df.empty:
