@@ -15,7 +15,7 @@ Variablen je Cut-off: `Variablen_je_Cutoff.md` im Claude-Projekt bzw. Notion
 
 | Ordner / Datei | Inhalt | Herkunft |
 |---|---|---|
-| `scripts/data/` | Download der Trainingsdaten (ENTSO-E, JAO, ECMWF IFS) | eigen |
+| `scripts/data/` | Download der Trainingsdaten (ENTSO-E, JAO, ECMWF IFS, Open-Meteo) | eigen |
 | `data/training/` | gesicherte Trainingsdaten mit Manifesten, Übersicht in `data/training/README.md` | eigen |
 | `pipeline/lear/`, `pipeline/sqra/` | LEAR-Punktprognose und SQRA-Quantile | Eiser |
 | `pipeline/operational/` | täglicher Live-Betrieb inkl. Abgabe an die Energy Arena | Eiser |
@@ -35,6 +35,7 @@ Einrichtung: `pip install -r requirements.txt`, dann `.env.example` nach `.env` 
 | Preise + EXAA laden (Var. 1, 5) | `python scripts/data/fetch_entsoe_prices.py` |
 | Lastprognosen laden (Var. 2–4) | `python scripts/data/fetch_entsoe_load.py` |
 | MaxBex laden (Var. 6) | `python scripts/data/fetch_jao_maxbex.py` |
+| Wind 120 m ICON-D2 laden (Var. 7) | `python scripts/data/fetch_openmeteo_icond2.py` |
 | IFS 00 UTC laden (Var. 14–16d) | `python scripts/data/fetch_ifs_google.py` |
 | ICON-D2-Historie vorbereiten | `python prepare_dwd_data.py` |
 | Eisers Backtest-Experiment | `python run_full_experiment.py` |
