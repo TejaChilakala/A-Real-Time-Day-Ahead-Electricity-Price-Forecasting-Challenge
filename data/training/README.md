@@ -7,7 +7,7 @@ Skript unter `scripts/data/` und ein Manifest (Quelle, Parameter, Abrufzeit, Lü
 |---|---|---|---|---|
 | ENTSO-E A44 (SDAC, EXAA) | 1, 5 (1b wird daraus berechnet) | `fetch_entsoe_prices.py` | `entsoe/` | Skript fertig, Abruf lokal (API-Key) |
 | ENTSO-E A65 (Lastprognosen) | 2, 3, 4 | `fetch_entsoe_load.py` | `entsoe/` | Skript fertig, Abruf lokal (API-Key) |
-| JAO Core (MaxBex) | 6 | – | `jao/` | offen |
+| JAO Core (MaxBex, min/max Nettoposition) | 6 | `fetch_jao_maxbex.py` (lokal, JAO blockt Cloud) | `jao/` | Skript fertig, Download ab 01.10.2025 ausstehend |
 | ECMWF IFS 00 UTC, Google-Spiegel | 14–16d | `fetch_ifs_google.py` | `ifs_oper/` | gesichert: 425 Läufe 01.10.2025–29.11.2026, keine Lücke; `sd` erst ab 21.11.2025 |
 | ECMWF IFS-ENS, Google-Spiegel | 16c | `fetch_ifs_ens_google.py` | `ifs_enfo_regions/` | **vollständig** 01.10.2025–30.11.2026, 426 Läufe 00 UTC, 50 Mitglieder, Schritte 48–96 h (6-stündl.), wind100/ssrd/t2m je Region (66), 130 MB; Regionen in `scripts/data/regions.py` |
 | Open-Meteo Single Runs ICON-D2 | 7 | – | `open_meteo/` | offen |
