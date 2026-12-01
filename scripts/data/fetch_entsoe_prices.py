@@ -38,6 +38,40 @@ SERIES = {
     "exaa": {"sequence": "2", "label": "EXAA 10:15-Auktion, Variable 5"},
 }
 QH_START = pd.Timestamp("2025-10-01", tz="Europe/Berlin")
+ENERGY_CHARTS = "https://api.energy-charts.info/price"
+
+
+def fill_from_energy_charts(df: pd.DataFrame, days: list[str]) -> pd.DataFrame:
+    """SDAC-Tage, die bei ENTSO-E fehlen, aus energy-charts.info (Fraunhofer ISE, Daten SMARD/BNetzA,
+    CC BY 4.0) ergänzen. Geprüft am 01.12.2026: 193 gemeinsame Viertelstunden um den 21.11.2026
+    stimmen mit ENTSO-E exakt überein. Ergänzte Zeilen haben source="energy-charts"."""
+    import requests
+
+    raw_dir = OUT / "raw" / "energy_charts_sdac"
+    rows = []
+    for day in days:
+        a = pd.Timestamp(day).tz_localize("Europe/Berlin")
+        b = (pd.Timestamp(day) + pd.Timedelta(days=1)).tz_localize("Europe/Berlin")
+        path = raw_dir / f"{day}.json.gz"
+        if path.exists():
+            doc = json.loads(gzip.decompress(path.read_bytes()))
+        else:
+            r = requests.get(ENERGY_CHARTS, params={"bzn": "DE-LU", "start": a.isoformat(), "end": b.isoformat()}, timeout=60)
+            r.raise_for_status()
+            doc = r.json()
+            raw_dir.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(gzip.compress(json.dumps(doc).encode()))
+        ts = pd.to_datetime(doc["unix_seconds"], unit="s", utc=True)
+        part = pd.DataFrame({"timestamp_utc": ts, "price_eur_mwh": doc["price"]})
+        part = part[(part.timestamp_utc >= a) & (part.timestamp_utc < b) & part.price_eur_mwh.notna()]
+        rows.append(part)
+    if not rows:
+        return df
+    add = pd.concat(rows, ignore_index=True)
+    add.insert(1, "timestamp_berlin", add.timestamp_utc.dt.tz_convert("Europe/Berlin"))
+    add["resolution_min"], add["sequence"], add["business_type"], add["source"] = 15, 1, "A62", "energy-charts"
+    out = pd.concat([df.assign(source=df.get("source", "entsoe")), add], ignore_index=True)
+    return out.sort_values(["timestamp_utc", "resolution_min"]).reset_index(drop=True)
 
 
 def fetch_series(name: str, start_day: str, end_day: str, refresh: bool) -> pd.DataFrame:
@@ -115,6 +149,15 @@ def main() -> None:
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
     for name in [args.only] if args.only else SERIES:
         df = fetch_series(name, args.start, args.end, args.refresh)
+        filled = []
+        if name == "sdac":
+            gaps = [d for d in coverage(df, args.start, args.end, name)["days_missing"]
+                    if pd.Timestamp(d).tz_localize("Europe/Berlin") >= QH_START
+                    and pd.Timestamp(d).tz_localize("Europe/Berlin") < pd.Timestamp.now(tz="Europe/Berlin").normalize()]
+            if gaps:
+                df = fill_from_energy_charts(df, gaps)
+                filled = gaps
+                print(f"  [sdac] bei ENTSO-E fehlend, aus energy-charts ergänzt: {gaps}")
         out = OUT / f"day_ahead_prices_DE_LU_{name}.csv"
         out.parent.mkdir(parents=True, exist_ok=True)
         df.to_csv(out, index=False)
@@ -128,6 +171,7 @@ def main() -> None:
             "delivery_days": [args.start, args.end],
             "fetched_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "rows": len(df),
+            **({"filled_from_energy_charts": filled} if filled else {}),
             **cov,
         }
         print(f"[{name}] {len(df)} Werte → {out.relative_to(ea.REPO_ROOT)}; "
