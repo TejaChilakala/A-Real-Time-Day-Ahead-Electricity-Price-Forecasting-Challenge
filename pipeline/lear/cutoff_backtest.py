@@ -9,10 +9,20 @@ Design (fixed before running, see CLAUDE.md / Notion "Umsetzung D-3/D-2"):
   60-day calibration window, Arena quantiles.
 - Days with missing inputs are dropped from training (only week load is ever missing).
 
+Outputs in results/cutoff_backtest/<cutoff>/: lear_d<W>.csv, lear_d<W>_coef.csv, sqra.csv, meta.json and
+validation_summary.json (metrics on 04.-31.08.2026 only; test days are not summarised).
+SQRA needs remodels: pip install --no-deps remodels tqdm (its pins on pandas/matplotlib are not needed).
+
 Usage: python -m pipeline.lear.cutoff_backtest --cutoff D-3 [--days 2026-06-05:2026-11-30] [--jobs 4]
 """
 
 from __future__ import annotations
+
+import os
+
+# One BLAS thread per worker process; otherwise workers oversubscribe the cores.
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+    os.environ.setdefault(_v, "1")
 
 import argparse
 import json
@@ -33,7 +43,8 @@ TRAIN_START = pd.Timestamp("2025-10-04")
 MEMBERS = (56, 112, 364)
 SQRA_DAYS = 60
 QUANTILES = (0.025, 0.25, 0.5, 0.75, 0.975)
-DEFAULT_DAYS = ("2026-06-05", "2026-11-30")  # 60-day SQRA lead-in before validation 04.08.
+DEFAULT_DAYS = ("2026-06-05", "2026-11-30")
+VALIDATION = ("2026-08-04", "2026-08-31")  # summary only covers these days; test days stay unseen  # 60-day SQRA lead-in before validation 04.08.
 PER_MTU = ["ws_c5_00", "ws_c5_01", "ws_c5_02", "ws_c5_03", "ws_c5_04", "ws_N1", "ws_N2", "ws_N3", "ws_O",
            "t2m", "hdd", "rad_c5_00", "rad_c5_01", "rad_c5_02", "rad_c5_03", "rad_c5_04"]
 DAILY = ["ens_sd_ws_land", "ens_sd_ws_off", "ens_rel_sd_rad"]
@@ -78,7 +89,7 @@ def _run_chunk(args):
     X, Y, days, window = args
     fc, rt, coef, *_ = rolling_point_forecast(X, Y, days, train_days=window,
                                               lars_start_date=pd.Timestamp("1900-01-01", tz=TZ),
-                                              use_vst=True, progress=False)
+                                              use_vst=True, progress=True)
     return fc, rt, coef[["forecast_day", "mtu", "n_nonzero", "alpha"]]
 
 
@@ -107,8 +118,45 @@ def run_sqra(members: list[pd.DataFrame], days: pd.DatetimeIndex) -> pd.DataFram
     panel["y_true"] = members[0].loc[panel.index, "y_true"]
     first = panel.index.get_level_values("delivery_date").min() + pd.Timedelta(days=SQRA_DAYS)
     fdays = [d for d in days.tz_localize(None) if d >= first]
+    if not fdays:
+        return pd.DataFrame()
     q, _ = generate_sqra_forecast(panel, fdays, SQRA_DAYS, QUANTILES, cols, mtu_specific=False)
     return q
+
+
+def _pinball(y, q, tau):
+    d = y - q
+    return np.maximum(tau * d, (tau - 1) * d)
+
+
+def validation_summary(members: dict, sqra: pd.DataFrame) -> dict:
+    """Metrics on the validation days only (daily means averaged over days)."""
+    a, b = (pd.Timestamp(x) for x in VALIDATION)
+    out = {"days": list(VALIDATION)}
+
+    def sel(df):
+        d = pd.to_datetime(df.index.get_level_values("delivery_date"))
+        return df.loc[(d >= a) & (d <= b)]
+
+    for w, fc in members.items():
+        v = sel(fc)
+        e = v.y_pred - v.y_true
+        out[f"lear_d{w}"] = {"n_days": int(v.index.get_level_values(0).nunique()),
+                             "MAE": round(float(e.abs().mean()), 2),
+                             "RMSE": round(float(np.sqrt((e ** 2).mean())), 2)}
+    if not sqra.empty:
+        v = sel(sqra)
+        y = v.y_true.to_numpy()
+        cols = [f"q{t:.3f}" for t in QUANTILES]
+        pin = np.mean([_pinball(y, v[c].to_numpy(), t) for c, t in zip(cols, QUANTILES)], axis=0)
+        out["sqra"] = {"n_days": int(v.index.get_level_values(0).nunique()),
+                       "pinball_mean": round(float(pin.mean()), 3),
+                       "MAE_median": round(float(np.abs(y - v["q0.500"]).mean()), 2),
+                       "coverage_50": round(float(((y >= v["q0.250"]) & (y <= v["q0.750"])).mean()), 3),
+                       "coverage_95": round(float(((y >= v["q0.025"]) & (y <= v["q0.975"])).mean()), 3),
+                       "width_50": round(float((v["q0.750"] - v["q0.250"]).mean()), 2),
+                       "width_95": round(float((v["q0.975"] - v["q0.025"]).mean()), 2)}
+    return out
 
 
 def main(argv=None):
@@ -136,10 +184,16 @@ def main(argv=None):
                               "cpu_s_per_day_median": round(float(rt.runtime_seconds.median()), 2),
                               "median_nonzero_coef": float(coef.n_nonzero.median())}
         print(w, meta["members"][w], flush=True)
+    q = pd.DataFrame()
     if len(members) == len(MEMBERS):
         q = run_sqra(members, days)
-        q.to_csv(out / "sqra.csv")
-        meta["sqra_days"] = int(q.index.get_level_values(0).nunique())
+        if not q.empty:
+            q.to_csv(out / "sqra.csv")
+        meta["sqra_days"] = int(q.index.get_level_values(0).nunique()) if not q.empty else 0
+    widths = [int(w) for w in a.members.split(",")]
+    summary = validation_summary(dict(zip(widths, members)), q)
+    (out / "validation_summary.json").write_text(json.dumps(summary, indent=1))
+    print("VALIDATION SUMMARY", json.dumps(summary), flush=True)
     meta["feature_commit"] = fb._git_commit()
     (out / "meta.json").write_text(json.dumps(meta, indent=1, default=str))
 
