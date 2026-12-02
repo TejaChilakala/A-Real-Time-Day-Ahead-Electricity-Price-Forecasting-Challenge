@@ -80,7 +80,7 @@ and does a nonlinear quantile neural network exploit this information differentl
 | D-1 11:00 | d-1, d-2, d-7 | ICON-D2 06 UTC | Folgetag | ja | nein |
 | D-1 12:00 | d-1, d-2, d-7 | ICON-D2 09 UTC Winter / 06 UTC Sommer | Folgetag | ja | ja (10:15-Auktion) |
 
-- Verfügbarkeitsregel: ein Datensatz zählt, wenn er mindestens 20 min vor dem Cut-off vollständig vorliegt,
+- Verfügbarkeitsregel: ein Datensatz zählt, wenn er mindestens 10 min vor dem Cut-off (gelockert von 20 min am 02.12.) vollständig vorliegt,
   identisch in Training und live. Ausnahme MaxBex bei 10:00 (Entscheidung 02.12.): JAO veröffentlicht täglich
   ca. 09:51; live ab 09:51 abfragen, bis 09:57 mit MaxBex, sonst Rückfall auf das Modell ohne MaxBex.
 - Fehlt ein Wetterlauf: nächstälteren Lauf nehmen, nie ein anderes Modell als im Training. Jeder Rückfall wird protokolliert.
@@ -137,9 +137,10 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 
 ## Fairness-Regeln (gelten für jeden Vergleich)
 
-- Gleicher Informationsstand je Cut-off für NN und LEAR (gleiche Quellen; Darstellung darf sich unterscheiden).
-- Gleiches Trainingsfenster, gleiche Testtage. Kein Datenleck: nur Daten, die zum Cut-off öffentlich waren.
-- Skalierung und alle Anpassungen nur auf dem Trainingsfenster schätzen.
+- Vergleich NN vs. LEAR (gelockert 02.12.): Pflicht ist nur gleicher Input je Cut-off (gleiche Quellen und
+  Informationsstand; Darstellung darf sich unterscheiden). Trainingsfenster und Vorverarbeitung dürfen sich unterscheiden.
+  Ausgewertet wird trotzdem auf denselben Testtagen (gepaarter GW-Test).
+- Kein Datenleck: nur Daten, die zum Cut-off öffentlich waren; Skalierung nur auf dem jeweiligen Trainingsfenster.
 - Eisers Original-LEAR läuft zusätzlich unverändert als Referenz.
 
 ## Auswertung
