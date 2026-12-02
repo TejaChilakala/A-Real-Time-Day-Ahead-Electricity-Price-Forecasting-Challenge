@@ -12,6 +12,8 @@ Notion (Seminar Energiewirtschaft):
 - Input-Variablen je Cut-off (Übersicht): https://app.notion.com/p/42579174e0aa813bb310dce874c5b759
 - Datenquellen (Inhalte, Pakete, Taktung, Vorlauf): https://app.notion.com/p/42579174e0aa81f2a3e1e351abfabbf6
 - Regionen (Land-Cluster und Offshore): https://app.notion.com/p/42879174e0aa8182ba61f4e8fcc7f001
+- Umsetzungsprotokoll (Code, D-3/D-2): https://app.notion.com/p/42a79174e0aa81d1b4a3f6d13ae8a0d0
+- Notizen (Entscheidungen, u. a. MLP/LSTM 02.12.): https://app.notion.com/p/42879174e0aa80a5beeeecdfdbba15a4
 
 ## Rahmen
 
@@ -27,6 +29,10 @@ Notion (Seminar Energiewirtschaft):
 
 - Mit Teja auf Deutsch sprechen. Code, Kommentare, Docstrings und Commit-Messages auf Englisch (die Arbeit ist englisch).
   Ältere Skripte unter `scripts/data/` haben noch deutsche Docstrings; beim nächsten Anfassen umstellen.
+- **Protokollpflicht:** Jeden umgesetzten Schritt (was, warum, Ergebnis, Commit) und jede Entscheidung sofort im
+  Notion-"Umsetzungsprotokoll" eintragen (neueste oben). Teja nutzt Notion als Überblick.
+- Seit 02.12.: D-3 und D-2 werden hier in Claude Code komplett gebaut (Merkmale, LEAR/SQRA, NN, Live-Ablauf),
+  Schritt für Schritt. Arbeitsbranch `data_processing`.
 - Erst den Plan erklären, dann nach Tejas OK ausführen. Teja schreibt keinen Code selbst, prüft aber und muss alles
   erklären können: Entscheidungen kurz begründen.
 - Ungeprüftes als ungeprüft kennzeichnen. Keine Zahlen erfinden, Ergebnisse nur aus tatsächlich ausgeführten Läufen berichten.
@@ -73,6 +79,9 @@ and does a nonlinear quantile neural network exploit this information differentl
 - Nulltest: Cut-offs mit identischem Informationsstand müssen identische Quantile liefern.
 - Die Arena ordnet den Cut-off-Track über den Einreichzeitpunkt zu (laut Kommentar in `pipeline/operational/energy_arena.py`).
 
+Merkmale D-3/D-2 aus IFS (Stand 02.12.): Wind 100 m (c5 + Offshore), Strahlung (c5), Temperatur (bevölkerungsgewichtet),
+IFS-ENS-Streuung Wind/Strahlung (entschieden 02.12.). Böen und Schnee: Analyse im Umsetzungsprotokoll, Entscheidung offen.
+
 ## Trainingsdaten (`data/training/`, Übersicht und Lücken in `data/training/README.md`)
 
 | Quelle | Variablen | Zeitraum | Skript (`scripts/data/`) |
@@ -96,6 +105,9 @@ and does a nonlinear quantile neural network exploit this information differentl
   SQRA: Quantilregression des realisierten Preises auf die LEAR-Prognose, standardmäßig gepoolt über alle Slots,
   60 Tage (`SQRA_TRAIN_DAYS`). Folge: Intervallbreite hängt nur vom Niveau der Punktprognose ab.
 - NN (zu bauen, geplant unter `pipeline/nn/`): Quantil-MLP, PyTorch, CPU.
+  - Entscheidung 02.12.: MLP bleibt; LSTM nur als Rückfall. Austauschbare Modellschnittstelle (`fit`, `predict_quantiles`),
+    Merkmale je Tag x Slot mit Zeitindex. Wechsel auf LSTM nur, wenn das MLP auf den Validierungswochen (nie Testtage)
+    schlechter als der naive Benchmark ist oder nicht stabil trainiert; spätestens 12.12.
   - 2 versteckte Schichten (ReLU), Ausgabe 5 Quantile, Pinball-Loss gemittelt über die Quantile.
   - Quantile = Arena-Vorgabe der Quantil-Challenge (ID 8): 0.025, 0.25, 0.5, 0.75, 0.975 (aus der Arena-API, Log 27.11.).
     Nicht 0.1/0.9 aus Eisers Paper.
