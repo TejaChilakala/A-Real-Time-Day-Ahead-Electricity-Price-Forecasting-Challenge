@@ -1,0 +1,152 @@
+# CLAUDE.md
+
+Kontext für Claude Code in diesem Repo. Stand: 02.12.2026.
+
+Wissenschaftliche Entscheidungen fallen im claude.ai-Projekt "Seminar Day Ahead Forecasting" (Folien, Paper,
+`claude/Projektstand.md`) oder hier in Claude Code und werden in **Notion** dokumentiert. Notion ist der gemeinsame
+Stand für Chat und Code; vor einer Aufgabe die passende Seite lesen, neue Entscheidungen dort eintragen.
+Diese Datei ist die Kurzfassung für die Code-Arbeit. Designentscheidungen (Hypothesen, Modelle, Merkmale,
+Fairness-Regeln) nie stillschweigend ändern, sondern vorher mit Teja klären.
+
+Notion (Seminar Energiewirtschaft):
+- Input-Variablen je Cut-off (Übersicht): https://app.notion.com/p/42579174e0aa813bb310dce874c5b759
+- Datenquellen (Inhalte, Pakete, Taktung, Vorlauf): https://app.notion.com/p/42579174e0aa81f2a3e1e351abfabbf6
+- Regionen (Land-Cluster und Offshore): https://app.notion.com/p/42879174e0aa8182ba61f4e8fcc7f001
+
+## Rahmen
+
+- KIT-Seminar Energiewirtschaft: Real-Time Day-Ahead Electricity Price Forecasting Challenge (DE-LU,
+  15-Minuten-Preise, Energy Arena). Ziel: Note 1,0, also gründlich, nachvollziehbar, Aussagen hinterfragen.
+- Ausgangspunkt: Eiser et al. (2026), LEAR + SQRA; Upstream-Repo github.com/philipprisk/DA_Price_Forecasting_Pipeline_DE_LU.
+  Dieses Repo ist Tejas eigener, operativer Stand (origin: TejaChilakala/A-Real-Time-Day-Ahead-Electricity-Price-Forecasting-Challenge).
+- Termine: Zwischenpräsentation 02.12.2026; bis 07.12. nur Cut-off D-3 (erste Live-Einreichung), weitere Cut-offs
+  danach in der Reihenfolge D-2, dann D-1; NN im Backtest bis ca. 09.12.; Challenge-Einreichungen
+  07.12.2026 bis 09.01.2027 (Prognosetage 10.12. bis 10.01.); Abbruchkriterium NN am 21.12.; Abgabe der Arbeit 20.01.2027.
+
+## Arbeitsweise
+
+- Mit Teja auf Deutsch sprechen. Code, Kommentare, Docstrings und Commit-Messages auf Englisch (die Arbeit ist englisch).
+  Ältere Skripte unter `scripts/data/` haben noch deutsche Docstrings; beim nächsten Anfassen umstellen.
+- Erst den Plan erklären, dann nach Tejas OK ausführen. Teja schreibt keinen Code selbst, prüft aber und muss alles
+  erklären können: Entscheidungen kurz begründen.
+- Ungeprüftes als ungeprüft kennzeichnen. Keine Zahlen erfinden, Ergebnisse nur aus tatsächlich ausgeführten Läufen berichten.
+- Kleine, nachvollziehbare Commits auf dem Arbeitsbranch. Bestehende Tests nicht brechen: `python -m pytest tests`
+  (die 4 Testdateien mit `remodels` laufen nur lokal mit Python 3.9).
+- Was nur lokal geht (ENTSO-E mit Key, Open-Meteo-Tageslimit, LSDF auf der KIT-VM), schreibt Claude als Skript,
+  Teja führt es aus und schickt die Ausgabe.
+
+## Sicherheit
+
+- `.env` nie lesen, ausgeben, kopieren oder committen. Keys nur über Umgebungsvariablen (`ENTSOE_API_KEY`,
+  `ENERGY_ARENA_API_KEY`). `.env.example` bleibt Vorlage ohne echte Werte.
+- Beim Testen immer `--no-submit`. Echte Einreichungen bei der Energy Arena nur nach ausdrücklichem OK von Teja.
+- Folien und Paper-Originale nicht ins Repo (Urheberrecht); Zusammenfassungen in Notion.
+
+## Forschungsfrage und Hypothesen
+
+How does information arriving before gate closure sharpen probabilistic DE-LU day-ahead price forecasts,
+and does a nonlinear quantile neural network exploit this information differently from the linear LEAR/SQRA benchmark?
+
+- A: Welche neue Information verbessert die Quantilprognose des NN innerhalb von D-1? Erwartung: Last- und
+  EXAA-Ankunft verbessern signifikant, ein neuerer Wetterlauf allein nicht. Benachbarte Cut-offs unterscheiden
+  sich um genau eine Information (Cut-off-Folge = Ablation). Test: Pinball pro Tag, drei vorab festgelegte
+  Nachbarvergleiche, Giacomini-White, Holm-Korrektur.
+- B: Beim EXAA-Schritt (11 -> 12 Uhr) verbessert sich LEAR stärker als das NN. Test: pro Tag
+  (Verbesserung LEAR) minus (Verbesserung NN), Mittelwert > 0. B setzt nicht voraus, dass das NN insgesamt besser ist.
+
+## Cut-offs und Informationsstand (Stand 02.12., Details und Begründungen in Notion "Input-Variablen je Cut-off")
+
+| Cut-off | Preis-Lags | Wetter | Last (ENTSO-E) | MaxBex (JAO) | EXAA |
+|---|---|---|---|---|---|
+| D-3 12:00 | d-3, d-7 | IFS 00 UTC D-3 (+ IFS-ENS) | Wochenlast | nein | nein |
+| D-2 12:00 | d-2, d-3, d-7 | IFS 00 UTC D-2 (+ IFS-ENS) | Wochenlast | nein | nein |
+| D-1 07:00 / 08:00 | d-1, d-2, d-7 | ICON-D2 03 UTC (EPS 00 UTC) | Wochenlast | nein | nein |
+| D-1 09:00 | d-1, d-2, d-7 | ICON-D2 06 UTC (EPS 03 UTC); Sommer 03 UTC | Wochenlast | nein | nein |
+| D-1 10:00 | d-1, d-2, d-7 | ICON-D2 06 UTC | Folgetag DE-LU, FR, NL, AT (falls vorhanden) | ja, mit Rückfall | nein |
+| D-1 11:00 | d-1, d-2, d-7 | ICON-D2 06 UTC | Folgetag | ja | nein |
+| D-1 12:00 | d-1, d-2, d-7 | ICON-D2 09 UTC Winter / 06 UTC Sommer | Folgetag | ja | ja (10:15-Auktion) |
+
+- Verfügbarkeitsregel: ein Datensatz zählt, wenn er mindestens 20 min vor dem Cut-off vollständig vorliegt,
+  identisch in Training und live. Ausnahme MaxBex bei 10:00 (Entscheidung 02.12.): JAO veröffentlicht täglich
+  ca. 09:51; live ab 09:51 abfragen, bis 09:57 mit MaxBex, sonst Rückfall auf das Modell ohne MaxBex.
+- Fehlt ein Wetterlauf: nächstälteren Lauf nehmen, nie ein anderes Modell als im Training. Jeder Rückfall wird protokolliert.
+- Nulltest: Cut-offs mit identischem Informationsstand müssen identische Quantile liefern.
+- Die Arena ordnet den Cut-off-Track über den Einreichzeitpunkt zu (laut Kommentar in `pipeline/operational/energy_arena.py`).
+
+## Trainingsdaten (`data/training/`, Übersicht und Lücken in `data/training/README.md`)
+
+| Quelle | Variablen | Zeitraum | Skript (`scripts/data/`) |
+|---|---|---|---|
+| ENTSO-E Preise SDAC (= EPEX DE-LU), EXAA | 1, 5 | 20.09.2025–02.12.2026 | `fetch_entsoe_prices.py` (lokal, Key) |
+| ENTSO-E Lastprognosen DE-LU/FR/NL/AT, Wochenlast | 2–4 | 01.10.2025–02.12.2026 (Wochenlast fehlt 23.–29.03.2026) | `fetch_entsoe_load.py` (lokal, Key) |
+| JAO Core: MaxBex, min/max Nettoposition (stündlich) | 6 | 01.10.2025–29.11.2026 | `fetch_jao_maxbex.py` |
+| Open-Meteo ICON-D2 Wind 120 m, 29 Punkte | 7 | 02.04.–30.11.2026, 8 leere Läufe | `fetch_openmeteo_icond2.py` (lokal, Tageslimit) |
+| LSDF ICON-D2 / -EPS (Wind 10 m, Strahlung, Schnee, Temperatur, Böen, Streuung) | 8–13 | ab 19.06.2026 vollständig | noch offen (Skript für die KIT-VM) |
+| ECMWF IFS 0,25° (Google-Spiegel), Regionsmittel IFS-ENS | 14–16d | 01.10.2025–30.11.2026 | `fetch_ifs_google.py`, `fetch_ifs_ens_google.py` |
+| Kalender, Feiertage | 17 | – | Paket `holidays` |
+
+- Regionen: Eisers K-Means-Cluster c1/c5/c25 plus Offshore N1, N2, N3, O (`scripts/data/regions.py`).
+- 15-Minuten-Day-Ahead-Preise erst seit 01.10.2025; Trainingsfenster daher ab 01.10.2025 (D-1 wegen Wetterdaten kürzer).
+- SDAC 21.11.2026 fehlt bei ENTSO-E und ist aus energy-charts.info ergänzt (Spalte `source`).
+
+## Modelle
+
+- LEAR/SQRA (vorhanden): LEAR je 15-Minuten-Slot ein LASSO-Modell (`LassoLarsCV`, 5-fach CV), robuste Skalierung
+  (Median/MAD) + asinh, tägliche Neuschätzung, rollierendes Fenster bis 364 Tage (`MAX_LEAR_TRAIN_DAYS`).
+  SQRA: Quantilregression des realisierten Preises auf die LEAR-Prognose, standardmäßig gepoolt über alle Slots,
+  60 Tage (`SQRA_TRAIN_DAYS`). Folge: Intervallbreite hängt nur vom Niveau der Punktprognose ab.
+- NN (zu bauen, geplant unter `pipeline/nn/`): Quantil-MLP, PyTorch, CPU.
+  - 2 versteckte Schichten (ReLU), Ausgabe 5 Quantile, Pinball-Loss gemittelt über die Quantile.
+  - Quantile = Arena-Vorgabe der Quantil-Challenge (ID 8): 0.025, 0.25, 0.5, 0.75, 0.975 (aus der Arena-API, Log 27.11.).
+    Nicht 0.1/0.9 aus Eisers Paper.
+  - Ein separat trainiertes Modell pro Cut-off (kein gemeinsames Netz über Cut-offs, sonst wird A unsauber).
+  - Ein gemeinsames Netz über alle 96 Slots je Cut-off (ein Beispiel = eine Viertelstunde, Slot-Kodierung z. B. sin/cos).
+  - 5 Seeds, Mittel berichten. Quantile zeilenweise sortieren (Monotonie).
+  - Training: Adam, Mini-Batches, Early Stopping auf den letzten Wochen des Trainingsfensters, Weight Decay.
+  - Feste Architektur, kein Hyperparameter-Search; nur kleines, vorab festgelegtes Tuning auf Validierungsdaten, nie auf Testtagen.
+  - Ausgabe im selben Format wie SQRA, damit Auswertung und Einreichung (`energy_arena.py`) unverändert funktionieren.
+  - Noch offen (Entscheidung Teja ausstehend, vor dem Bauen nachfragen):
+    (1) kompakte slotbezogene Merkmale statt des vollen LEAR-Tagesvektors;
+    (2) wöchentliches statt tägliches Neutrainieren (Rechenaufwand), als Limitation zu nennen.
+- Benchmarks: Naive (d-1, ggf. d-7 an Montagen/Feiertagen), EXAA-Naive (vorhanden: `build_exaa_naive_forecast`).
+- Ensemble: quantilweiser Mittelwert NN + LEAR/SQRA, nur als Tabellenzeile und für die Challenge.
+- Gestrichen: Foundation Models, Conformal Prediction, LightGBM, Hyperparameter-Suche.
+
+## Fairness-Regeln (gelten für jeden Vergleich)
+
+- Gleicher Informationsstand je Cut-off für NN und LEAR (gleiche Quellen; Darstellung darf sich unterscheiden).
+- Gleiches Trainingsfenster, gleiche Testtage. Kein Datenleck: nur Daten, die zum Cut-off öffentlich waren.
+- Skalierung und alle Anpassungen nur auf dem Trainingsfenster schätzen.
+- Eisers Original-LEAR läuft zusätzlich unverändert als Referenz.
+
+## Auswertung
+
+- Einheit der Analyse sind Tage, nicht die 96 Viertelstunden.
+- Pinball-Loss immer zusammen mit Intervallbreite und Überdeckung (50 %- und 95 %-Intervall). Schmaler ist nicht besser.
+- Giacomini-White-Test auf Tagesverlusten, Holm-Korrektur für die vorab festgelegten Vergleiche.
+- Vorhandene Werkzeuge: `evaluation/` (MAE, Kupiec, GW-Test, Pinball), `run_full_evaluation.py`.
+
+## Energy Arena
+
+- API `https://api.energy-arena.org`, Header `X-API-Key`. Challenges: ID 2 Punkt (SQRA-Median), ID 8 Quantile.
+- Payload je Challenge: Werte je physischer Viertelstunde des Liefertags (92/96/100), Quantile aufsteigend, gerundet
+  auf die Arena-Nachkommastellen. Code: `pipeline/operational/energy_arena.py` (wiederverwenden).
+
+## Repo-Überblick
+
+- `run_pipeline.py` -> `pipeline/operational/runner.py` (täglicher Ablauf, CLI: `--exaa-only`, `--exaa-enriched`,
+  `--fundamental`, `--target-date`, `--no-submit`, `--check-setup`, `--dry-run`, `--force-*`).
+- `pipeline/operational/config.py` (Umgebungsvariablen, Defaults), `energy_arena.py` (Arena-Challenges, Payloads).
+- `pipeline/lear/lear_model.py` (Datenabruf ENTSO-E, Merkmale, LEAR), `pipeline/sqra/sqra_model.py` (SQRA).
+- `scripts/data/` (Download der Trainingsdaten), `data/training/` (gesicherte Rohdaten mit Manifesten).
+- `pipeline/dwd_*.py`, `prepare_dwd_data.py`, `dwd_icon_downloader.py` (ICON-D2 live, nur ca. 24 h bei DWD).
+- `run_full_experiment.py`, `experiment_config.py` (Eisers Backtest), `run_full_evaluation.py` (Bewertung).
+- `tests/`.
+
+## Nächste Schritte
+
+1. D-3: Merkmalsbildung aus `data/training/` mit Cut-off als Parameter, LEAR/SQRA-Backtest, Live-Ablauf
+   (IFS 00 UTC von D-3 holen, Prognose, Einreichung vor 12:00), Probelauf mit `--no-submit`; erste Einreichung 07.12.
+2. D-2 (gleiche Quellen, anderer IFS-Lauf), dann D-1-Cut-offs.
+3. LSDF-Skript (Variablen 8–13) für die KIT-VM; volle JAO-Monitoring-Historie zur Absicherung von MaxBex bei 10:00.
+4. NN-Modul `pipeline/nn/` nach Klärung der zwei offenen Punkte.
