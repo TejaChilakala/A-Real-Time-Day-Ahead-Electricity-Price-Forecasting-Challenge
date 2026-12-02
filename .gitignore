@@ -25,6 +25,8 @@ env/
 !/data/icon/**
 !/data/shapefile/
 !/data/shapefile/**
+!/data/training/
+!/data/training/**
 
 # Local operational automation and runtime locks
 /update_github.py
@@ -44,3 +46,7 @@ Thumbs.db
 # Credentials
 *.env
 .env
+
+# unfertige Downloads
+/data/training/**/.tmp_*/
+/data/training/open_meteo/**/wind120_runs.csv

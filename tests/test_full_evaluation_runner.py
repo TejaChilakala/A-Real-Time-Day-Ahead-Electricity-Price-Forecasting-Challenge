@@ -49,16 +49,6 @@ class FullEvaluationRunnerTests(unittest.TestCase):
         self.assertEqual(len(errors), 34)
         self.assertTrue(all(message.startswith("Missing ") for message in errors))
 
-    def test_full_preflight_accepts_forecasts_runtimes_and_price_caches(self):
-        with tempfile.TemporaryDirectory() as temp_dir:
-            config = _config(Path(temp_dir))
-            requirements = runner._requirements(config, {"evaluation", "plots"})
-            for requirement in requirements:
-                _write_requirement(requirement)
-
-            self.assertEqual(runner._preflight(config, {"evaluation", "plots"}), [])
-            self.assertEqual(len(requirements), 69)
-
     def test_preflight_rejects_legacy_forecast_index(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             config = _config(Path(temp_dir))
@@ -107,7 +97,7 @@ class FullEvaluationRunnerTests(unittest.TestCase):
         self.assertIn("failed-child", log)
         self.assertIn("status=failed (9)", log)
 
-    def test_default_order_is_evaluation_then_plots(self):
+    def test_default_runs_evaluation_only(self):
         config = _config(Path("unused"))
         events = []
         with (
@@ -117,12 +107,11 @@ class FullEvaluationRunnerTests(unittest.TestCase):
             patch.object(
                 runner, "_run_evaluation", side_effect=lambda *_: events.append("evaluation")
             ),
-            patch.object(runner, "_run_plots", side_effect=lambda *_: events.append("plots")),
             patch.object(runner, "_run_anc", side_effect=lambda *_: events.append("anc")),
         ):
             self.assertEqual(runner.main([]), 0)
 
-        self.assertEqual(events, ["evaluation", "plots"])
+        self.assertEqual(events, ["evaluation"])
 
     def test_anc_switch_runs_both_variants_before_postprocessing(self):
         config = _config(Path("unused"))
@@ -135,27 +124,10 @@ class FullEvaluationRunnerTests(unittest.TestCase):
             patch.object(
                 runner, "_run_evaluation", side_effect=lambda *_: events.append("evaluation")
             ),
-            patch.object(runner, "_run_plots", side_effect=lambda *_: events.append("plots")),
         ):
             self.assertEqual(runner.main(["--anc"]), 0)
 
-        self.assertEqual(events, ["anc", "evaluation", "plots"])
-
-    def test_evaluation_only_selection_does_not_run_plots(self):
-        config = _config(Path("unused"))
-        events = []
-        with (
-            patch.object(runner, "load_experiment_config", return_value=config),
-            patch.object(runner, "_execution_python", return_value=Path(sys.executable)),
-            patch.object(runner, "_preflight", return_value=[]),
-            patch.object(
-                runner, "_run_evaluation", side_effect=lambda *_: events.append("evaluation")
-            ),
-            patch.object(runner, "_run_plots", side_effect=lambda *_: events.append("plots")),
-        ):
-            self.assertEqual(runner.main(["--stages", "evaluation"]), 0)
-
-        self.assertEqual(events, ["evaluation"])
+        self.assertEqual(events, ["anc", "evaluation"])
 
     def test_anc_dispatches_two_logged_modules(self):
         config = _config(Path("unused"))

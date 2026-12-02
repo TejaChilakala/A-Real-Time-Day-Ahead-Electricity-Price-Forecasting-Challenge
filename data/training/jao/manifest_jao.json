@@ -1,0 +1,24 @@
+{
+  "source": "JAO Publication Tool, Core FB DA (https://publicationtool.jao.eu/core/api/data/)",
+  "start": "2025-10-01",
+  "end": "2026-11-29",
+  "retrieved_at": "2026-12-01T13:36:53+00:00",
+  "series": {
+    "maxbex": {
+      "file": "maxbex_core.csv",
+      "rows": 10201,
+      "columns": 31,
+      "days_missing": [],
+      "days_incomplete": {},
+      "errors": {}
+    },
+    "maxnetpos": {
+      "file": "maxnetpos_core.csv",
+      "rows": 10201,
+      "columns": 5,
+      "days_missing": [],
+      "days_incomplete": {},
+      "errors": {}
+    }
+  }
+}

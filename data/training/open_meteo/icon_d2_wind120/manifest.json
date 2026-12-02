@@ -1,0 +1,36 @@
+{
+  "source": "Open-Meteo Single-Runs-API (CC BY 4.0), models=icon_d2, hourly=wind_speed_120m",
+  "points": "29 (c25-Schwerpunkte + Offshore N1,N2,N3,O), points.csv",
+  "runs_utc": [
+    3,
+    6,
+    9
+  ],
+  "forecast_hours": 48,
+  "runs_downloaded": 729,
+  "rows": 1014768,
+  "missing_values": 11136,
+  "updated_at": "2026-12-02T05:47:40+00:00",
+  "first_available_day": "2026-04-02",
+  "runs_retried": [
+    "20260412_03",
+    "20260513_06",
+    "20260611_03",
+    "20260611_09",
+    "20260708_06",
+    "20260728_06",
+    "20260906_03",
+    "20260919_03"
+  ],
+  "runs_empty": [
+    "20260412_03",
+    "20260513_06",
+    "20260611_03",
+    "20260611_09",
+    "20260708_06",
+    "20260728_06",
+    "20260906_03",
+    "20260919_03"
+  ],
+  "note_runs_empty": "Läufe in runs_empty fehlen im Open-Meteo-Archiv (alle Werte leer, Neuversuch erfolglos). Merkmalsbildung: nächstälteren der Läufe 03/06/09 UTC nehmen; fehlt 03 UTC, Liefertag bei den Cut-offs D-1 07:00/08:00 weglassen."
+}
