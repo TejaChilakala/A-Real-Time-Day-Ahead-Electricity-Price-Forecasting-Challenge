@@ -70,6 +70,10 @@ def daily_ens_table() -> pd.DataFrame:
         r["sd_ws_land_agg"] = float(wind.sel(region="c1_00").std("member").mean())
         r["sd_ws_off_agg"] = float(off_member.std("member").mean())
         r["sd_rad_agg"] = float(rad.sel(region="c1_00").std("member").mean())
+        # relative radiation spread: std / ensemble mean, daylight 6-h blocks only (mean > 20 W/m2)
+        rc = rad.sel(region="c1_00")
+        m = rc.mean("member")
+        r["rel_sd_rad_agg"] = float((rc.std("member") / m).where(m > 20).mean())
         # for comparison: mean of regional spreads (wrong order of operations)
         r["mean_of_sd_ws_off"] = float(sum(wind.sel(region=reg).std("member") * wo[reg] for reg in OFFSHORE).mean())
         rows.append(r)
@@ -149,7 +153,9 @@ def main():
     lvl_r = d["range"].groupby(d.index.to_period("M")).transform("mean").to_numpy()
     y_r = np.abs(res_r) / lvl_r
     stats["spearman_abs_rel_range_residual_vs_aggregate_spread"] = {
-        c: [round(float(st.spearmanr(d[c], y_r)[0]), 3), round(float(st.spearmanr(d[c], y_r)[1]), 4)] for c in agg}
+        c: [round(float(st.spearmanr(d[c], y_r)[0]), 3), round(float(st.spearmanr(d[c], y_r)[1]), 4)] for c in agg + ["rel_sd_rad_agg"]}
+    stats["spearman_abs_rel_residual_daily_mean_rel_sd_rad"] = [round(float(st.spearmanr(d.rel_sd_rad_agg, y)[0]), 3), round(float(st.spearmanr(d.rel_sd_rad_agg, y)[1]), 4)]
+    stats["spearman_sd_rad_vs_mean_rad"] = round(float(st.spearmanr(d.sd_rad_agg, d.mean_rad_c1_00)[0]), 3)
     (OUT / "stats.json").write_text(json.dumps(stats, indent=1))
     print(json.dumps(stats, indent=1))
 

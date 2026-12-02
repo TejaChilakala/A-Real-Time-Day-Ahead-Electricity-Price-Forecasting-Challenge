@@ -60,6 +60,15 @@
   "sd_rad_agg": [
    -0.167,
    0.0005
+  ],
+  "rel_sd_rad_agg": [
+   0.011,
+   0.8197
   ]
- }
+ },
+ "spearman_abs_rel_residual_daily_mean_rel_sd_rad": [
+  0.107,
+  0.0281
+ ],
+ "spearman_sd_rad_vs_mean_rad": 0.608
 }

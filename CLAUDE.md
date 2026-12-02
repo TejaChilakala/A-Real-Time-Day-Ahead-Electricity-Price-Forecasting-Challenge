@@ -87,7 +87,9 @@ and does a nonlinear quantile neural network exploit this information differentl
 - Die Arena ordnet den Cut-off-Track über den Einreichzeitpunkt zu (laut Kommentar in `pipeline/operational/energy_arena.py`).
 
 Merkmale D-3/D-2 aus IFS (entschieden 02.12.): Wind 100 m (c5 + Offshore), Strahlung (c5), Temperatur (bevölkerungsgewichtet),
-IFS-ENS-Streuung Wind/Strahlung. Gestrichen: Schnee (16) und Böen (16d); Begründung in Notion "Umsetzung D-3/D-2".
+IFS-ENS-Streuung als 3 Aggregate (Wind Land c1, Wind Offshore leistungsgewichtet, Strahlung relativ = Std/Mittel).
+Strahlung über Klarheitsindex auf 15 min. Rückfall live: gleicher IFS-Lauf von anderer Quelle (Google -> AWS -> ECMWF),
+sonst Modell ohne Wetter. Merkmale als Parquet-Cache in data/features/ (nicht im Git, aus Code + data/training/ reproduzierbar). Gestrichen: Schnee (16) und Böen (16d); Begründung in Notion "Umsetzung D-3/D-2".
 Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtung: Preisniveau Nov 2026 = 2,3 x Nov 2025.
 
 ## Trainingsdaten (`data/training/`, Übersicht und Lücken in `data/training/README.md`)
@@ -165,6 +167,8 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 
 ## Nächste Schritte
 
+0. Stand 02.12. abends: Analysen fertig, nächster Schritt Code `pipeline/features/` (Plan in Notion "Umsetzung D-3/D-2", Abschnitt 6).
+   Offen: Teja-OK zu kompakten MLP-Merkmalen (Punkt 1).
 1. D-3: Merkmalsbildung aus `data/training/` mit Cut-off als Parameter, LEAR/SQRA-Backtest, Live-Ablauf
    (IFS 00 UTC von D-3 holen, Prognose, Einreichung vor 12:00), Probelauf mit `--no-submit`; erste Einreichung 07.12.
 2. D-2 (gleiche Quellen, anderer IFS-Lauf), dann D-1-Cut-offs.
