@@ -44,7 +44,8 @@ Notion (Seminar Energiewirtschaft):
   erklären können: Entscheidungen kurz begründen.
 - Ungeprüftes als ungeprüft kennzeichnen. Keine Zahlen erfinden, Ergebnisse nur aus tatsächlich ausgeführten Läufen berichten.
 - Kleine, nachvollziehbare Commits auf dem Arbeitsbranch. Bestehende Tests nicht brechen: `python -m pytest tests`
-  (die 4 Testdateien mit `remodels` laufen nur lokal mit Python 3.9).
+  (6 Testdateien importieren `remodels` und laufen nur mit Python 3.9: test_operational_pipeline,
+  test_sqra_calibration_modes, test_evaluation_modules, test_lear_modules, test_benchmarks, test_dst_pipeline_integration).
 - Was nur lokal geht (ENTSO-E mit Key, Open-Meteo-Tageslimit, LSDF auf der KIT-VM), schreibt Claude als Skript,
   Teja führt es aus und schickt die Ausgabe.
 
@@ -128,7 +129,7 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   - Feste Architektur, kein Hyperparameter-Search; nur kleines, vorab festgelegtes Tuning auf Validierungsdaten, nie auf Testtagen.
   - Ausgabe im selben Format wie SQRA, damit Auswertung und Einreichung (`energy_arena.py`) unverändert funktionieren.
   - Noch offen (Entscheidung Teja ausstehend, vor dem Bauen nachfragen):
-    (1) kompakte slotbezogene Merkmale statt des vollen LEAR-Tagesvektors;
+    (1) entschieden 02.12.: kompakte slotbezogene Merkmale; Vergleich mit vollem Tagesvektor auf der Validierung;
     (2) wöchentliches statt tägliches Neutrainieren (Rechenaufwand), als Limitation zu nennen.
 - Benchmarks: Naive (d-1, ggf. d-7 an Montagen/Feiertagen), EXAA-Naive (vorhanden: `build_exaa_naive_forecast`).
 - Ensemble: quantilweiser Mittelwert NN + LEAR/SQRA, nur als Tabellenzeile und für die Challenge.
@@ -172,8 +173,9 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 
 ## Nächste Schritte
 
-0. Stand 02.12. abends: Analysen fertig, nächster Schritt Code `pipeline/features/` (Plan in Notion "Umsetzung D-3/D-2", Abschnitt 6).
-   Offen: Teja-OK zu kompakten MLP-Merkmalen (Punkt 1).
+0. Stand 02.12. abends: Merkmalsbildung fertig (`pipeline/features/build.py`, Tests `tests/test_features_ifs.py`).
+   Cache erzeugen: `python -m pipeline.features.build --cutoff D-3` (bzw. D-2), ca. 90 s je Cut-off.
+   Nächster Schritt: LEAR/SQRA-Backtest D-3 auf dem Merkmals-Cache (Aufteilung siehe Auswertung).
 1. D-3: Merkmalsbildung aus `data/training/` mit Cut-off als Parameter, LEAR/SQRA-Backtest, Live-Ablauf
    (IFS 00 UTC von D-3 holen, Prognose, Einreichung vor 12:00), Probelauf mit `--no-submit`; erste Einreichung 07.12.
 2. D-2 (gleiche Quellen, anderer IFS-Lauf), dann D-1-Cut-offs.
