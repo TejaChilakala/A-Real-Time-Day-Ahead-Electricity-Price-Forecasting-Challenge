@@ -143,6 +143,11 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 
 ## Auswertung
 
+- Aufteilung (entschieden 02.12.): Training ab 04.10.2025 rollierend (nur Daten bis Cut-off, max. 364 Tage);
+  Validierung fest 04.–31.08.2026 (28 Tage, nur für vorab festgelegte Ja/Nein-Entscheidungen); Backtest-Test
+  01.09.–30.11.2026 (91 Tage); LEAR-Vorlauf ab 03.07.2026 für SQRA-Kalibrierung; Live-Test 10.12.26–10.01.27 separat.
+  Testtage vor der Auswertung nicht ansehen. NN-Neutraining täglich vs. wöchentlich: nach Laufzeitmessung entscheiden.
+
 - Einheit der Analyse sind Tage, nicht die 96 Viertelstunden.
 - Pinball-Loss immer zusammen mit Intervallbreite und Überdeckung (50 %- und 95 %-Intervall). Schmaler ist nicht besser.
 - Giacomini-White-Test auf Tagesverlusten, Holm-Korrektur für die vorab festgelegten Vergleiche.
