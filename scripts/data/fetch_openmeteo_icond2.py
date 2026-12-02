@@ -16,7 +16,7 @@ Aufruf (aus dem Repo-Wurzelverzeichnis, vom eigenen Rechner wegen des Tageslimit
     python scripts/data/fetch_openmeteo_icond2.py --start 2026-11-01 --end 2026-11-01   # Kurztest (3 Läufe)
 
 Ablage: data/training/open_meteo/icon_d2_wind120/{points.csv, raw/JJJJMMTT_HH.json.gz,
-        wind120_runs.csv, manifest.json}. Daten: Open-Meteo (CC BY 4.0), Modell DWD ICON-D2.
+        wind120_runs.parquet, manifest.json}. Daten: Open-Meteo (CC BY 4.0), Modell DWD ICON-D2.
 """
 
 from __future__ import annotations
@@ -199,7 +199,8 @@ def main() -> None:
         frames = [to_frame(json.loads(gzip.decompress(f.read_bytes())),
                            pd.Timestamp(datetime.strptime(f.name[:11], "%Y%m%d_%H"), tz="UTC"), pts) for f in files]
         df = pd.concat(frames, ignore_index=True)
-        df.to_csv(OUT / "wind120_runs.csv", index=False)
+        df.to_parquet(OUT / "wind120_runs.parquet", index=False, compression="zstd")
+        (OUT / "wind120_runs.csv").unlink(missing_ok=True)  # alte, große CSV-Fassung entfernen
         n_nan = int(df.wind_speed_120m.isna().sum())
         manifest.update({
             "source": "Open-Meteo Single-Runs-API (CC BY 4.0), models=icon_d2, hourly=wind_speed_120m",
