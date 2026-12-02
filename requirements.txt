@@ -21,3 +21,4 @@ scipy
 shapely
 tzdata
 xarray
+netCDF4

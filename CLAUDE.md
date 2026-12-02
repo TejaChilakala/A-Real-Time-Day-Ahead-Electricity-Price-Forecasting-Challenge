@@ -12,7 +12,7 @@ Notion (Seminar Energiewirtschaft):
 - Input-Variablen je Cut-off (Übersicht): https://app.notion.com/p/42579174e0aa813bb310dce874c5b759
 - Datenquellen (Inhalte, Pakete, Taktung, Vorlauf): https://app.notion.com/p/42579174e0aa81f2a3e1e351abfabbf6
 - Regionen (Land-Cluster und Offshore): https://app.notion.com/p/42879174e0aa8182ba61f4e8fcc7f001
-- Umsetzungsprotokoll (Code, D-3/D-2): https://app.notion.com/p/42a79174e0aa81d1b4a3f6d13ae8a0d0
+- Umsetzung D-3/D-2: Übersicht: https://app.notion.com/p/42a79174e0aa81d1b4a3f6d13ae8a0d0
 - Notizen (Entscheidungen, u. a. MLP/LSTM 02.12.): https://app.notion.com/p/42879174e0aa80a5beeeecdfdbba15a4
 
 ## Rahmen
@@ -29,8 +29,15 @@ Notion (Seminar Energiewirtschaft):
 
 - Mit Teja auf Deutsch sprechen. Code, Kommentare, Docstrings und Commit-Messages auf Englisch (die Arbeit ist englisch).
   Ältere Skripte unter `scripts/data/` haben noch deutsche Docstrings; beim nächsten Anfassen umstellen.
-- **Protokollpflicht:** Jeden umgesetzten Schritt (was, warum, Ergebnis, Commit) und jede Entscheidung sofort im
-  Notion-"Umsetzungsprotokoll" eintragen (neueste oben). Teja nutzt Notion als Überblick.
+- **Begründungsstil:** statistisch, logisch, wissenschaftlich. Jede Aussage mit Kennzahl, Test, Stichprobe (n) und
+  Quelle bzw. Skript belegen; Annahmen und Einschränkungen explizit nennen. Keine schwammigen Formulierungen
+  ("eher", "wahrscheinlich hilfreich") ohne Quantifizierung. Teja versteht Fachbegriffe, nicht vereinfachen.
+- **Notion-Doku:** Jede Entscheidung und Umsetzung sofort in Notion "Umsetzung D-3/D-2: Übersicht" einarbeiten.
+  Keine chronologische Liste, sondern thematische Übersicht (Stand, Merkmale, Befunde, Entscheidungen mit Begründung,
+  Limitationen, offene Punkte, Referenzen) mit Abbildungen und Tabellen; bei Bedarf umstrukturieren. Dient Teja als
+  Grundlage für die Seminararbeit. Zahlen in Notion nur aus Skripten im Repo (reproduzierbar).
+- Abbildungen für Notion: als SVG über das Notion-Tool hochladen (direkter API-Upload ist hier blockiert);
+  PNG/SVG-Originale und Kennzahlen unter `reports/`.
 - Seit 02.12.: D-3 und D-2 werden hier in Claude Code komplett gebaut (Merkmale, LEAR/SQRA, NN, Live-Ablauf),
   Schritt für Schritt. Arbeitsbranch `data_processing`.
 - Erst den Plan erklären, dann nach Tejas OK ausführen. Teja schreibt keinen Code selbst, prüft aber und muss alles
@@ -79,8 +86,9 @@ and does a nonlinear quantile neural network exploit this information differentl
 - Nulltest: Cut-offs mit identischem Informationsstand müssen identische Quantile liefern.
 - Die Arena ordnet den Cut-off-Track über den Einreichzeitpunkt zu (laut Kommentar in `pipeline/operational/energy_arena.py`).
 
-Merkmale D-3/D-2 aus IFS (Stand 02.12.): Wind 100 m (c5 + Offshore), Strahlung (c5), Temperatur (bevölkerungsgewichtet),
-IFS-ENS-Streuung Wind/Strahlung (entschieden 02.12.). Böen und Schnee: Analyse im Umsetzungsprotokoll, Entscheidung offen.
+Merkmale D-3/D-2 aus IFS (entschieden 02.12.): Wind 100 m (c5 + Offshore), Strahlung (c5), Temperatur (bevölkerungsgewichtet),
+IFS-ENS-Streuung Wind/Strahlung. Gestrichen: Schnee (16) und Böen (16d); Begründung in Notion "Umsetzung D-3/D-2".
+Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtung: Preisniveau Nov 2026 = 2,3 x Nov 2025.
 
 ## Trainingsdaten (`data/training/`, Übersicht und Lücken in `data/training/README.md`)
 
