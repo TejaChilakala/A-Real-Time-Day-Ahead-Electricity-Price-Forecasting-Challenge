@@ -1,0 +1,65 @@
+{
+ "n_days": 425,
+ "period": [
+  "2025-10-04",
+  "2026-12-02"
+ ],
+ "pairwise_spearman_regional_spreads": {
+  "wind_land_c5": {
+   "min": 0.649,
+   "median": 0.747,
+   "max": 0.859
+  },
+  "wind_offshore": {
+   "min": 0.603,
+   "median": 0.804,
+   "max": 0.971
+  },
+  "radiation_c5": {
+   "min": 0.736,
+   "median": 0.829,
+   "max": 0.911
+  }
+ },
+ "offshore_spread_aggregate_vs_mean_of_regional": {
+  "std_of_aggregate_mean": 1.65,
+  "mean_of_regional_std": 1.973
+ },
+ "spearman_abs_rel_residual_vs_aggregate_spread": {
+  "sd_ws_land_agg": 0.163,
+  "sd_ws_off_agg": 0.14,
+  "sd_rad_agg": -0.05
+ },
+ "spearman_pvalue": {
+  "sd_ws_land_agg": 0.000745972649460123,
+  "sd_ws_off_agg": 0.003938545043537926,
+  "sd_rad_agg": 0.3031732560474368
+ },
+ "nested_ols_target_abs_rel_residual": {
+  "r2_month_fe": 0.0452,
+  "r2_plus_3_aggregates": 0.0751,
+  "r2_plus_14_regional": 0.1132,
+  "F_aggregates_vs_month_fe": 4.385,
+  "p_aggregates_vs_month_fe": 0.0047,
+  "F_regional_vs_aggregates": 1.206,
+  "df": [
+   14,
+   393
+  ],
+  "p_regional_vs_aggregates": 0.2679
+ },
+ "spearman_abs_rel_range_residual_vs_aggregate_spread": {
+  "sd_ws_land_agg": [
+   -0.067,
+   0.1665
+  ],
+  "sd_ws_off_agg": [
+   -0.041,
+   0.4006
+  ],
+  "sd_rad_agg": [
+   -0.167,
+   0.0005
+  ]
+ }
+}
