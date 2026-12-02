@@ -18,7 +18,9 @@ SUBSAMPLES = 5  # evaluation points per 15-min slot for the slot-mean TOA
 
 def _ns(t) -> np.ndarray:
     """Nanosecond integers of a datetime index (pandas may store us or ns)."""
-    return pd.DatetimeIndex(t).as_unit("ns").asi8
+    idx = pd.DatetimeIndex(t)
+    # pandas >= 2 may store us; pandas 1.x (Python 3.9 setup) is always ns and has no as_unit.
+    return idx.as_unit("ns").asi8 if hasattr(idx, "as_unit") else idx.asi8
 
 
 def toa_irradiance(times_utc: pd.DatetimeIndex, lat: float, lon: float) -> np.ndarray:

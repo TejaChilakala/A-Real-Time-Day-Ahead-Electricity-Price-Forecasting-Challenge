@@ -56,7 +56,9 @@ RAD_NIGHT_THRESHOLD = 20.0  # W/m2, below: relative ENS spread set to 0
 
 def _ns(t) -> np.ndarray:
     """Nanosecond integers of a datetime index (pandas may store us or ns)."""
-    return pd.DatetimeIndex(t).as_unit("ns").asi8
+    idx = pd.DatetimeIndex(t)
+    # pandas >= 2 may store us; pandas 1.x (Python 3.9 setup) is always ns and has no as_unit.
+    return idx.as_unit("ns").asi8 if hasattr(idx, "as_unit") else idx.asi8
 
 
 @dataclass(frozen=True)
@@ -222,6 +224,14 @@ WEATHER_COLUMNS = ([f"ws_{r}" for r in LAND + OFFSHORE] + ["t2m"] + [f"rad_{r}" 
                    + ["ens_sd_ws_land", "ens_sd_ws_off", "ens_rel_sd_rad"])
 
 
+def _stack_keep_nan(m: pd.DataFrame) -> pd.Series:
+    """stack() that keeps NaN rows on pandas 1.x (dropna) and >= 2.1 (future_stack)."""
+    try:
+        return m.stack(future_stack=True)
+    except TypeError:
+        return m.stack(dropna=False)
+
+
 def to_canonical(frame_utc: pd.DataFrame) -> pd.DataFrame:
     """Physical 15-min frame -> long frame (delivery_date, mtu 1..96) per column."""
     local = frame_utc.copy()
@@ -229,7 +239,7 @@ def to_canonical(frame_utc: pd.DataFrame) -> pd.DataFrame:
     parts = []
     for c in local.columns:
         m = build_daily_mtu_matrix(local[c], c)
-        parts.append(m.stack(future_stack=True).rename(c))
+        parts.append(_stack_keep_nan(m).rename(c))
     long = pd.concat(parts, axis=1)
     long.index = pd.MultiIndex.from_arrays(
         [pd.DatetimeIndex(long.index.get_level_values(0)).tz_localize(None).normalize(),
