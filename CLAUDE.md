@@ -134,6 +134,12 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   - Entschieden 03.12. (vorab festgelegt, kein Vergleich auf der Validierung): kompakte Merkmale (34, `pipeline/nn/features.py`),
     tägliches Neutraining (Fit ca. 2 s je Seed), 5 Seeds -> Prognose = quantilweiser Mittelwert, Streuung über Seeds berichten.
     Naive Quantil-Benchmark: später. Gebaut: `pipeline/nn/` (model, backtest), Ergebnisse `results/nn_backtest/`.
+  - Priorität (Teja, 03.12.): maximale Performance beider Modelle, primär NN; Fairness-Regel nur Orientierung.
+    Unverändert: kein Datenleck, kein Tuning auf Testtagen (01.09.–30.11.).
+  - Tuning D-3 (03.12., greedy, vorab gelistete Varianten, Tage 05.06.–31.08.2026, n = 88,
+    `scripts/analysis/nn_tuning.py` -> `reports/nn_tuning/D-3.json`): Pinball 7,392 -> 6,943 (−6,1 %).
+    Endkonfiguration `{"target":"level","holdout":"last","weight_decay":0.001,"conformal":true}`
+    (Ziel relativ zum Tagesniveau des letzten veröffentlichten Tages, 128-64, CQR auf den letzten 28 Tagen).
 - Benchmarks: Naive (d-1, ggf. d-7 an Montagen/Feiertagen), EXAA-Naive (vorhanden: `build_exaa_naive_forecast`).
 - Ensemble: quantilweiser Mittelwert NN + LEAR/SQRA, nur als Tabellenzeile und für die Challenge.
 - Gestrichen: Foundation Models, Conformal Prediction, LightGBM, Hyperparameter-Suche.
