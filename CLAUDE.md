@@ -131,9 +131,9 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
     wöchentlich); Wechsel nur, wenn die Alternative im mittleren Pinball-Verlust pro Tag mindestens 2 % besser ist.
     Ausnahme: MLP schlechter als naiver Benchmark -> LSTM ohne Toleranz. 2 % ist gesetzt, nicht hergeleitet.
   - Ausgabe im selben Format wie SQRA, damit Auswertung und Einreichung (`energy_arena.py`) unverändert funktionieren.
-  - Noch offen (Entscheidung Teja ausstehend, vor dem Bauen nachfragen):
-    (1) entschieden 02.12.: kompakte slotbezogene Merkmale; Vergleich mit vollem Tagesvektor auf der Validierung;
-    (2) wöchentliches statt tägliches Neutrainieren (Rechenaufwand), als Limitation zu nennen.
+  - Entschieden 03.12. (vorab festgelegt, kein Vergleich auf der Validierung): kompakte Merkmale (34, `pipeline/nn/features.py`),
+    tägliches Neutraining (Fit ca. 2 s je Seed), 5 Seeds -> Prognose = quantilweiser Mittelwert, Streuung über Seeds berichten.
+    Naive Quantil-Benchmark: später. Gebaut: `pipeline/nn/` (model, backtest), Ergebnisse `results/nn_backtest/`.
 - Benchmarks: Naive (d-1, ggf. d-7 an Montagen/Feiertagen), EXAA-Naive (vorhanden: `build_exaa_naive_forecast`).
 - Ensemble: quantilweiser Mittelwert NN + LEAR/SQRA, nur als Tabellenzeile und für die Challenge.
 - Gestrichen: Foundation Models, Conformal Prediction, LightGBM, Hyperparameter-Suche.
