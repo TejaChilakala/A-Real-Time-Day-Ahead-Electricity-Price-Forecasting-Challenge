@@ -169,6 +169,9 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   begrenzt (`cutoff_backtest.clip_forecast`, auch live). Grund: sinh-Rücktransformation extrapolierter asinh-Werte
   lieferte bis 5e15 €/MWh, SQRA brach an 60 Testtagen ab. Betroffen D-3: 59 (LEAR 56) + 32 (LEAR 112) + 0 (LEAR 364)
   von je 17 376 Prognosen; Rohwerte in `lear_d<w>_raw.csv`. Abweichung von Eiser, als Befund berichten.
+- LEAR-Schätzer (entschieden 03.12.): `LassoLarsCV` für alle Fenster. Eiser nutzt für 364 Tage `LassoCV`
+  (`experiment_manifest.py`, `runner.py`); das dauerte > 25 min je Prognosetag (1 Kern) statt ca. 7,5 min. Gleiches
+  LASSO-Ziel, nur anderer CV-Pfad. Abweichung mit Laufzeitbegründung berichten. An LEAR sonst nichts ändern, optimiert wird das NN.
 
 ## Testergebnis D-3 (01.09.–30.11.2026, n = 91, einmalig ausgewertet 03.12., `scripts/analysis/test_d3.py` -> `reports/test_d3/`)
 

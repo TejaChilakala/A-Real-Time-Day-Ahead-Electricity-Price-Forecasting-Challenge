@@ -69,8 +69,8 @@ def test_clip_uses_training_range_only():
     assert n == 2 and list(c.y_pred) == [16.0, 14.0, 12.0]
 
 
-def test_estimator_per_window_as_eiser(monkeypatch):
-    """56/112 days use LassoLarsCV, 364 days LassoCV (Eiser: experiment_manifest.py, runner.py)."""
+def test_estimator_per_window(monkeypatch):
+    """All windows use LassoLarsCV (decision 03.12.2026, deviation from Eiser's LassoCV for 364 days)."""
     import pandas as pd
     from pipeline.lear import cutoff_backtest as cb
 
@@ -90,4 +90,4 @@ def test_estimator_per_window_as_eiser(monkeypatch):
             cb._run_chunk((X, Y, [days[-1]], w, 3))
         except ValueError:
             pass  # empty concat after the fake call
-    assert seen == {56 + 2: True, 112 + 2: True, 364 + 2: False}
+    assert seen == {56 + 2: True, 112 + 2: True, 364 + 2: True}

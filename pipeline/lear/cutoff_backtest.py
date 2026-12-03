@@ -41,9 +41,10 @@ OUT = REPO / "results" / "cutoff_backtest"
 TZ = "Europe/Berlin"
 TRAIN_START = pd.Timestamp("2025-10-04")
 MEMBERS = (56, 112, 364)
-# Estimator per window exactly as in Eiser's pipeline (experiment_manifest.py, runner.py):
-# 56/112 days LassoLarsCV, 364 days LassoCV (lars_start_date in the far future = never LARS).
-LARS_START = {56: "1900-01-01", 112: "1900-01-01", 364: "2200-01-01"}
+# Estimator: LassoLarsCV for all windows. Deviation from Eiser (experiment_manifest.py, runner.py use
+# LassoCV for 364 days), decided 03.12.2026: LassoCV took > 25 min per forecast day for 364 days on one
+# core vs ~7.5 min for LassoLarsCV; both fit the same LASSO objective, only the CV path differs.
+LARS_START = {56: "1900-01-01", 112: "1900-01-01", 364: "1900-01-01"}
 SQRA_DAYS = 60
 QUANTILES = (0.025, 0.25, 0.5, 0.75, 0.975)
 DEFAULT_DAYS = ("2026-06-03", "2026-11-30")  # 60 published days before validation 04.08. at D-3
