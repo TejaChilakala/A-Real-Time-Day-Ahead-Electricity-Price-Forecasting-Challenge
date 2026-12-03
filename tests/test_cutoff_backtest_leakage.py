@@ -67,3 +67,27 @@ def test_clip_uses_training_range_only():
     fc = pd.DataFrame({"y_pred": [1e15, 14.0, -5.0]})
     c, n = cb.clip_forecast(fc, lo, hi)
     assert n == 2 and list(c.y_pred) == [16.0, 14.0, 12.0]
+
+
+def test_estimator_per_window_as_eiser(monkeypatch):
+    """56/112 days use LassoLarsCV, 364 days LassoCV (Eiser: experiment_manifest.py, runner.py)."""
+    import pandas as pd
+    from pipeline.lear import cutoff_backtest as cb
+
+    seen = {}
+
+    def fake(Xd, Yd, days, train_days, lars_start_date, **kw):
+        seen[train_days] = days[0] >= lars_start_date  # True = LARS
+        empty = pd.DataFrame(columns=["forecast_day", "mtu", "n_nonzero", "alpha", "nonzero_cols", "nonzero_vals"])
+        return pd.DataFrame(), pd.DataFrame(), empty
+
+    monkeypatch.setattr(cb, "rolling_point_forecast", fake)
+    days = pd.date_range("2026-01-01", periods=30, freq="D", tz=cb.TZ)
+    X = pd.DataFrame(0.0, index=days, columns=["a"])
+    Y = pd.DataFrame(0.0, index=days, columns=range(96))
+    for w in cb.MEMBERS:
+        try:
+            cb._run_chunk((X, Y, [days[-1]], w, 3))
+        except ValueError:
+            pass  # empty concat after the fake call
+    assert seen == {56 + 2: True, 112 + 2: True, 364 + 2: False}

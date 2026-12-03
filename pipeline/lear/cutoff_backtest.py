@@ -41,6 +41,9 @@ OUT = REPO / "results" / "cutoff_backtest"
 TZ = "Europe/Berlin"
 TRAIN_START = pd.Timestamp("2025-10-04")
 MEMBERS = (56, 112, 364)
+# Estimator per window exactly as in Eiser's pipeline (experiment_manifest.py, runner.py):
+# 56/112 days LassoLarsCV, 364 days LassoCV (lars_start_date in the far future = never LARS).
+LARS_START = {56: "1900-01-01", 112: "1900-01-01", 364: "2200-01-01"}
 SQRA_DAYS = 60
 QUANTILES = (0.025, 0.25, 0.5, 0.75, 0.975)
 DEFAULT_DAYS = ("2026-06-03", "2026-11-30")  # 60 published days before validation 04.08. at D-3
@@ -132,7 +135,7 @@ def _run_chunk(args):
         # ending at D-lead are used (rolling_point_forecast itself trains up to D-1).
         keep = ~X.index.isin(unknown_days(day, lead))
         res = list(rolling_point_forecast(X.loc[keep], Y.loc[keep], [day], train_days=window + lead - 1,
-                                          lars_start_date=pd.Timestamp("1900-01-01", tz=TZ),
+                                          lars_start_date=pd.Timestamp(LARS_START.get(window, "2200-01-01"), tz=TZ),
                                           use_vst=True, progress=True))
         res[0], n = clip_forecast(res[0], *train_range(Y, day, window, lead))
         if n:
@@ -270,11 +273,14 @@ def main(argv=None):
     out = OUT / a.cutoff / a.out_tag if a.out_tag else OUT / a.cutoff
     out.mkdir(parents=True, exist_ok=True)
     meta = {"cutoff": a.cutoff, "days": [start, end], "week_load": a.week_load, "members": {}}
+    if (out / "meta.json").exists():  # partial rerun (e.g. --members 364): keep the other members' info
+        meta["members"] = {int(k): v for k, v in json.loads((out / "meta.json").read_text()).get("members", {}).items()}
     members = []
     for w in map(int, a.members.split(",")):
         t0 = time.perf_counter()
         fc, rt, coef, sel, shape = run_lear(a.cutoff, days, w, a.jobs, a.week_load)
         fc.to_csv(out / f"lear_d{w}.csv")
+        (out / f"lear_d{w}_raw.csv").unlink(missing_ok=True)  # stale raw file of an earlier run
         coef.to_csv(out / f"lear_d{w}_coef.csv", index=False)
         # Selected features and coefficients (on the scaled inputs) per day and MTU.
         sel.to_csv(out / f"lear_d{w}_selection.csv.gz", index=False)
