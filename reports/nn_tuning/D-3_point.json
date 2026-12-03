@@ -210,5 +210,6 @@
   "bias_shift": true,
   "dropout": 0.1
  },
- "final_forecast": "mean(point, quantile median)"
+ "final_forecast": "mean(point, quantile median)",
+ "final_forecast_decision": "point alone (Teja 03.12.2026: combination only 0.15 % better, below the 2 % rule)"
 }

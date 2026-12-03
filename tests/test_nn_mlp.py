@@ -49,3 +49,10 @@ def test_live_uses_tuned_config():
 
     cfg, src = tuned_config("D-3")
     assert src == "D-3" and cfg.conformal and cfg.target == "level"
+
+
+def test_live_point_config_is_mse():
+    from pipeline.nn.live import tuned_config
+
+    cfg, src = tuned_config("D-3", kind="point")
+    assert src == "D-3" and cfg.loss == "mse" and cfg.bias_shift

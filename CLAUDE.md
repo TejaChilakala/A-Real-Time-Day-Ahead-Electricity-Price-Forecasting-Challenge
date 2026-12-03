@@ -148,6 +148,9 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   - Punkt-NN D-3 (03.12., gleiche Tage, Kriterium RMSE pro Tag, `scripts/analysis/nn_point_tuning.py`
     -> `reports/nn_tuning/D-3_point.json`): RMSE 30,71 -> 29,34 (−4,5 %), Bias +7,8 -> +3,4 €/MWh.
     Konfiguration `{"target":"level","weight_decay":0.001,"loss":"mse","bias_shift":true,"dropout":0.1}`.
+    Punkt-NN allein, ohne Mittelung mit dem Quantil-Median (Teja 03.12.: nur 0,15 % besser, unter der 2-%-Regel).
+    Live (`live_cutoff.py --model nn`): Punkt-Payload (Challenge 2) aus dem Punkt-NN, Quantil-Payload aus dem Quantil-NN;
+    beide unabhängig, ein Ausfall des Quantil-NN trifft die Punktprognose nicht.
 - Benchmarks: Naive (d-1, ggf. d-7 an Montagen/Feiertagen), EXAA-Naive (vorhanden: `build_exaa_naive_forecast`).
 - Ensemble: quantilweiser Mittelwert NN + LEAR/SQRA, nur als Tabellenzeile und für die Challenge.
 - Gestrichen: Foundation Models, Conformal Prediction, LightGBM, Hyperparameter-Suche.
@@ -177,7 +180,7 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 
 ## Energy Arena
 
-- API `https://api.energy-arena.org`, Header `X-API-Key`. Challenges: ID 2 Punkt (SQRA-Median), ID 8 Quantile.
+- API `https://api.energy-arena.org`, Header `X-API-Key`. Challenges: ID 2 Punkt (bewertet mit RMSE), ID 8 Quantile.
 - Payload je Challenge: Werte je physischer Viertelstunde des Liefertags (92/96/100), Quantile aufsteigend, gerundet
   auf die Arena-Nachkommastellen. Code: `pipeline/operational/energy_arena.py` (wiederverwenden).
 

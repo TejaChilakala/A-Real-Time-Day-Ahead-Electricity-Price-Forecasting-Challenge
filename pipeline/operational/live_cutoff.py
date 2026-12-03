@@ -10,10 +10,12 @@ Steps (each timed and logged to results/live/<cutoff>/<D>/run_log.json):
             computed with the backtest code (results/cutoff_backtest + results/live history)
  4. LEAR    target day, windows 56/112/364 in parallel (training ends at R = D-lead)
  5. SQRA    pooled, 60 published days ending at R, Arena quantiles, sorted
- 6. NN      quantile MLP (pipeline.nn.live, tuned config, 5 seeds); a failure is logged and
-            does not stop the SQRA path
- 7. ensemble quantile-wise mean of SQRA and NN, sorted
- 8. payload per model (sqra, nn, ensemble): point = median (challenge 2), quantiles (challenge 8),
+ 6. NN      quantile MLP and point MLP (pipeline.nn.live, tuned configs, 5 seeds each); a failure
+            is logged and does not stop the SQRA path
+ 7. ensemble quantile-wise mean of SQRA and NN quantiles, sorted
+ 8. payload per model (sqra, nn, ensemble), challenge 2 point / challenge 8 quantiles:
+            sqra: SQRA median / SQRA quantiles; nn: point MLP (conditional mean, Arena scores RMSE) /
+            quantile MLP; ensemble: mean of SQRA median and point MLP / ensemble quantiles;
             saved as payload_<model>_<kind>.json; only the --model one is submitted, and only with
             --submit (needs ENERGY_ARENA_API_KEY and Teja's OK)
 
@@ -215,14 +217,27 @@ def main(argv=None) -> None:
              width95=round(float((q["q0.975"] - q["q0.025"]).mean()), 2))
 
     forecasts = {"sqra": q}
+    points = {"sqra": q}  # point payload reads column q0.500
+    from pipeline.nn import live as nn_live
     try:
-        from pipeline.nn import live as nn_live
+        pn, info = nn_live.forecast(a.cutoff, frame, target, lead, kind="point")
+        pn = pn.loc[[target]]
+        pn.to_csv(out / "nn_point_forecast.csv")
+        points["nn"] = pn.rename(columns={"y_pred": "q0.500"})
+        log.step("NN point", mean=round(float(pn["y_pred"].mean()), 2), **info)
+    except Exception as exc:  # noqa: BLE001
+        log.flags.append(f"NN point: {type(exc).__name__}: {exc}")
+        log.step("NN point failed", error=str(exc)[:300])
+    try:
         qn, info = nn_live.forecast(a.cutoff, frame, target, lead)
         qn = qn.loc[[target]]
         qn.to_csv(out / "nn_forecast.csv")
         forecasts["nn"] = qn
         forecasts["ensemble"] = ensemble(q, qn)
         forecasts["ensemble"].to_csv(out / "ensemble_forecast.csv")
+        if "nn" in points:
+            points["ensemble"] = q[["q0.500"]].assign(q0_nn=points["nn"]["q0.500"].reindex(q.index))
+            points["ensemble"]["q0.500"] = points["ensemble"][["q0.500", "q0_nn"]].mean(axis=1)
         log.step("NN", q_mean=round(float(qn["q0.500"].mean()), 2),
                  width95=round(float((qn["q0.975"] - qn["q0.025"]).mean()), 2), **info)
     except Exception as exc:  # noqa: BLE001
@@ -242,9 +257,16 @@ def main(argv=None) -> None:
             quantile_challenge_id=os.getenv("ENERGY_ARENA_QUANTILE_CHALLENGE_ID", "8"),
             api_key=os.getenv("ENERGY_ARENA_API_KEY", "").strip(),
             requested_target_date=target.date())
-        for m, fq in forecasts.items():
-            pm = {"point": ea.build_sqra_median_point_payload(fq, targets.point),
-                  "quantile": ea.build_quantile_payload(fq, targets.quantile)}
+        for m in MODELS:
+            pm = {}
+            if m in points:  # point and quantile payloads are independent (point has priority)
+                pm["point"] = ea._build_point_payload_from_column(
+                    points[m], targets.point, value_column="q0.500", forecast_label=f"{m} point forecast")
+            if m in forecasts:
+                pm["quantile"] = ea.build_quantile_payload(forecasts[m], targets.quantile)
+            missing = {"point", "quantile"} - set(pm)
+            if missing:
+                log.flags.append(f"model {m}: no {'/'.join(sorted(missing))} payload")
             for k, p in pm.items():
                 ea.atomic_write_json(out / f"payload_{m}_{k}.json", p)
             if m == a.model:

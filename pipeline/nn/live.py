@@ -4,6 +4,9 @@ Identical to the backtest (pipeline.nn.backtest.forecast_day): compact features,
 of 364 delivery days ending at D-lead, 5 seeds, quantile-wise mean, sorted. The configuration is
 the tuned one in reports/nn_tuning/<cutoff>.json ("final_config"); a cut-off without its own
 tuning uses the D-3 configuration and says so in the returned info.
+
+Point forecast (Arena point challenge, RMSE): separate point MLP (MSE loss, conditional mean) with
+the configuration in reports/nn_tuning/<cutoff>_point.json; used alone (decision 03.12.2026).
 """
 
 from __future__ import annotations
@@ -22,20 +25,25 @@ REPO = Path(__file__).resolve().parents[2]
 TUNING = REPO / "reports" / "nn_tuning"
 
 
-def tuned_config(cutoff: str) -> tuple[Config, str]:
+def tuned_config(cutoff: str, kind: str = "quantile") -> tuple[Config, str]:
+    suffix = "_point" if kind == "point" else ""
     for c in (cutoff, "D-3"):
-        f = TUNING / f"{c}.json"
+        f = TUNING / f"{c}{suffix}.json"
         if f.exists():
             over = dict(json.loads(f.read_text())["final_config"])
             if "hidden" in over:
                 over["hidden"] = tuple(over["hidden"])
             return Config(**over), c
-    return Config(), "default"
+    return (Config(loss="mse") if kind == "point" else Config()), "default"
 
 
-def forecast(cutoff: str, frame: pd.DataFrame, target: pd.Timestamp, lead: int) -> tuple[pd.DataFrame, dict]:
-    """Quantile forecast for `target` (tz-naive day) in SQRA format; info dict for the run log."""
-    cfg, source = tuned_config(cutoff)
+def forecast(cutoff: str, frame: pd.DataFrame, target: pd.Timestamp, lead: int,
+             kind: str = "quantile") -> tuple[pd.DataFrame, dict]:
+    """Forecast for `target` (tz-naive day); info dict for the run log.
+
+    kind="quantile": SQRA format (q0.025 ... q0.975, y_true); kind="point": column y_pred, y_true.
+    """
+    cfg, source = tuned_config(cutoff, kind)
     f = compact_frame(cutoff, frame=frame)
     cols = feature_columns(f)
     f = f[f[cols].notna().all(axis=1)]
@@ -46,5 +54,6 @@ def forecast(cutoff: str, frame: pd.DataFrame, target: pd.Timestamp, lead: int) 
     info = {"config_from": source, "config": cfg.as_dict(), "seeds": list(SEEDS),
             "fit_s": round(time.perf_counter() - t0, 1),
             "best_epochs": [x["best_epoch"] for x in fits], "n_train_rows": fits[0]["n_train_rows"],
-            "seed_sd_q50_mean": round(float(seeds.groupby(level=["delivery_date", "mtu"])["q0.500"].std().mean()), 2)}
+            "seed_sd_mean": round(float(seeds.groupby(level=["delivery_date", "mtu"])[
+                "y_pred" if kind == "point" else "q0.500"].std().mean()), 2)}
     return q, info
