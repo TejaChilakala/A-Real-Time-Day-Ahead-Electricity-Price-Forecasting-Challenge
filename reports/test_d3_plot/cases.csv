@@ -1,0 +1,9 @@
+type,case,start,LEAR (SQRA-Median),Punkt-NN,mean_price
+day,Bester Tag (beide Modelle),2026-11-22,13.31,13.78,204.08
+day,Schlechtester Tag (beide Modelle),2026-10-29,128.89,125.91,314.85
+day,NN am stärksten besser als LEAR,2026-10-31,78.62,13.01,251.42
+day,LEAR am stärksten besser als NN,2026-11-12,62.57,157.48,199.04
+week,Beste Woche (beide Modelle),2026-09-28,33.96,30.63,176.42
+week,Schlechteste Woche (beide Modelle),2026-10-26,78.98,68.9,230.24
+week,NN am stärksten besser als LEAR,2026-11-16,43.73,30.38,197.66
+week,LEAR am stärksten besser als NN,2026-11-09,36.18,72.16,244.57
