@@ -1,0 +1,38 @@
+{
+ "ws_c5_00": {
+  "n_days": 421,
+  "pc_99": 4,
+  "pc_999": 7,
+  "within_hour_variance_share": 0.00084
+ },
+ "ws_c5_02": {
+  "n_days": 421,
+  "pc_99": 4,
+  "pc_999": 7,
+  "within_hour_variance_share": 0.00105
+ },
+ "ws_N1": {
+  "n_days": 421,
+  "pc_99": 5,
+  "pc_999": 9,
+  "within_hour_variance_share": 0.00124
+ },
+ "ws_O": {
+  "n_days": 421,
+  "pc_99": 5,
+  "pc_999": 9,
+  "within_hour_variance_share": 0.00132
+ },
+ "rad_c5_00": {
+  "n_days": 421,
+  "pc_99": 3,
+  "pc_999": 5,
+  "within_hour_variance_share": 0.01128
+ },
+ "rad_c5_02": {
+  "n_days": 421,
+  "pc_99": 3,
+  "pc_999": 6,
+  "within_hour_variance_share": 0.01242
+ }
+}

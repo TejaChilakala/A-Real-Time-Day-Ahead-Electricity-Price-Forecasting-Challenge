@@ -1,0 +1,10 @@
+g,56,112,364
+IFS-ENS spread,0.056,0.133,0.253
+calendar,0.373,0.696,0.828
+heating degree days,0.093,0.306,0.445
+price d-3,0.888,0.967,1.0
+price d-7,0.974,0.992,1.0
+radiation,0.391,0.75,0.686
+temperature,0.001,0.011,0.04
+wind land,0.988,1.0,1.0
+wind offshore,0.974,0.994,1.0
