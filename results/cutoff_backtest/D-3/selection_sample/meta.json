@@ -1,0 +1,42 @@
+{
+ "cutoff": "D-3",
+ "days": [
+  "2026-08-04",
+  "2026-08-25"
+ ],
+ "week_load": false,
+ "members": {
+  "56": {
+   "X_shape": [
+    421,
+    1738
+   ],
+   "n_days": 4,
+   "wall_s": 91.3,
+   "cpu_s_per_day_median": 83.36,
+   "median_nonzero_coef": 14.0
+  },
+  "112": {
+   "X_shape": [
+    421,
+    1738
+   ],
+   "n_days": 4,
+   "wall_s": 131.9,
+   "cpu_s_per_day_median": 128.91,
+   "median_nonzero_coef": 41.0
+  },
+  "364": {
+   "X_shape": [
+    421,
+    1738
+   ],
+   "n_days": 4,
+   "wall_s": 451.0,
+   "cpu_s_per_day_median": 438.61,
+   "median_nonzero_coef": 40.0
+  }
+ },
+ "sqra_days": 0,
+ "feature_commit": "f6349c1945ca276769aabb4e0760506f81040fe1"
+}

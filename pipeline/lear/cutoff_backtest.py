@@ -90,7 +90,9 @@ def _run_chunk(args):
     fc, rt, coef, *_ = rolling_point_forecast(X, Y, days, train_days=window,
                                               lars_start_date=pd.Timestamp("1900-01-01", tz=TZ),
                                               use_vst=True, progress=True)
-    return fc, rt, coef[["forecast_day", "mtu", "n_nonzero", "alpha"]]
+    sel = coef[["forecast_day", "mtu", "nonzero_cols", "nonzero_vals"]].explode(["nonzero_cols", "nonzero_vals"])
+    sel = sel.dropna().rename(columns={"nonzero_cols": "feature", "nonzero_vals": "coef"})
+    return fc, rt, coef[["forecast_day", "mtu", "n_nonzero", "alpha"]], sel
 
 
 def run_lear(cutoff: str, days: pd.DatetimeIndex, window: int, jobs: int, use_week_load: bool):
@@ -102,7 +104,8 @@ def run_lear(cutoff: str, days: pd.DatetimeIndex, window: int, jobs: int, use_we
     fc = pd.concat([p[0] for p in parts]).sort_index()
     rt = pd.concat([p[1] for p in parts])
     coef = pd.concat([p[2] for p in parts])
-    return fc, rt, coef, X.shape
+    sel = pd.concat([p[3] for p in parts])
+    return fc, rt, coef, sel, X.shape
 
 
 def run_sqra(members: list[pd.DataFrame], days: pd.DatetimeIndex) -> pd.DataFrame:
@@ -165,19 +168,23 @@ def main(argv=None):
     ap.add_argument("--days", default=":".join(DEFAULT_DAYS))
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--members", default=",".join(map(str, MEMBERS)))
+    ap.add_argument("--every", type=int, default=1, help="use every n-th day of --days (sampling)")
+    ap.add_argument("--out-tag", default="", help="write into a subfolder, e.g. 'selection_sample'")
     ap.add_argument("--week-load", action="store_true", help="include week-ahead load (publication time unverified)")
     a = ap.parse_args(argv)
     start, end = a.days.split(":")
-    days = pd.date_range(start, end, freq="D", tz=TZ)
-    out = OUT / a.cutoff
+    days = pd.date_range(start, end, freq="D", tz=TZ)[::a.every]
+    out = OUT / a.cutoff / a.out_tag if a.out_tag else OUT / a.cutoff
     out.mkdir(parents=True, exist_ok=True)
     meta = {"cutoff": a.cutoff, "days": [start, end], "week_load": a.week_load, "members": {}}
     members = []
     for w in map(int, a.members.split(",")):
         t0 = time.perf_counter()
-        fc, rt, coef, shape = run_lear(a.cutoff, days, w, a.jobs, a.week_load)
+        fc, rt, coef, sel, shape = run_lear(a.cutoff, days, w, a.jobs, a.week_load)
         fc.to_csv(out / f"lear_d{w}.csv")
         coef.to_csv(out / f"lear_d{w}_coef.csv", index=False)
+        # Selected features and coefficients (on the scaled inputs) per day and MTU.
+        sel.to_csv(out / f"lear_d{w}_selection.csv.gz", index=False)
         members.append(fc)
         meta["members"][w] = {"X_shape": list(shape), "n_days": int(fc.index.get_level_values(0).nunique()),
                               "wall_s": round(time.perf_counter() - t0, 1),

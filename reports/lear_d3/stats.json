@@ -1,0 +1,142 @@
+{
+ "coverage": {
+  "n_days": 28,
+  "n_obs": 2688,
+  "50": {
+   "nominal": 0.5,
+   "coverage": 0.434,
+   "kupiec_p_pooled_iid": 6.129763363560414e-12,
+   "daily_mean": 0.434,
+   "daily_sd": 0.245,
+   "daily_t": -1.43,
+   "daily_p": 0.1645,
+   "days_below_nominal": 16,
+   "by_iso_week": {
+    "32": 0.441,
+    "33": 0.467,
+    "34": 0.317,
+    "35": 0.562,
+    "36": 0.073
+   },
+   "by_hour_min_max": [
+    0.241,
+    0.607
+   ],
+   "worst_hours": {
+    "17": 0.241,
+    "10": 0.268,
+    "21": 0.286,
+    "11": 0.295
+   }
+  },
+  "95": {
+   "nominal": 0.95,
+   "coverage": 0.923,
+   "kupiec_p_pooled_iid": 3.7036601563400495e-09,
+   "daily_mean": 0.923,
+   "daily_sd": 0.086,
+   "daily_t": -1.64,
+   "daily_p": 0.1134,
+   "days_below_nominal": 13,
+   "by_iso_week": {
+    "32": 0.918,
+    "33": 0.966,
+    "34": 0.856,
+    "35": 0.972,
+    "36": 0.792
+   },
+   "by_hour_min_max": [
+    0.741,
+    1.0
+   ],
+   "worst_hours": {
+    "16": 0.741,
+    "15": 0.786,
+    "12": 0.821,
+    "14": 0.821
+   }
+  },
+  "median_bias_eur": 4.98,
+  "share_above_q975": 0.054,
+  "share_below_q025": 0.023
+ },
+ "selection": {
+  "d56": {
+   "n_days": 4,
+   "models_with_selection": 373,
+   "median_n_selected": 15.0,
+   "share_models_selecting_group": {
+    "Price d-7": 0.971,
+    "Wind offshore": 0.956,
+    "Wind land": 0.945,
+    "Price d-3": 0.872,
+    "Radiation": 0.161,
+    "Weekday/holiday": 0.102,
+    "Heating degrees": 0.003
+   },
+   "share_of_coefficients": {
+    "Wind land": 0.351,
+    "Wind offshore": 0.229,
+    "Price d-7": 0.223,
+    "Price d-3": 0.175,
+    "Radiation": 0.014,
+    "Weekday/holiday": 0.009,
+    "Heating degrees": 0.0
+   }
+  },
+  "d112": {
+   "n_days": 4,
+   "models_with_selection": 384,
+   "median_n_selected": 41.0,
+   "share_models_selecting_group": {
+    "Price d-7": 1.0,
+    "Wind land": 1.0,
+    "Wind offshore": 1.0,
+    "Price d-3": 0.948,
+    "Radiation": 0.747,
+    "Weekday/holiday": 0.742,
+    "Heating degrees": 0.427,
+    "ENS spread": 0.133,
+    "Temperature": 0.042
+   },
+   "share_of_coefficients": {
+    "Wind land": 0.27,
+    "Wind offshore": 0.209,
+    "Price d-7": 0.198,
+    "Price d-3": 0.191,
+    "Radiation": 0.064,
+    "Weekday/holiday": 0.051,
+    "Heating degrees": 0.012,
+    "ENS spread": 0.003,
+    "Temperature": 0.001
+   }
+  },
+  "d364": {
+   "n_days": 4,
+   "models_with_selection": 384,
+   "median_n_selected": 40.0,
+   "share_models_selecting_group": {
+    "Price d-3": 1.0,
+    "Wind land": 1.0,
+    "Price d-7": 1.0,
+    "Wind offshore": 1.0,
+    "Weekday/holiday": 0.794,
+    "Radiation": 0.674,
+    "Heating degrees": 0.37,
+    "ENS spread": 0.185,
+    "Temperature": 0.016
+   },
+   "share_of_coefficients": {
+    "Wind land": 0.26,
+    "Price d-3": 0.215,
+    "Price d-7": 0.204,
+    "Wind offshore": 0.16,
+    "Radiation": 0.082,
+    "Weekday/holiday": 0.064,
+    "Heating degrees": 0.01,
+    "ENS spread": 0.004,
+    "Temperature": 0.0
+   }
+  }
+ }
+}
