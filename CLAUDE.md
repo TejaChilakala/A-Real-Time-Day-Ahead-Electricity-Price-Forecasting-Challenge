@@ -58,12 +58,17 @@ Notion (Seminar Energiewirtschaft):
 
 ## Forschungsfrage und Hypothesen
 
-How does information arriving before gate closure sharpen probabilistic DE-LU day-ahead price forecasts,
-and does a nonlinear quantile neural network exploit this information differently from the linear LEAR/SQRA benchmark?
+How does information arriving before gate closure sharpen point and probabilistic DE-LU day-ahead price forecasts,
+and does a nonlinear neural network exploit this information differently from the linear LEAR/SQRA benchmark?
 
-- A: Welche neue Information verbessert die Quantilprognose des NN innerhalb von D-1? Erwartung: Last- und
+- Entscheidung 03.12. (Teja): Punktprognose ist im Seminar Pflicht, Quantile optional -> Priorität Punkt, dann Quantile.
+  Die Arena bewertet die Punkt-Challenge mit RMSE, also ist der bedingte Mittelwert optimal (nicht der Median).
+  Forschungsfrage und Hypothesen A/B gelten für Punkt (primär: RMSE pro Tag) und Quantile (sekundär: Pinball pro Tag),
+  jeweils GW-Test mit Holm-Korrektur. Punkt-NN: eigenes MLP mit MSE-Verlust (`Config(loss="mse")`).
+
+- A: Welche neue Information verbessert die Punkt- und Quantilprognose des NN innerhalb von D-1? Erwartung: Last- und
   EXAA-Ankunft verbessern signifikant, ein neuerer Wetterlauf allein nicht. Benachbarte Cut-offs unterscheiden
-  sich um genau eine Information (Cut-off-Folge = Ablation). Test: Pinball pro Tag, drei vorab festgelegte
+  sich um genau eine Information (Cut-off-Folge = Ablation). Test: RMSE pro Tag (Punkt) und Pinball pro Tag (Quantile), drei vorab festgelegte
   Nachbarvergleiche, Giacomini-White, Holm-Korrektur.
 - B: Beim EXAA-Schritt (11 -> 12 Uhr) verbessert sich LEAR stärker als das NN. Test: pro Tag
   (Verbesserung LEAR) minus (Verbesserung NN), Mittelwert > 0. B setzt nicht voraus, dass das NN insgesamt besser ist.
