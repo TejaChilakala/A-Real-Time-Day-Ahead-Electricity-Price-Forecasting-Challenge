@@ -52,8 +52,12 @@ VALIDATION = ("2026-08-04", "2026-08-31")  # summary only covers these days; tes
 # Decision 03.12.2026: temperature (t2m) and the IFS-ENS spreads removed from LEAR. LASSO selected t2m in
 # 0-4 % and the spreads in 6-25 % of the per-MTU models (backtest 03.06.-30.11.2026); heating degree
 # days (from t2m) stay. The NN keeps both (t2m is its only temperature input; spreads feed its quantiles).
-PER_MTU = ["ws_c5_00", "ws_c5_01", "ws_c5_02", "ws_c5_03", "ws_c5_04", "ws_N1", "ws_N2", "ws_N3", "ws_O",
-           "hdd", "rad_c5_00", "rad_c5_01", "rad_c5_02", "rad_c5_03", "rad_c5_04"]
+# Decision 03.12.2026: wind enters hourly (mean of the 4 quarter-hours), as in Eiser (ICON-D2 wind is
+# hourly there). The IFS steps for D-3 are 3-hourly; averaging the interpolated 15-min values to hours
+# loses 0.08-0.13 % of the variance (scripts/analysis/lear_feature_redundancy.py). Radiation stays
+# quarter-hourly (11 % of its variance lies within 3 h because of the solar geometry).
+WIND_HOURLY = ["ws_c5_00", "ws_c5_01", "ws_c5_02", "ws_c5_03", "ws_c5_04", "ws_N1", "ws_N2", "ws_N3", "ws_O"]
+PER_MTU = ["hdd", "rad_c5_00", "rad_c5_01", "rad_c5_02", "rad_c5_03", "rad_c5_04"]
 DAILY: list[str] = []
 
 
@@ -81,6 +85,10 @@ def daily_matrix(cutoff: str, use_week_load: bool = False, keep_days=(),
     per_mtu = PER_MTU + lags + (["load_week_min", "load_week_max"] if use_week_load else [])
     wide = f[per_mtu].unstack("mtu")
     wide.columns = [f"{_rename(c)}_mtu_{m}" for c, m in wide.columns]
+    w = f[WIND_HOURLY].unstack("mtu")
+    hourly = w.T.groupby([w.columns.get_level_values(0), (w.columns.get_level_values(1) - 1) // 4]).mean().T  # MTU 1..96
+    hourly.columns = [f"{_rename(c)}_h{h:02d}" for c, h in hourly.columns]
+    wide = pd.concat([wide, hourly], axis=1)
     day = f.groupby(level="delivery_date")
     cal = pd.DataFrame(index=wide.index)
     for c in DAILY:

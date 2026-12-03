@@ -174,8 +174,10 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   lieferte bis 5e15 €/MWh, SQRA brach an 60 Testtagen ab. Betroffen D-3: 59 (LEAR 56) + 32 (LEAR 112) + 0 (LEAR 364)
   von je 17 376 Prognosen; Rohwerte in `lear_d<w>_raw.csv`. Abweichung von Eiser, als Befund berichten.
 - LEAR-Merkmale (entschieden 03.12. abends): Temperatur (t2m) und IFS-ENS-Streuung aus LEAR entfernt (LASSO-Auswahl
-  0–4 % bzw. 6–25 % der Modelle), Heizgradtage bleiben; 1 639 statt 1 738 Spalten. NN behält beides. LEAR D-3 wird in der
-  Cloud neu gerechnet (`results/cutoff_backtest/D-3/v2`); alte Testauswertung in `reports/test_d3_v1/`.
+  0–4 % bzw. 6–25 % der Modelle), Heizgradtage bleiben. Wind stündlich (Mittel der 4 Viertelstunden) wie bei Eiser,
+  Strahlung bleibt viertelstündlich (`scripts/analysis/lear_feature_redundancy.py`). 991 statt 1 738 Spalten. NN unverändert.
+  Code angepasst, Neulauf LEAR D-3 (v2) steht aus (Teja: später); bis dahin passen Backtest-Ergebnisse (v1) nicht zum Code.
+  Alte Testauswertung in `reports/test_d3_v1/`.
 - LEAR-Schätzer (entschieden 03.12.): `LassoLarsCV` für alle Fenster. Eiser nutzt für 364 Tage `LassoCV`
   (`experiment_manifest.py`, `runner.py`); das dauerte > 25 min je Prognosetag (1 Kern) statt ca. 7,5 min. Gleiches
   LASSO-Ziel, nur anderer CV-Pfad. Abweichung mit Laufzeitbegründung berichten. An LEAR sonst nichts ändern, optimiert wird das NN.

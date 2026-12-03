@@ -91,3 +91,16 @@ def test_estimator_per_window(monkeypatch):
         except ValueError:
             pass  # empty concat after the fake call
     assert seen == {56 + 2: True, 112 + 2: True, 364 + 2: True}
+
+
+def test_lear_wind_is_hourly_mean():
+    import numpy as np
+    from pipeline.features import build as fb
+    from pipeline.lear import cutoff_backtest as cb
+
+    f = fb.load_cache("D-3")
+    X, _ = cb.daily_matrix("D-3", frame=f)
+    d = X.index[50]
+    s = f.loc[d.tz_localize(None), "ws_c5_00"].to_numpy()
+    assert np.allclose(s.reshape(24, 4).mean(1), X.loc[d, [f"wind_speed_c5_00_h{h:02d}" for h in range(24)]])
+    assert not any(c.startswith(("t2m", "ens_")) for c in X.columns)
