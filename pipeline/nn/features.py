@@ -6,6 +6,7 @@ One row = one delivery day x canonical MTU. Inputs (D-3: 33, D-2: 36 columns):
 - daily context: daily mean of each price lag, daily mean wind land (c5 mean) and offshore,
   3 IFS-ENS spread aggregates (daily mean)
 - calendar: weekday one-hot (7), holiday, MTU sin/cos
+- level: daily mean price of the last published day (= daily mean of the smallest lag)
 Same information as LEAR (fairness rule: same inputs), different representation.
 """
 
@@ -38,6 +39,8 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
         out[f"dow_{d}"] = (f["dow"] == d).astype(float)
     out["holiday"] = f["holiday"].astype(float)
     out["mtu_sin"], out["mtu_cos"] = f["mtu_sin"], f["mtu_cos"]
+    # Price level of the last published day (smallest lag = D-lead), used by target="level".
+    out["level"] = out[f"price_lag{min(int(c[9:]) for c in lags)}_daymean"]
     out["price"] = f["price"]
     d = pd.DatetimeIndex(out.index.get_level_values("delivery_date"))
     return out.loc[d >= TRAIN_START]

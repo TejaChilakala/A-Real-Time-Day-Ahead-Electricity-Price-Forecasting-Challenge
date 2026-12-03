@@ -1,21 +1,30 @@
-"""Quantile MLP with a fixed architecture (no hyper-parameter search, CLAUDE.md).
+"""Quantile MLP with a configurable, pre-listed set of options (tuning on 05.06.-31.08.2026 only).
 
-- 2 hidden layers (128, 64), ReLU, 5 outputs = Arena quantiles 0.025/0.25/0.5/0.75/0.975
-- loss: pinball loss averaged over quantiles and rows
-- Adam, lr 1e-3, weight decay 1e-4, batch 512
-- early stopping: the last VAL_DAYS days of the training window are held out, patience 10,
-  max 200 epochs; then the network is refitted on the full window for the best epoch count
-  (the most recent weeks are the most informative under the 2026 price-level shift)
-- scaling estimated on the training window only: min-max for radiation (zero at night), robust
-  (median/MAD) for the other continuous inputs,
-  asinh on top for price inputs and the target (as LEAR); quantiles are equivariant under this
-  monotone transform, so the inverse transform needs no bias correction
-- quantiles sorted row-wise after inversion
+Baseline (Config()): 2 hidden layers (128, 64), ReLU, 5 outputs = Arena quantiles; pinball loss
+averaged over quantiles and rows; Adam lr 1e-3, weight decay 1e-4, batch 512; early stopping on
+the last 28 days of the window (patience 10, max 200 epochs), then refit on the full window for
+the best epoch count.
 
-Interface: QuantileMLP(seed).fit(X_df, y, days) / .predict_quantiles(X_df) -> ndarray (n, 5)
+Scaling (training window only): min-max for radiation (zero at night), robust (median/MAD) for
+other continuous inputs, asinh on top for price inputs and the target. Quantiles are equivariant
+under these monotone transforms, so no bias correction is needed.
+
+Tuning options (Config fields):
+- target="level": target and price inputs relative to the level L = daily mean price of the last
+  published day (column `level`), i.e. model y - L; L itself stays an input.
+- holdout="random": 28 randomly drawn days of the window as early-stopping hold-out;
+  holdout="none": fixed `epochs`, no hold-out.
+- half_life: sample weights 0.5 ** (age_days / half_life) in the loss (None = equal weights).
+- hidden, dropout, weight_decay: architecture.
+- conformal=True: split-conformal widening of the 50 % and 95 % intervals (CQR, Romano et al. 2019)
+  using the hold-out-phase model on the hold-out days; median unchanged.
+
+Interface: QuantileMLP(seed, config).fit(X_df, y, days) / .predict_quantiles(X_df) -> ndarray (n, 5)
 """
 
 from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
 
 import numpy as np
 import pandas as pd
@@ -25,11 +34,25 @@ from torch import nn
 from pipeline.nn.features import is_price, is_scaled
 
 QUANTILES = (0.025, 0.25, 0.5, 0.75, 0.975)
-HIDDEN = (128, 64)
-LR, WEIGHT_DECAY, BATCH = 1e-3, 1e-4, 512
-MAX_EPOCHS, PATIENCE, VAL_DAYS = 200, 10, 28
+BATCH, LR, PATIENCE, MAX_EPOCHS = 512, 1e-3, 10, 200
 Z_075 = 0.6744897501960817
 MINMAX_PREFIX = ("rad_", "ens_rel_sd_rad")
+
+
+@dataclass(frozen=True)
+class Config:
+    hidden: tuple = (128, 64)
+    dropout: float = 0.0
+    weight_decay: float = 1e-4
+    target: str = "abs"          # "abs" | "level"
+    holdout: str = "last"        # "last" | "random" | "none"
+    holdout_days: int = 28
+    epochs: int = 30             # used when holdout == "none"
+    half_life: float | None = None
+    conformal: bool = False
+
+    def as_dict(self) -> dict:
+        return asdict(self)
 
 
 def _robust(x: np.ndarray) -> tuple[float, float]:
@@ -39,105 +62,160 @@ def _robust(x: np.ndarray) -> tuple[float, float]:
 
 
 class Scaler:
+    def __init__(self, relative: bool):
+        self.relative = relative
+
+    def _prep(self, X: pd.DataFrame) -> pd.DataFrame:
+        if not self.relative:
+            return X
+        X = X.copy()
+        for c in X.columns:
+            if is_price(c):
+                X[c] = X[c] - X["level"]
+        return X
+
     def fit(self, X: pd.DataFrame, y: np.ndarray):
+        Xp = self._prep(X)
         self.cols = list(X.columns)
-        # Radiation is zero at night (median and MAD ~ 0): min-max on the training window, as LEAR
-        # does for ssrd; all other continuous inputs robust (median/MAD).
         self.params = {}
         for c in self.cols:
             if not is_scaled(c):
                 continue
-            v = X[c].to_numpy(float)
+            v = Xp[c].to_numpy(float)
             if c.startswith(MINMAX_PREFIX):
                 lo, hi = float(np.nanmin(v)), float(np.nanmax(v))
                 self.params[c] = (lo, hi - lo if hi > lo else 1.0)
             else:
                 self.params[c] = _robust(v)
-        self.y = _robust(y)
+        self.y = _robust(self._yrel(y, X))
         return self
 
+    def _yrel(self, y, X):
+        return y - X["level"].to_numpy(float) if self.relative else y
+
     def transform_X(self, X: pd.DataFrame) -> np.ndarray:
+        Xp = self._prep(X)
         out = np.empty((len(X), len(self.cols)), dtype=np.float32)
         for j, c in enumerate(self.cols):
-            v = X[c].to_numpy(float)
+            v = Xp[c].to_numpy(float)
             if c in self.params:
                 m, s = self.params[c]
                 v = (v - m) / s
-                if is_price(c):
+                if is_price(c) or c == "level":
                     v = np.arcsinh(v)
             out[:, j] = v
         return out
 
-    def transform_y(self, y: np.ndarray) -> np.ndarray:
-        return np.arcsinh((y - self.y[0]) / self.y[1]).astype(np.float32)
+    def transform_y(self, y: np.ndarray, X: pd.DataFrame) -> np.ndarray:
+        return np.arcsinh((self._yrel(y, X) - self.y[0]) / self.y[1]).astype(np.float32)
 
-    def inverse_y(self, z: np.ndarray) -> np.ndarray:
-        return self.y[0] + self.y[1] * np.sinh(z)
+    def inverse_y(self, z: np.ndarray, X: pd.DataFrame) -> np.ndarray:
+        v = self.y[0] + self.y[1] * np.sinh(z)
+        return v + X["level"].to_numpy(float)[:, None] if self.relative else v
 
 
-def _net(n_in: int) -> nn.Module:
+def _net(n_in: int, cfg: Config) -> nn.Module:
     layers, prev = [], n_in
-    for h in HIDDEN:
+    for h in cfg.hidden:
         layers += [nn.Linear(prev, h), nn.ReLU()]
+        if cfg.dropout:
+            layers.append(nn.Dropout(cfg.dropout))
         prev = h
     layers.append(nn.Linear(prev, len(QUANTILES)))
     return nn.Sequential(*layers)
 
 
-def pinball(pred: torch.Tensor, y: torch.Tensor, taus: torch.Tensor) -> torch.Tensor:
+def pinball(pred, y, taus, w=None):
     d = y[:, None] - pred
-    return torch.maximum(taus * d, (taus - 1) * d).mean()
+    loss = torch.maximum(taus * d, (taus - 1) * d).mean(dim=1)
+    return (loss * w).sum() / w.sum() if w is not None else loss.mean()
 
 
 class QuantileMLP:
-    def __init__(self, seed: int = 0):
-        self.seed = seed
+    def __init__(self, seed: int = 0, config: Config = Config()):
+        self.seed, self.cfg = seed, config
         self.taus = torch.tensor(QUANTILES, dtype=torch.float32)
 
-    def _train(self, Xt, yt, Xv=None, yv=None, epochs=MAX_EPOCHS):
+    def _weights(self, days: pd.DatetimeIndex) -> np.ndarray | None:
+        if self.cfg.half_life is None:
+            return None
+        age = (days.max() - days).days.to_numpy(float)
+        return (0.5 ** (age / self.cfg.half_life)).astype(np.float32)
+
+    def _train(self, Xt, yt, wt, Xv=None, yv=None, epochs=MAX_EPOCHS):
         torch.manual_seed(self.seed)
         rng = np.random.default_rng(self.seed)
-        net = _net(Xt.shape[1])
-        opt = torch.optim.Adam(net.parameters(), lr=LR, weight_decay=WEIGHT_DECAY)
+        net = _net(Xt.shape[1], self.cfg)
+        opt = torch.optim.Adam(net.parameters(), lr=LR, weight_decay=self.cfg.weight_decay)
         Xt_, yt_ = torch.from_numpy(Xt), torch.from_numpy(yt)
-        best, best_ep, wait, hist = np.inf, epochs, 0, []
+        wt_ = torch.from_numpy(wt) if wt is not None else None
+        best, best_ep, wait, best_state = np.inf, epochs, 0, None
         for ep in range(1, epochs + 1):
             net.train()
             perm = rng.permutation(len(Xt))
             for i in range(0, len(perm), BATCH):
                 b = perm[i:i + BATCH]
                 opt.zero_grad()
-                loss = pinball(net(Xt_[b]), yt_[b], self.taus)
+                loss = pinball(net(Xt_[b]), yt_[b], self.taus, wt_[b] if wt_ is not None else None)
                 loss.backward()
                 opt.step()
             if Xv is not None:
                 net.eval()
                 with torch.no_grad():
                     v = float(pinball(net(torch.from_numpy(Xv)), torch.from_numpy(yv), self.taus))
-                hist.append(v)
                 if v < best - 1e-6:
                     best, best_ep, wait = v, ep, 0
+                    best_state = {k: t.clone() for k, t in net.state_dict().items()}
                 else:
                     wait += 1
                     if wait >= PATIENCE:
                         break
-        return net, best_ep, best, hist
+        if best_state is not None:
+            net.load_state_dict(best_state)
+        return net, best_ep, best
 
-    def fit(self, X: pd.DataFrame, y: np.ndarray, days: np.ndarray):
-        """X rows ordered arbitrarily; `days` = delivery date per row (for the time-ordered hold-out)."""
+    def _predict(self, net, scaler, X):
+        net.eval()
+        with torch.no_grad():
+            z = net(torch.from_numpy(scaler.transform_X(X))).numpy()
+        return np.sort(scaler.inverse_y(z, X), axis=1)
+
+    def fit(self, X: pd.DataFrame, y: np.ndarray, days):
         days = pd.DatetimeIndex(days)
-        cut = days.max() - pd.Timedelta(days=VAL_DAYS - 1)
-        tr, va = days < cut, days >= cut
-        sc = Scaler().fit(X.loc[tr], y[tr])
-        _, self.best_epoch, self.val_loss, self.history = self._train(
-            sc.transform_X(X.loc[tr]), sc.transform_y(y[tr]), sc.transform_X(X.loc[va]), sc.transform_y(y[va]))
-        # Refit on the full window for the selected number of epochs.
-        self.scaler = Scaler().fit(X, y)
-        self.net, *_ = self._train(self.scaler.transform_X(X), self.scaler.transform_y(y), epochs=self.best_epoch)
+        cfg = self.cfg
+        rel = cfg.target == "level"
+        self.best_epoch, self.val_loss, self.cq = cfg.epochs, float("nan"), None
+        if cfg.holdout != "none":
+            uniq = days.unique().sort_values()
+            if cfg.holdout == "last":
+                hold = uniq[-cfg.holdout_days:]
+            else:
+                hold = pd.DatetimeIndex(np.random.default_rng(1000 + self.seed).choice(uniq, cfg.holdout_days, replace=False))
+            va = days.isin(hold)
+            tr = ~va
+            sc = Scaler(rel).fit(X.loc[tr], y[tr])
+            net, self.best_epoch, self.val_loss = self._train(
+                sc.transform_X(X.loc[tr]), sc.transform_y(y[tr], X.loc[tr]), self._weights(days[tr]),
+                sc.transform_X(X.loc[va]), sc.transform_y(y[va], X.loc[va]))
+            if cfg.conformal:
+                q = self._predict(net, sc, X.loc[va])
+                yv = y[va]
+                self.cq = {}
+                for lo, hi, alpha in ((1, 3, 0.5), (0, 4, 0.05)):
+                    s = np.maximum(q[:, lo] - yv, yv - q[:, hi])
+                    n = len(s)
+                    k = min(1.0, np.ceil((n + 1) * (1 - alpha)) / n)
+                    self.cq[(lo, hi)] = float(np.quantile(s, k))
+        self.scaler = Scaler(rel).fit(X, y)
+        self.net, *_ = self._train(self.scaler.transform_X(X), self.scaler.transform_y(y, X),
+                                   self._weights(days), epochs=self.best_epoch)
         return self
 
     def predict_quantiles(self, X: pd.DataFrame) -> np.ndarray:
-        self.net.eval()
-        with torch.no_grad():
-            z = self.net(torch.from_numpy(self.scaler.transform_X(X))).numpy()
-        return np.sort(self.scaler.inverse_y(z), axis=1)
+        q = self._predict(self.net, self.scaler, X)
+        if self.cq:
+            for (lo, hi), c in self.cq.items():
+                q[:, lo] -= c
+                q[:, hi] += c
+            q = np.sort(q, axis=1)
+        return q

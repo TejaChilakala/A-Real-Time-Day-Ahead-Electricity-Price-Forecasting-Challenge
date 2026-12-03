@@ -30,7 +30,7 @@ import pandas as pd  # noqa: E402
 from pipeline.features import build as fb  # noqa: E402
 from pipeline.lear.cutoff_backtest import validation_summary  # noqa: E402
 from pipeline.nn.features import compact_frame, feature_columns  # noqa: E402
-from pipeline.nn.model import QUANTILES  # noqa: E402
+from pipeline.nn.model import QUANTILES, Config  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "results" / "nn_backtest"
@@ -51,7 +51,7 @@ def forecast_day(args):
     torch.set_num_threads(1)
     from pipeline.nn.model import QuantileMLP
 
-    f, cols, target, lead, seeds = args
+    f, cols, target, lead, seeds, cfg = args
     days = pd.DatetimeIndex(f.index.get_level_values("delivery_date"))
     tr = training_mask(days, target, lead) & f["price"].notna().to_numpy()
     te = days == target
@@ -59,7 +59,7 @@ def forecast_day(args):
     per_seed, fits = [], []
     for s in seeds:
         t0 = time.perf_counter()
-        m = QuantileMLP(s).fit(X, y, days[tr])
+        m = QuantileMLP(s, cfg).fit(X, y, days[tr])
         q = m.predict_quantiles(f.loc[te, cols])
         per_seed.append(pd.DataFrame(q, index=f.index[te], columns=QCOLS).assign(seed=s))
         fits.append({"delivery_date": target.date(), "seed": s, "best_epoch": m.best_epoch,
@@ -73,14 +73,33 @@ def forecast_day(args):
     return mean, seeds_df, fits
 
 
+def period_summary(q: pd.DataFrame) -> dict:
+    """Metrics over all forecast days in q (unit = day for the pinball mean)."""
+    y = q["y_true"].to_numpy()
+    pin = np.mean([np.maximum(t * (y - q[c]), (t - 1) * (y - q[c])) for c, t in zip(QCOLS, QUANTILES)], axis=0)
+    daily = pd.Series(pin, index=q.index).groupby(level=0).mean()
+    return {"n_days": int(len(daily)), "pinball_mean": round(float(daily.mean()), 3),
+            "MAE_median": round(float(np.abs(y - q["q0.500"]).mean()), 2),
+            "coverage_50": round(float(((y >= q["q0.250"]) & (y <= q["q0.750"])).mean()), 3),
+            "coverage_95": round(float(((y >= q["q0.025"]) & (y <= q["q0.975"])).mean()), 3),
+            "width_50": round(float((q["q0.750"] - q["q0.250"]).mean()), 2),
+            "width_95": round(float((q["q0.975"] - q["q0.025"]).mean()), 2)}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--cutoff", required=True, choices=sorted(fb.CUTOFFS))
     ap.add_argument("--days", default="2026-08-04:2026-11-30")
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--seeds", type=int, default=len(SEEDS))
+    ap.add_argument("--config", default="{}", help='JSON overrides of model.Config, e.g. \'{"target": "level"}\'')
+    ap.add_argument("--out-tag", default="", help="write into results/nn_backtest/<cutoff>/<tag>")
     a = ap.parse_args(argv)
     lead = fb.CUTOFFS[a.cutoff].lead_days
+    over = json.loads(a.config)
+    if "hidden" in over:
+        over["hidden"] = tuple(over["hidden"])
+    cfg = Config(**over)
     f = compact_frame(a.cutoff)
     cols = feature_columns(f)
     f = f[f[cols].notna().all(axis=1)]
@@ -89,8 +108,8 @@ def main(argv=None):
     days = [d for d in pd.date_range(start, end, freq="D") if d in have]
     t0 = time.perf_counter()
     with ProcessPoolExecutor(a.jobs) as ex:
-        res = list(ex.map(forecast_day, [(f, cols, d, lead, SEEDS[:a.seeds]) for d in days]))
-    out = OUT / a.cutoff
+        res = list(ex.map(forecast_day, [(f, cols, d, lead, SEEDS[:a.seeds], cfg) for d in days]))
+    out = OUT / a.cutoff / a.out_tag if a.out_tag else OUT / a.cutoff
     out.mkdir(parents=True, exist_ok=True)
     q = pd.concat([r[0] for r in res]).sort_index()
     q.to_csv(out / "mlp.csv")
@@ -101,9 +120,10 @@ def main(argv=None):
             "features": cols, "seeds": list(SEEDS[:a.seeds]), "window": WINDOW,
             "wall_s": round(time.perf_counter() - t0, 1),
             "fit_s_median": float(fits.runtime_s.median()), "best_epoch_median": float(fits.best_epoch.median()),
-            "feature_commit": fb._git_commit()}
+            "config": cfg.as_dict(), "feature_commit": fb._git_commit()}
     (out / "meta.json").write_text(json.dumps(meta, indent=1, default=str))
     summary = validation_summary({}, q)
+    summary["all_run_days"] = period_summary(q)
     (out / "validation_summary.json").write_text(json.dumps(summary, indent=1))
     print("META", json.dumps({k: v for k, v in meta.items() if k != "features"}))
     print("VALIDATION SUMMARY", json.dumps(summary))
