@@ -1,0 +1,55 @@
+"""The D-3/D-2 backtest must train and calibrate only on prices published before the cut-off."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+pytest.importorskip("sklearn")
+from pipeline.lear import cutoff_backtest as cb  # noqa: E402
+
+TZ = cb.TZ
+
+
+def _frames(n_days=120):
+    idx = pd.date_range("2026-01-01", periods=n_days, freq="D", tz=TZ)
+    X = pd.DataFrame(np.ones((n_days, 2)), index=idx, columns=["a", "b"])
+    Y = pd.DataFrame(np.ones((n_days, 96)), index=idx, columns=range(96))
+    return X, Y
+
+
+@pytest.mark.parametrize("lead", [3, 2, 1])
+def test_lear_training_window_ends_at_cutoff_day(monkeypatch, lead):
+    X, Y = _frames()
+    seen = {}
+
+    def fake(Xd, Yd, days, train_days, **kw):
+        day = days[0]
+        start = day - pd.DateOffset(days=train_days)
+        used = Xd.index[(Xd.index >= start) & (Xd.index < day)]
+        seen["used"] = used
+        empty = pd.DataFrame(columns=["forecast_day", "mtu", "n_nonzero", "alpha", "nonzero_cols", "nonzero_vals"])
+        return pd.DataFrame(), pd.DataFrame(), empty
+
+    monkeypatch.setattr(cb, "rolling_point_forecast", fake)
+    day = X.index[100]
+    cb._run_chunk((X, Y, [day], 56, lead))
+    used = seen["used"]
+    assert len(used) == 56
+    assert used.max() == day - pd.DateOffset(days=lead)
+
+
+def test_sqra_calibration_uses_only_published_days():
+    days = pd.date_range("2026-01-01", periods=80, freq="D")
+    idx = pd.MultiIndex.from_product([days, range(1, 97)], names=["delivery_date", "mtu"])
+    rng = np.random.default_rng(1)
+    y = 100 + 10 * rng.standard_normal(len(idx))
+    m = [pd.DataFrame({"y_pred": y + rng.standard_normal(len(idx)), "y_true": y}, index=idx) for _ in range(3)]
+    target = days[-1]
+    # Corrupt the two unpublished days before the target: result must not change.
+    m2 = [f.copy() for f in m]
+    for f in m2:
+        f.loc[[days[-2], days[-3]], "y_true"] = 1e6
+    a = cb.run_sqra(m, pd.DatetimeIndex([target]).tz_localize(TZ), lead=3)
+    b = cb.run_sqra(m2, pd.DatetimeIndex([target]).tz_localize(TZ), lead=3)
+    cols = [c for c in a.columns if c.startswith("q")]
+    np.testing.assert_allclose(a[cols].to_numpy(), b[cols].to_numpy())

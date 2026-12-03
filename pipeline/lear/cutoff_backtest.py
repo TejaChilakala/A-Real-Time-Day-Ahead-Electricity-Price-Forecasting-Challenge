@@ -13,7 +13,7 @@ Outputs in results/cutoff_backtest/<cutoff>/: lear_d<W>.csv, lear_d<W>_coef.csv,
 validation_summary.json (metrics on 04.-31.08.2026 only; test days are not summarised).
 SQRA needs remodels: pip install --no-deps remodels tqdm (its pins on pandas/matplotlib are not needed).
 
-Usage: python -m pipeline.lear.cutoff_backtest --cutoff D-3 [--days 2026-06-05:2026-11-30] [--jobs 4]
+Usage: python -m pipeline.lear.cutoff_backtest --cutoff D-3 [--days 2026-06-03:2026-11-30] [--jobs 4]
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ TRAIN_START = pd.Timestamp("2025-10-04")
 MEMBERS = (56, 112, 364)
 SQRA_DAYS = 60
 QUANTILES = (0.025, 0.25, 0.5, 0.75, 0.975)
-DEFAULT_DAYS = ("2026-06-05", "2026-11-30")
+DEFAULT_DAYS = ("2026-06-03", "2026-11-30")  # 60 published days before validation 04.08. at D-3
 VALIDATION = ("2026-08-04", "2026-08-31")  # summary only covers these days; test days stay unseen  # 60-day SQRA lead-in before validation 04.08.
 PER_MTU = ["ws_c5_00", "ws_c5_01", "ws_c5_02", "ws_c5_03", "ws_c5_04", "ws_N1", "ws_N2", "ws_N3", "ws_O",
            "t2m", "hdd", "rad_c5_00", "rad_c5_01", "rad_c5_02", "rad_c5_03", "rad_c5_04"]
@@ -85,11 +85,28 @@ def daily_matrix(cutoff: str, use_week_load: bool = False) -> tuple[pd.DataFrame
     return X.loc[keep], Y.loc[keep]
 
 
+def unknown_days(day: pd.Timestamp, lead: int) -> list:
+    """Delivery days whose prices are not yet published at the cut-off of `day`.
+
+    At the cut-off (12:00 on D-lead) the SDAC prices of D-lead are known (auction on the day
+    before), those of D-lead+1 .. D-1 are not. They must not enter training or calibration.
+    """
+    return [day - pd.DateOffset(days=k) for k in range(1, lead)]
+
+
 def _run_chunk(args):
-    X, Y, days, window = args
-    fc, rt, coef, *_ = rolling_point_forecast(X, Y, days, train_days=window,
-                                              lars_start_date=pd.Timestamp("1900-01-01", tz=TZ),
-                                              use_vst=True, progress=True)
+    X, Y, days, window, lead = args
+    out = []
+    for day in days:
+        # Drop the unpublished days and widen the window, so that exactly `window` days
+        # ending at D-lead are used (rolling_point_forecast itself trains up to D-1).
+        keep = ~X.index.isin(unknown_days(day, lead))
+        out.append(rolling_point_forecast(X.loc[keep], Y.loc[keep], [day], train_days=window + lead - 1,
+                                          lars_start_date=pd.Timestamp("1900-01-01", tz=TZ),
+                                          use_vst=True, progress=True))
+    fc = pd.concat([o[0] for o in out])
+    rt = pd.concat([o[1] for o in out])
+    coef = pd.concat([o[2] for o in out])
     sel = coef[["forecast_day", "mtu", "nonzero_cols", "nonzero_vals"]].explode(["nonzero_cols", "nonzero_vals"])
     sel = sel.dropna().rename(columns={"nonzero_cols": "feature", "nonzero_vals": "coef"})
     return fc, rt, coef[["forecast_day", "mtu", "n_nonzero", "alpha"]], sel
@@ -100,7 +117,8 @@ def run_lear(cutoff: str, days: pd.DatetimeIndex, window: int, jobs: int, use_we
     days = pd.DatetimeIndex([d for d in days if d in X.index])
     chunks = [days[i::jobs] for i in range(jobs)]
     with ProcessPoolExecutor(jobs) as ex:
-        parts = list(ex.map(_run_chunk, [(X, Y, c, window) for c in chunks if len(c)]))
+        lead = fb.CUTOFFS[cutoff].lead_days
+        parts = list(ex.map(_run_chunk, [(X, Y, c, window, lead) for c in chunks if len(c)]))
     fc = pd.concat([p[0] for p in parts]).sort_index()
     rt = pd.concat([p[1] for p in parts])
     coef = pd.concat([p[2] for p in parts])
@@ -108,7 +126,7 @@ def run_lear(cutoff: str, days: pd.DatetimeIndex, window: int, jobs: int, use_we
     return fc, rt, coef, sel, X.shape
 
 
-def run_sqra(members: list[pd.DataFrame], days: pd.DatetimeIndex) -> pd.DataFrame:
+def run_sqra(members: list[pd.DataFrame], days: pd.DatetimeIndex, lead: int) -> pd.DataFrame:
     from pipeline.sqra.sqra_model import generate_sqra_forecast
     common = members[0].index
     for m in members[1:]:
@@ -119,12 +137,18 @@ def run_sqra(members: list[pd.DataFrame], days: pd.DatetimeIndex) -> pd.DataFram
         panel[f"prediction_p{i + 1}"] = m.loc[panel.index, "y_pred"]
         cols.append(f"prediction_p{i + 1}")
     panel["y_true"] = members[0].loc[panel.index, "y_true"]
-    first = panel.index.get_level_values("delivery_date").min() + pd.Timedelta(days=SQRA_DAYS)
+    first = panel.index.get_level_values("delivery_date").min() + pd.Timedelta(days=SQRA_DAYS + lead - 1)
     fdays = [d for d in days.tz_localize(None) if d >= first]
     if not fdays:
         return pd.DataFrame()
-    q, _ = generate_sqra_forecast(panel, fdays, SQRA_DAYS, QUANTILES, cols, mtu_specific=False)
-    return q
+    dates = panel.index.get_level_values("delivery_date")
+    parts = []
+    for d in fdays:
+        # Calibrate on the SQRA_DAYS days ending at D-lead (prices of later days unknown).
+        p = panel.loc[~dates.isin(unknown_days(d, lead))]
+        q, _ = generate_sqra_forecast(p, [d], SQRA_DAYS + lead - 1, QUANTILES, cols, mtu_specific=False)
+        parts.append(q)
+    return pd.concat(parts).sort_index()
 
 
 def _pinball(y, q, tau):
@@ -193,7 +217,7 @@ def main(argv=None):
         print(w, meta["members"][w], flush=True)
     q = pd.DataFrame()
     if len(members) == len(MEMBERS):
-        q = run_sqra(members, days)
+        q = run_sqra(members, days, fb.CUTOFFS[a.cutoff].lead_days)
         if not q.empty:
             q.to_csv(out / "sqra.csv")
         meta["sqra_days"] = int(q.index.get_level_values(0).nunique()) if not q.empty else 0
