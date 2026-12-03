@@ -37,6 +37,7 @@ OUT = REPO / "results" / "nn_backtest"
 WINDOW = 364
 SEEDS = (0, 1, 2, 3, 4)
 QCOLS = [f"q{q:.3f}" for q in QUANTILES]
+TEST_START = pd.Timestamp("2026-09-01")  # backtest test 01.09.-30.11.2026, evaluated only with LEAR
 
 
 def training_mask(days: pd.DatetimeIndex, target: pd.Timestamp, lead: int, window: int = WINDOW) -> np.ndarray:
@@ -123,7 +124,8 @@ def main(argv=None):
             "config": cfg.as_dict(), "feature_commit": fb._git_commit()}
     (out / "meta.json").write_text(json.dumps(meta, indent=1, default=str))
     summary = validation_summary({}, q)
-    summary["all_run_days"] = period_summary(q)
+    pre_test = q[q.index.get_level_values(0) < TEST_START]
+    summary["all_run_days"] = period_summary(pre_test) if len(pre_test) else None  # test days never summarised
     (out / "validation_summary.json").write_text(json.dumps(summary, indent=1))
     print("META", json.dumps({k: v for k, v in meta.items() if k != "features"}))
     print("VALIDATION SUMMARY", json.dumps(summary))
