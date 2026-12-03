@@ -1,0 +1,31 @@
+"""Quantile MLP: leakage-free training window, monotone quantiles, scaling on training data only."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+torch = pytest.importorskip("torch")
+from pipeline.nn.backtest import training_mask  # noqa: E402
+from pipeline.nn.model import QuantileMLP  # noqa: E402
+
+
+@pytest.mark.parametrize("lead", [3, 2])
+def test_training_window_ends_at_cutoff_day(lead):
+    days = pd.DatetimeIndex(np.repeat(pd.date_range("2025-01-01", "2026-12-01"), 2))
+    target = pd.Timestamp("2026-08-04")
+    used = days[training_mask(days, target, lead)].unique()
+    assert used.max() == target - pd.Timedelta(days=lead)
+    assert len(used) == 364
+
+
+def test_quantiles_sorted_and_finite():
+    rng = np.random.default_rng(0)
+    n_days = 80
+    days = np.repeat(pd.date_range("2026-01-01", periods=n_days), 96)
+    X = pd.DataFrame({"ws_c5_00": rng.gamma(2, 3, len(days)), "rad_c5_00": np.clip(rng.normal(100, 150, len(days)), 0, None),
+                      "price_lag3": rng.normal(100, 30, len(days)), "mtu_sin": np.tile(np.sin(np.arange(96)), n_days)})
+    y = 120 - 5 * X.ws_c5_00.to_numpy() + rng.normal(0, 10, len(days))
+    m = QuantileMLP(0).fit(X, y, days)
+    q = m.predict_quantiles(X.iloc[:96])
+    assert np.isfinite(q).all() and (np.diff(q, axis=1) >= 0).all()
+    assert m.scaler.params["rad_c5_00"][0] >= 0  # min-max for radiation

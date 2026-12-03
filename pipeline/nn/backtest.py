@@ -1,0 +1,113 @@
+"""Rolling backtest of the quantile MLP for D-3 / D-2 (decisions 03.12.: compact features,
+daily retraining, 5 seeds, forecast = quantile-wise mean over seeds, then sorted).
+
+Training window per forecast day D: the 364 delivery days ending at D-lead (last published
+SDAC day at the cut-off), identical to LEAR. Days with missing inputs are dropped.
+
+Outputs in results/nn_backtest/<cutoff>/: mlp.csv (SQRA format: q0.025 ... q0.975, y_true),
+mlp_seeds.csv.gz (per seed), fits.csv (best epoch, hold-out loss, runtime), meta.json,
+validation_summary.json (04.-31.08.2026 only; test days are not summarised).
+
+Usage: python -m pipeline.nn.backtest --cutoff D-3 [--days 2026-08-04:2026-11-30] [--jobs 4]
+"""
+
+from __future__ import annotations
+
+import os
+
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+    os.environ.setdefault(_v, "1")
+
+import argparse  # noqa: E402
+import json  # noqa: E402
+import time  # noqa: E402
+from concurrent.futures import ProcessPoolExecutor  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+
+from pipeline.features import build as fb  # noqa: E402
+from pipeline.lear.cutoff_backtest import validation_summary  # noqa: E402
+from pipeline.nn.features import compact_frame, feature_columns  # noqa: E402
+from pipeline.nn.model import QUANTILES  # noqa: E402
+
+REPO = Path(__file__).resolve().parents[2]
+OUT = REPO / "results" / "nn_backtest"
+WINDOW = 364
+SEEDS = (0, 1, 2, 3, 4)
+QCOLS = [f"q{q:.3f}" for q in QUANTILES]
+
+
+def training_mask(days: pd.DatetimeIndex, target: pd.Timestamp, lead: int, window: int = WINDOW) -> np.ndarray:
+    """Rows of the `window` delivery days ending at D-lead (prices of D-lead+1 .. D-1 unknown)."""
+    last = target - pd.Timedelta(days=lead)
+    return (days <= last) & (days > last - pd.Timedelta(days=window))
+
+
+def forecast_day(args):
+    import torch
+
+    torch.set_num_threads(1)
+    from pipeline.nn.model import QuantileMLP
+
+    f, cols, target, lead, seeds = args
+    days = pd.DatetimeIndex(f.index.get_level_values("delivery_date"))
+    tr = training_mask(days, target, lead) & f["price"].notna().to_numpy()
+    te = days == target
+    X, y = f.loc[tr, cols], f.loc[tr, "price"].to_numpy()
+    per_seed, fits = [], []
+    for s in seeds:
+        t0 = time.perf_counter()
+        m = QuantileMLP(s).fit(X, y, days[tr])
+        q = m.predict_quantiles(f.loc[te, cols])
+        per_seed.append(pd.DataFrame(q, index=f.index[te], columns=QCOLS).assign(seed=s))
+        fits.append({"delivery_date": target.date(), "seed": s, "best_epoch": m.best_epoch,
+                     "holdout_pinball_scaled": round(m.val_loss, 5), "runtime_s": round(time.perf_counter() - t0, 2),
+                     "n_train_rows": int(tr.sum())})
+    seeds_df = pd.concat(per_seed)
+    mean = seeds_df.groupby(level=["delivery_date", "mtu"])[QCOLS].mean()
+    mean[QCOLS] = np.sort(mean[QCOLS].to_numpy(), axis=1)
+    mean["y_true"] = f.loc[te, "price"]
+    print(f"  {target.date()}  {sum(x['runtime_s'] for x in fits):.1f}s", flush=True)
+    return mean, seeds_df, fits
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--cutoff", required=True, choices=sorted(fb.CUTOFFS))
+    ap.add_argument("--days", default="2026-08-04:2026-11-30")
+    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--seeds", type=int, default=len(SEEDS))
+    a = ap.parse_args(argv)
+    lead = fb.CUTOFFS[a.cutoff].lead_days
+    f = compact_frame(a.cutoff)
+    cols = feature_columns(f)
+    f = f[f[cols].notna().all(axis=1)]
+    start, end = a.days.split(":")
+    have = set(pd.DatetimeIndex(f.index.get_level_values(0)).unique())
+    days = [d for d in pd.date_range(start, end, freq="D") if d in have]
+    t0 = time.perf_counter()
+    with ProcessPoolExecutor(a.jobs) as ex:
+        res = list(ex.map(forecast_day, [(f, cols, d, lead, SEEDS[:a.seeds]) for d in days]))
+    out = OUT / a.cutoff
+    out.mkdir(parents=True, exist_ok=True)
+    q = pd.concat([r[0] for r in res]).sort_index()
+    q.to_csv(out / "mlp.csv")
+    pd.concat([r[1] for r in res]).to_csv(out / "mlp_seeds.csv.gz")
+    fits = pd.DataFrame([x for r in res for x in r[2]])
+    fits.to_csv(out / "fits.csv", index=False)
+    meta = {"cutoff": a.cutoff, "days": [start, end], "n_days": len(days), "n_features": len(cols),
+            "features": cols, "seeds": list(SEEDS[:a.seeds]), "window": WINDOW,
+            "wall_s": round(time.perf_counter() - t0, 1),
+            "fit_s_median": float(fits.runtime_s.median()), "best_epoch_median": float(fits.best_epoch.median()),
+            "feature_commit": fb._git_commit()}
+    (out / "meta.json").write_text(json.dumps(meta, indent=1, default=str))
+    summary = validation_summary({}, q)
+    (out / "validation_summary.json").write_text(json.dumps(summary, indent=1))
+    print("META", json.dumps({k: v for k, v in meta.items() if k != "features"}))
+    print("VALIDATION SUMMARY", json.dumps(summary))
+
+
+if __name__ == "__main__":
+    main()

@@ -22,3 +22,4 @@ shapely
 tzdata
 xarray
 netCDF4
+torch>=2.0  # quantile MLP (pipeline/nn); Python 3.9 gets torch 2.8
