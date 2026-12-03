@@ -1,0 +1,214 @@
+{
+ "tuning_days": "2026-06-05:2026-08-31",
+ "criterion": "RMSE_daily_mean",
+ "steps": [
+  {
+   "step": "bias",
+   "results": [
+    {
+     "variant": {},
+     "config": {
+      "target": "level",
+      "weight_decay": 0.001,
+      "loss": "mse"
+     },
+     "tag": "point/tune/base",
+     "n_days": 88,
+     "RMSE_daily_mean": 30.713,
+     "RMSE_pooled": 36.274,
+     "MAE": 23.875,
+     "bias_true_minus_pred": 7.779
+    },
+    {
+     "variant": {
+      "bias_shift": true
+     },
+     "config": {
+      "target": "level",
+      "weight_decay": 0.001,
+      "loss": "mse",
+      "bias_shift": true
+     },
+     "tag": "point/tune/bias_shift-True",
+     "n_days": 88,
+     "RMSE_daily_mean": 30.169,
+     "RMSE_pooled": 35.499,
+     "MAE": 23.317,
+     "bias_true_minus_pred": 3.502
+    }
+   ],
+   "chosen": {
+    "bias_shift": true
+   }
+  },
+  {
+   "step": "recency",
+   "results": [
+    {
+     "variant": {},
+     "config": {
+      "target": "level",
+      "weight_decay": 0.001,
+      "loss": "mse",
+      "bias_shift": true
+     },
+     "tag": "point/tune/bias_shift-True",
+     "n_days": 88,
+     "RMSE_daily_mean": 30.169,
+     "RMSE_pooled": 35.499,
+     "MAE": 23.317,
+     "bias_true_minus_pred": 3.502
+    },
+    {
+     "variant": {
+      "half_life": 60
+     },
+     "config": {
+      "target": "level",
+      "weight_decay": 0.001,
+      "loss": "mse",
+      "bias_shift": true,
+      "half_life": 60
+     },
+     "tag": "point/tune/bias_shift-True_half_life-60",
+     "n_days": 88,
+     "RMSE_daily_mean": 31.169,
+     "RMSE_pooled": 36.679,
+     "MAE": 24.033,
+     "bias_true_minus_pred": 3.1
+    },
+    {
+     "variant": {
+      "half_life": 120
+     },
+     "config": {
+      "target": "level",
+      "weight_decay": 0.001,
+      "loss": "mse",
+      "bias_shift": true,
+      "half_life": 120
+     },
+     "tag": "point/tune/bias_shift-True_half_life-120",
+     "n_days": 88,
+     "RMSE_daily_mean": 30.504,
+     "RMSE_pooled": 35.978,
+     "MAE": 23.544,
+     "bias_true_minus_pred": 3.035
+    }
+   ],
+   "chosen": {}
+  },
+  {
+   "step": "architecture",
+   "results": [
+    {
+     "variant": {},
+     "config": {
+      "target": "level",
+      "weight_decay": 0.001,
+      "loss": "mse",
+      "bias_shift": true
+     },
+     "tag": "point/tune/bias_shift-True",
+     "n_days": 88,
+     "RMSE_daily_mean": 30.169,
+     "RMSE_pooled": 35.499,
+     "MAE": 23.317,
+     "bias_true_minus_pred": 3.502
+    },
+    {
+     "variant": {
+      "hidden": [
+       64,
+       32
+      ]
+     },
+     "config": {
+      "target": "level",
+      "weight_decay": 0.001,
+      "loss": "mse",
+      "bias_shift": true,
+      "hidden": [
+       64,
+       32
+      ]
+     },
+     "tag": "point/tune/bias_shift-True_hidden-64-32",
+     "n_days": 88,
+     "RMSE_daily_mean": 30.456,
+     "RMSE_pooled": 35.789,
+     "MAE": 23.362,
+     "bias_true_minus_pred": 4.51
+    },
+    {
+     "variant": {
+      "dropout": 0.1
+     },
+     "config": {
+      "target": "level",
+      "weight_decay": 0.001,
+      "loss": "mse",
+      "bias_shift": true,
+      "dropout": 0.1
+     },
+     "tag": "point/tune/bias_shift-True_dropout-0.1",
+     "n_days": 88,
+     "RMSE_daily_mean": 29.337,
+     "RMSE_pooled": 34.636,
+     "MAE": 22.355,
+     "bias_true_minus_pred": 3.406
+    },
+    {
+     "variant": {
+      "weight_decay": 0.0001
+     },
+     "config": {
+      "target": "level",
+      "weight_decay": 0.0001,
+      "loss": "mse",
+      "bias_shift": true
+     },
+     "tag": "point/tune/bias_shift-True_weight_decay-0.0001",
+     "n_days": 88,
+     "RMSE_daily_mean": 30.374,
+     "RMSE_pooled": 35.634,
+     "MAE": 23.486,
+     "bias_true_minus_pred": 3.521
+    }
+   ],
+   "chosen": {
+    "dropout": 0.1
+   }
+  },
+  {
+   "step": "final forecast",
+   "results": [
+    {
+     "variant": "point alone",
+     "n_days": 88,
+     "RMSE_daily_mean": 29.337,
+     "RMSE_pooled": 34.636,
+     "MAE": 22.355,
+     "bias_true_minus_pred": 3.406
+    },
+    {
+     "variant": "mean(point, quantile median)",
+     "n_days": 88,
+     "RMSE_daily_mean": 29.294,
+     "RMSE_pooled": 34.944,
+     "MAE": 22.064,
+     "bias_true_minus_pred": 6.289
+    }
+   ],
+   "chosen": "mean(point, quantile median)"
+  }
+ ],
+ "final_config": {
+  "target": "level",
+  "weight_decay": 0.001,
+  "loss": "mse",
+  "bias_shift": true,
+  "dropout": 0.1
+ },
+ "final_forecast": "mean(point, quantile median)"
+}

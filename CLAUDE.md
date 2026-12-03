@@ -145,6 +145,9 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
     `scripts/analysis/nn_tuning.py` -> `reports/nn_tuning/D-3.json`): Pinball 7,392 -> 6,943 (−6,1 %).
     Endkonfiguration `{"target":"level","holdout":"last","weight_decay":0.001,"conformal":true}`
     (Ziel relativ zum Tagesniveau des letzten veröffentlichten Tages, 128-64, CQR auf den letzten 28 Tagen).
+  - Punkt-NN D-3 (03.12., gleiche Tage, Kriterium RMSE pro Tag, `scripts/analysis/nn_point_tuning.py`
+    -> `reports/nn_tuning/D-3_point.json`): RMSE 30,71 -> 29,34 (−4,5 %), Bias +7,8 -> +3,4 €/MWh.
+    Konfiguration `{"target":"level","weight_decay":0.001,"loss":"mse","bias_shift":true,"dropout":0.1}`.
 - Benchmarks: Naive (d-1, ggf. d-7 an Montagen/Feiertagen), EXAA-Naive (vorhanden: `build_exaa_naive_forecast`).
 - Ensemble: quantilweiser Mittelwert NN + LEAR/SQRA, nur als Tabellenzeile und für die Challenge.
 - Gestrichen: Foundation Models, Conformal Prediction, LightGBM, Hyperparameter-Suche.
