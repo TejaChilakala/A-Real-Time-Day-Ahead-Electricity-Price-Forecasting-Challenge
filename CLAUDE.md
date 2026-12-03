@@ -161,6 +161,10 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
     -> `reports/nn_tuning/D-3_level.json`, Abb. `level_D-3.png`): V1 7-Tage-Niveau, V2 Verhältnis zum 7-Tage-Niveau,
     V3 Trend-Lags (d-4..d-6, d-14). Keine Variante >= 2 % besser (Punkt: −1,3 / −6,4 / −3,3 %; Quantil: +0,2 / −2,5 / −0,2 %)
     -> Endkonfigurationen unverändert. Optionen bleiben im Code (`Config(level=, target="ratio", trend=)`), Standard aus.
+  - Explorativ auf den (gesehenen) Testtagen, 04.12., Regeln vorab (`scripts/analysis/nn_level_test_explore.py`):
+    Quantil-NN V3 Pinball 13,48 -> 12,24 (−9,2 %, p = 0,0009), Punkt-NN keine Variante besser.
+    Entscheidung Teja 04.12.: Quantil-NN live mit `trend=True` (`live_config` in `reports/nn_tuning/D-3.json`,
+    `pipeline/nn/live.py` liest `live_config` vor `final_config`); Punkt-NN unverändert. Bewertung nur im Live-Test.
 - Benchmarks: Naive (d-1, ggf. d-7 an Montagen/Feiertagen), EXAA-Naive (vorhanden: `build_exaa_naive_forecast`).
 - Ensemble: quantilweiser Mittelwert NN + LEAR/SQRA, nur als Tabellenzeile und für die Challenge.
 - Gestrichen: Foundation Models, Conformal Prediction, LightGBM, Hyperparameter-Suche.
