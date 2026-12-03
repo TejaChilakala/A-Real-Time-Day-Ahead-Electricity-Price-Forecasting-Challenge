@@ -1,0 +1,214 @@
+{
+ "tuning_days": "2026-06-05:2026-08-31",
+ "min_gain": 0.02,
+ "point": {
+  "criterion": "RMSE_daily_mean",
+  "steps": [
+   {
+    "step": "start",
+    "config": {
+     "target": "level",
+     "weight_decay": 0.001,
+     "loss": "mse",
+     "bias_shift": true,
+     "dropout": 0.1
+    },
+    "tag": "point/tune/level/start",
+    "score": 29.326
+   },
+   {
+    "step": "level",
+    "results": [
+     {
+      "variant": {
+       "level": "week"
+      },
+      "config": {
+       "target": "level",
+       "weight_decay": 0.001,
+       "loss": "mse",
+       "bias_shift": true,
+       "dropout": 0.1,
+       "level": "week"
+      },
+      "tag": "point/tune/level/level-week",
+      "score": 29.721,
+      "gain_vs_best": -0.0135,
+      "n_days": 88,
+      "RMSE_daily_mean": 29.721,
+      "RMSE_pooled": 35.114,
+      "MAE": 22.421,
+      "bias_true_minus_pred": 1.525
+     },
+     {
+      "variant": {
+       "level": "week",
+       "target": "ratio"
+      },
+      "config": {
+       "target": "ratio",
+       "weight_decay": 0.001,
+       "loss": "mse",
+       "bias_shift": true,
+       "dropout": 0.1,
+       "level": "week"
+      },
+      "tag": "point/tune/level/level-week_target-ratio",
+      "score": 31.212,
+      "gain_vs_best": -0.0643,
+      "n_days": 88,
+      "RMSE_daily_mean": 31.212,
+      "RMSE_pooled": 36.52,
+      "MAE": 23.632,
+      "bias_true_minus_pred": 2.782
+     }
+    ],
+    "adopted": null
+   },
+   {
+    "step": "trend",
+    "results": [
+     {
+      "variant": {
+       "trend": true
+      },
+      "config": {
+       "target": "level",
+       "weight_decay": 0.001,
+       "loss": "mse",
+       "bias_shift": true,
+       "dropout": 0.1,
+       "trend": true
+      },
+      "tag": "point/tune/level/trend-True",
+      "score": 30.289,
+      "gain_vs_best": -0.0328,
+      "n_days": 88,
+      "RMSE_daily_mean": 30.289,
+      "RMSE_pooled": 35.829,
+      "MAE": 22.55,
+      "bias_true_minus_pred": 2.373
+     }
+    ],
+    "adopted": null
+   }
+  ],
+  "final_config": {
+   "target": "level",
+   "weight_decay": 0.001,
+   "loss": "mse",
+   "bias_shift": true,
+   "dropout": 0.1
+  },
+  "final_tag": "point/tune/level/start",
+  "final_score": 29.326
+ },
+ "quantile": {
+  "criterion": "pinball_mean",
+  "steps": [
+   {
+    "step": "start",
+    "config": {
+     "target": "level",
+     "holdout": "last",
+     "half_life": null,
+     "weight_decay": 0.001,
+     "conformal": true
+    },
+    "tag": "tune/level/start",
+    "score": 6.951
+   },
+   {
+    "step": "level",
+    "results": [
+     {
+      "variant": {
+       "level": "week"
+      },
+      "config": {
+       "target": "level",
+       "holdout": "last",
+       "half_life": null,
+       "weight_decay": 0.001,
+       "conformal": true,
+       "level": "week"
+      },
+      "tag": "tune/level/level-week",
+      "score": 6.938,
+      "gain_vs_best": 0.0019,
+      "n_days": 88,
+      "pinball_mean": 6.938,
+      "MAE_median": 22.66,
+      "coverage_50": 0.482,
+      "coverage_95": 0.93,
+      "width_50": 33.88,
+      "width_95": 116.19
+     },
+     {
+      "variant": {
+       "level": "week",
+       "target": "ratio"
+      },
+      "config": {
+       "target": "ratio",
+       "holdout": "last",
+       "half_life": null,
+       "weight_decay": 0.001,
+       "conformal": true,
+       "level": "week"
+      },
+      "tag": "tune/level/level-week_target-ratio",
+      "score": 7.126,
+      "gain_vs_best": -0.0252,
+      "n_days": 88,
+      "pinball_mean": 7.126,
+      "MAE_median": 23.24,
+      "coverage_50": 0.479,
+      "coverage_95": 0.921,
+      "width_50": 35.1,
+      "width_95": 118.55
+     }
+    ],
+    "adopted": null
+   },
+   {
+    "step": "trend",
+    "results": [
+     {
+      "variant": {
+       "trend": true
+      },
+      "config": {
+       "target": "level",
+       "holdout": "last",
+       "half_life": null,
+       "weight_decay": 0.001,
+       "conformal": true,
+       "trend": true
+      },
+      "tag": "tune/level/trend-True",
+      "score": 6.967,
+      "gain_vs_best": -0.0023,
+      "n_days": 88,
+      "pinball_mean": 6.967,
+      "MAE_median": 22.53,
+      "coverage_50": 0.469,
+      "coverage_95": 0.926,
+      "width_50": 33.53,
+      "width_95": 124.36
+     }
+    ],
+    "adopted": null
+   }
+  ],
+  "final_config": {
+   "target": "level",
+   "holdout": "last",
+   "half_life": null,
+   "weight_decay": 0.001,
+   "conformal": true
+  },
+  "final_tag": "tune/level/start",
+  "final_score": 6.951
+ }
+}
