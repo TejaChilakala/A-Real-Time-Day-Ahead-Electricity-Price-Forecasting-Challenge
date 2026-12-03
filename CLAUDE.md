@@ -157,6 +157,10 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
     Punkt-NN allein, ohne Mittelung mit dem Quantil-Median (Teja 03.12.: nur 0,15 % besser, unter der 2-%-Regel).
     Live (`live_cutoff.py --model nn`): Punkt-Payload (Challenge 2) aus dem Punkt-NN, Quantil-Payload aus dem Quantil-NN;
     beide unabhängig, ein Ausfall des Quantil-NN trifft die Punktprognose nicht.
+  - Niveau-Tuning D-3 (03.12., vorab gelistet, Tuningtage, Mac, `scripts/analysis/nn_level_tuning.py`
+    -> `reports/nn_tuning/D-3_level.json`, Abb. `level_D-3.png`): V1 7-Tage-Niveau, V2 Verhältnis zum 7-Tage-Niveau,
+    V3 Trend-Lags (d-4..d-6, d-14). Keine Variante >= 2 % besser (Punkt: −1,3 / −6,4 / −3,3 %; Quantil: +0,2 / −2,5 / −0,2 %)
+    -> Endkonfigurationen unverändert. Optionen bleiben im Code (`Config(level=, target="ratio", trend=)`), Standard aus.
 - Benchmarks: Naive (d-1, ggf. d-7 an Montagen/Feiertagen), EXAA-Naive (vorhanden: `build_exaa_naive_forecast`).
 - Ensemble: quantilweiser Mittelwert NN + LEAR/SQRA, nur als Tabellenzeile und für die Challenge.
 - Gestrichen: Foundation Models, Conformal Prediction, LightGBM, Hyperparameter-Suche.
