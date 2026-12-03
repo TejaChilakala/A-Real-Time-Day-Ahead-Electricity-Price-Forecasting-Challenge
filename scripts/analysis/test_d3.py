@@ -20,10 +20,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import sys
+
 import numpy as np
 import pandas as pd
 
-from evaluation.evaluation_core import GW_loss
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from evaluation.evaluation_core import GW_loss  # noqa: E402
 from pipeline.nn.backtest import QCOLS, period_summary, point_summary
 from pipeline.nn.features import compact_frame
 from pipeline.nn.model import QUANTILES
