@@ -61,8 +61,14 @@ def _rename(col: str) -> str:
     return col                               # load_* robust, rest min-max
 
 
-def daily_matrix(cutoff: str, use_week_load: bool = False) -> tuple[pd.DataFrame, pd.DataFrame]:
-    f = fb.load_cache(cutoff).copy()
+def daily_matrix(cutoff: str, use_week_load: bool = False, keep_days=(),
+                 frame: pd.DataFrame | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Wide daily design matrix X and price matrix Y (96 columns).
+
+    Days with incomplete inputs or prices are dropped, except `keep_days` (live target days,
+    whose prices are unknown): they are kept if X is complete, with Y = NaN.
+    """
+    f = (fb.load_cache(cutoff) if frame is None else frame).copy()
     f["hdd"] = np.clip(15.0 - f["t2m"], 0.0, None)
     lags = [c for c in f.columns if c.startswith("price_lag")]
     per_mtu = PER_MTU + lags + (["load_week_min", "load_week_max"] if use_week_load else [])
@@ -81,7 +87,8 @@ def daily_matrix(cutoff: str, use_week_load: bool = False) -> tuple[pd.DataFrame
     Y.columns = range(96)
     idx = pd.DatetimeIndex(X.index).tz_localize(TZ)
     X.index, Y.index = idx, idx
-    keep = X.notna().all(axis=1) & Y.notna().all(axis=1) & (X.index >= TRAIN_START.tz_localize(TZ))
+    target = X.index.isin(pd.DatetimeIndex(list(keep_days)).tz_localize(TZ)) if len(keep_days) else False
+    keep = X.notna().all(axis=1) & (Y.notna().all(axis=1) | target) & (X.index >= TRAIN_START.tz_localize(TZ))
     return X.loc[keep], Y.loc[keep]
 
 

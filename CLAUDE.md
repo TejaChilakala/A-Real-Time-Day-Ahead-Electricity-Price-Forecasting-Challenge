@@ -127,6 +127,9 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   - 5 Seeds, Mittel berichten. Quantile zeilenweise sortieren (Monotonie).
   - Training: Adam, Mini-Batches, Early Stopping auf den letzten Wochen des Trainingsfensters, Weight Decay.
   - Feste Architektur, kein Hyperparameter-Search; nur kleines, vorab festgelegtes Tuning auf Validierungsdaten, nie auf Testtagen.
+  - Entscheidungsregel Validierung (entschieden 03.12.): Standard ist die einfachere/billigere Variante (kompakt, MLP,
+    wöchentlich); Wechsel nur, wenn die Alternative im mittleren Pinball-Verlust pro Tag mindestens 2 % besser ist.
+    Ausnahme: MLP schlechter als naiver Benchmark -> LSTM ohne Toleranz. 2 % ist gesetzt, nicht hergeleitet.
   - Ausgabe im selben Format wie SQRA, damit Auswertung und Einreichung (`energy_arena.py`) unverändert funktionieren.
   - Noch offen (Entscheidung Teja ausstehend, vor dem Bauen nachfragen):
     (1) entschieden 02.12.: kompakte slotbezogene Merkmale; Vergleich mit vollem Tagesvektor auf der Validierung;
@@ -142,6 +145,9 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   Ausgewertet wird trotzdem auf denselben Testtagen (gepaarter GW-Test).
 - Kein Datenleck: nur Daten, die zum Cut-off öffentlich waren; Skalierung nur auf dem jeweiligen Trainingsfenster.
 - Eisers Original-LEAR läuft zusätzlich unverändert als Referenz.
+- Trainings- und Kalibrierfenster enden bei D-lead (letzter veröffentlichter SDAC-Tag), nicht bei D-1
+  (Leck gefunden und behoben 03.12., `tests/test_cutoff_backtest_leakage.py`).
+- SQRA bleibt wie bei Eiser (entschieden 03.12.), Unterdeckung auf der Validierung wird als Befund berichtet.
 
 ## Auswertung
 

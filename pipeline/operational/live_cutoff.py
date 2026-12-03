@@ -1,0 +1,244 @@
+"""Live forecast for the D-3 / D-2 cut-offs (LEAR 56/112/364 + pooled SQRA), Energy Arena payloads.
+
+Run on the cut-off day R (Berlin) after the IFS 00 UTC run is complete (median 07:35 UTC,
+max 8.58 h after run start in 425 runs), e.g. 09:00 Berlin; target day D = R + lead.
+
+Steps (each timed and logged to results/live/<cutoff>/<D>/run_log.json):
+ 1. fetch   SDAC prices (ENTSO-E key), IFS oper + IFS-ENS run R (Google, fallback AWS)
+ 2. features rebuild the feature cache (pipeline.features.build), check target row complete
+ 3. history LEAR forecasts for the 60 SQRA calibration days ending at R; missing days are
+            computed with the backtest code (results/cutoff_backtest + results/live history)
+ 4. LEAR    target day, windows 56/112/364 in parallel (training ends at R = D-lead)
+ 5. SQRA    pooled, 60 published days ending at R, Arena quantiles, sorted
+ 6. payload point (SQRA median, challenge 2) and quantiles (challenge 8), saved as JSON;
+            submitted only with --submit (needs ENERGY_ARENA_API_KEY and Teja's OK)
+
+Usage:
+    python -m pipeline.operational.live_cutoff --cutoff D-3                 # today, no submission
+    python -m pipeline.operational.live_cutoff --cutoff D-3 --backfill-only # prepare history only
+    python -m pipeline.operational.live_cutoff --cutoff D-3 --run-date 2026-11-27 --skip-fetch  # replay
+    python -m pipeline.operational.live_cutoff --cutoff D-3 --submit        # real submission
+
+If the IFS run cannot be fetched the script stops (no-weather fallback model not built yet).
+"""
+
+from __future__ import annotations
+
+import os
+
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+    os.environ.setdefault(_v, "1")
+
+import argparse  # noqa: E402
+import json  # noqa: E402
+import subprocess  # noqa: E402
+import sys  # noqa: E402
+import time  # noqa: E402
+from concurrent.futures import ProcessPoolExecutor  # noqa: E402
+from datetime import datetime  # noqa: E402
+from pathlib import Path  # noqa: E402
+from zoneinfo import ZoneInfo  # noqa: E402
+
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+
+from pipeline.features import build as fb  # noqa: E402
+from pipeline.lear import cutoff_backtest as cb  # noqa: E402
+
+REPO = Path(__file__).resolve().parents[2]
+LIVE = REPO / "results" / "live"
+BERLIN = ZoneInfo("Europe/Berlin")
+CUTOFF_TIME = (12, 0)
+BUFFER_MIN = 10  # data must be complete 10 min before the cut-off (decision 02.12.)
+
+
+class Log:
+    def __init__(self):
+        self.t0 = time.perf_counter()
+        self.steps: list[dict] = []
+        self.flags: list[str] = []
+
+    def step(self, name: str, **info):
+        rec = {"step": name, "t_s": round(time.perf_counter() - self.t0, 1), **info}
+        self.steps.append(rec)
+        print(f"[{rec['t_s']:7.1f}s] {name} {info if info else ''}", flush=True)
+
+
+def _py(script: str, *args: str) -> int:
+    return subprocess.call([sys.executable, str(REPO / "scripts" / "data" / script), *args], cwd=REPO)
+
+
+def fetch(run: pd.Timestamp, log: Log) -> None:
+    """Catch up prices and IFS runs from the last stored run up to R."""
+    r = run.strftime("%Y-%m-%d")
+    rc = _py("fetch_entsoe_prices.py", "--only", "sdac", "--start",
+             (run - pd.Timedelta(days=10)).strftime("%Y-%m-%d"), "--end", r)
+    log.step("fetch prices", returncode=rc)
+    if rc:
+        log.flags.append("price fetch failed")
+    runs = sorted(p.name[:8] for p in (fb.DATA / "ifs_oper" / "0p25").glob("20*/*") if (p / "manifest.json").exists())
+    start = min((pd.Timestamp(runs[-1]) + pd.Timedelta(days=1)) if runs else run, run).strftime("%Y-%m-%d")
+    rc1 = _py("fetch_ifs_google.py", "--start", start, "--end", r)
+    rc2 = _py("fetch_ifs_ens_google.py", "--start", start, "--end", r)
+    log.step("fetch IFS", start=start, end=r, rc_oper=rc1, rc_ens=rc2)
+
+
+def check_inputs(run: pd.Timestamp, log: Log) -> None:
+    oper = fb.ifs_run_dir(run) / "manifest.json"
+    ens = fb.ens_run_file(run)
+    missing = [str(p) for p in (oper, ens) if not p.exists()]
+    if missing:
+        raise SystemExit(f"IFS run {run.date()} incomplete: {missing}. No-weather fallback not built yet; stop.")
+    log.step("inputs ok", ifs_run=str(run.date()))
+
+
+def lear_history(cutoff: str) -> dict[int, pd.DataFrame]:
+    """Backtest + live LEAR forecasts per window (live overrides backtest)."""
+    out = {}
+    for w in cb.MEMBERS:
+        parts = []
+        for f in (cb.OUT / cutoff / f"lear_d{w}.csv", LIVE / cutoff / f"lear_d{w}.csv"):
+            if f.exists():
+                parts.append(pd.read_csv(f, parse_dates=["delivery_date"]).set_index(["delivery_date", "mtu"]))
+        h = pd.concat(parts) if parts else pd.DataFrame(columns=["y_pred", "y_true"])
+        out[w] = h[~h.index.duplicated(keep="last")].sort_index()
+    return out
+
+
+def _lear_job(args):
+    X, Y, days, w, lead = args
+    fc, *_ = cb._run_chunk((X, Y, days, w, lead))
+    return w, fc
+
+
+def run_lear_days(X, Y, days: list, lead: int, jobs: int) -> dict[int, pd.DataFrame]:
+    """LEAR for the given days and all windows; jobs spread over (window, day) pairs."""
+    tasks = [(X, Y, [d], w, lead) for w in cb.MEMBERS for d in days]
+    res: dict[int, list] = {w: [] for w in cb.MEMBERS}
+    with ProcessPoolExecutor(max(1, min(jobs, len(tasks)))) as ex:
+        for w, fc in ex.map(_lear_job, tasks):
+            res[w].append(fc)
+    return {w: pd.concat(v).sort_index() for w, v in res.items() if v}
+
+
+def append_live(cutoff: str, new: dict[int, pd.DataFrame]) -> None:
+    (LIVE / cutoff).mkdir(parents=True, exist_ok=True)
+    for w, fc in new.items():
+        f = LIVE / cutoff / f"lear_d{w}.csv"
+        old = pd.read_csv(f, parse_dates=["delivery_date"]).set_index(["delivery_date", "mtu"]) if f.exists() else None
+        allf = fc if old is None else pd.concat([old, fc])
+        allf[~allf.index.duplicated(keep="last")].sort_index().to_csv(f)
+
+
+def main(argv=None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--cutoff", required=True, choices=sorted(fb.CUTOFFS))
+    ap.add_argument("--run-date", help="cut-off day R (Berlin), default today")
+    ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1))
+    ap.add_argument("--skip-fetch", action="store_true")
+    ap.add_argument("--backfill-only", action="store_true")
+    ap.add_argument("--submit", action="store_true", help="really submit to the Energy Arena")
+    a = ap.parse_args(argv)
+
+    lead = fb.CUTOFFS[a.cutoff].lead_days
+    now = datetime.now(BERLIN)
+    run = pd.Timestamp(a.run_date) if a.run_date else pd.Timestamp(now.date())
+    target = run + pd.Timedelta(days=lead)
+    out = LIVE / a.cutoff / str(target.date())
+    out.mkdir(parents=True, exist_ok=True)
+    log = Log()
+    log.step("start", cutoff=a.cutoff, run_date=str(run.date()), target=str(target.date()), jobs=a.jobs)
+
+    if not a.skip_fetch:
+        fetch(run, log)
+    check_inputs(run, log)
+    frame = fb.build_features(a.cutoff, log=lambda *_: None)
+    fb.write_cache(a.cutoff, frame)
+    log.step("features", n_days=int(frame.index.get_level_values(0).nunique()))
+
+    X, Y = cb.daily_matrix(a.cutoff, keep_days=[target])
+    tz_target = target.tz_localize(cb.TZ)
+    if tz_target not in X.index:
+        raise SystemExit(f"Target {target.date()} has incomplete features (price lags or weather); stop.")
+    if not np.isfinite(X.loc[tz_target].to_numpy(float)).all():
+        raise SystemExit("Target feature row contains NaN; stop.")
+
+    # SQRA calibration days: 60 days ending at R; they need LEAR forecasts and known prices.
+    calib = pd.date_range(run - pd.Timedelta(days=cb.SQRA_DAYS - 1), run, freq="D")
+    hist = lear_history(a.cutoff)
+    missing = [d for d in calib if any(d not in h.index.get_level_values(0) for h in hist.values())]
+    missing = [d.tz_localize(cb.TZ) for d in missing if d.tz_localize(cb.TZ) in X.index]
+    log.step("history", calib_days=len(calib), missing=len(missing))
+    if missing:
+        append_live(a.cutoff, run_lear_days(X, Y, missing, lead, a.jobs))
+        log.step("backfill done", days=len(missing))
+    if a.backfill_only:
+        (out / "run_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1))
+        return
+
+    fc = run_lear_days(X, Y, [tz_target], lead, a.jobs)
+    append_live(a.cutoff, fc)
+    log.step("LEAR target", windows=sorted(fc))
+
+    # Members with y_true refreshed from current prices; target y_true is NaN.
+    hist = lear_history(a.cutoff)
+    ytrue = Y.stack()
+    ytrue.index = pd.MultiIndex.from_arrays([ytrue.index.get_level_values(0).tz_localize(None),
+                                             ytrue.index.get_level_values(1) + 1], names=["delivery_date", "mtu"])
+    members = []
+    for w in cb.MEMBERS:
+        h = hist[w]
+        h = h[h.index.get_level_values(0) >= run - pd.Timedelta(days=cb.SQRA_DAYS + lead + 5)].copy()
+        h["y_true"] = ytrue.reindex(h.index)
+        members.append(h)
+    q = cb.run_sqra(members, pd.DatetimeIndex([tz_target]), lead)
+    q = q.loc[[target]]
+    q.to_csv(out / "sqra_forecast.csv")
+    for w, m in zip(cb.MEMBERS, members):
+        m.loc[[target]].to_csv(out / f"lear_d{w}.csv")
+    log.step("SQRA", q_mean=round(float(q["q0.500"].mean()), 2),
+             width95=round(float((q["q0.975"] - q["q0.025"]).mean()), 2))
+
+    deadline = datetime(run.year, run.month, run.day, *CUTOFF_TIME, tzinfo=BERLIN)
+    late = datetime.now(BERLIN) > deadline - pd.Timedelta(minutes=BUFFER_MIN)
+    if late:
+        log.flags.append("after cut-off buffer")
+    payloads = {}
+    try:
+        from pipeline.operational import energy_arena as ea
+        targets = ea.resolve_targets(
+            api_base=os.getenv("ENERGY_ARENA_API_BASE_URL", "https://api.energy-arena.org"),
+            point_challenge_id=os.getenv("ENERGY_ARENA_POINT_CHALLENGE_ID", "2"),
+            quantile_challenge_id=os.getenv("ENERGY_ARENA_QUANTILE_CHALLENGE_ID", "8"),
+            api_key=os.getenv("ENERGY_ARENA_API_KEY", "").strip(),
+            requested_target_date=target.date())
+        payloads = {"point": ea.build_sqra_median_point_payload(q, targets.point),
+                    "quantile": ea.build_quantile_payload(q, targets.quantile)}
+        for k, p in payloads.items():
+            ea.atomic_write_json(out / f"payload_{k}.json", p)
+        log.step("payloads", deadline_point=str(targets.point.deadline),
+                 deadline_quantile=str(targets.quantile.deadline), quantiles=list(targets.quantile.quantiles))
+    except Exception as exc:  # noqa: BLE001
+        log.flags.append(f"payload: {type(exc).__name__}: {exc}")
+        log.step("payloads failed", error=str(exc)[:300])
+
+    if a.submit:
+        if late:
+            raise SystemExit("Refusing to submit after the cut-off buffer.")
+        if not payloads:
+            raise SystemExit("No payloads; nothing submitted.")
+        from pipeline.operational import energy_arena as ea
+        key = os.getenv("ENERGY_ARENA_API_KEY", "").strip()
+        for k, p in payloads.items():
+            rec = ea.submission_record_path(LIVE, f"{a.cutoff}", p["challenge_id"], datetime.now(BERLIN))
+            resp = ea.submit_with_record(api_base=os.getenv("ENERGY_ARENA_API_BASE_URL", "https://api.energy-arena.org"),
+                                         api_key=key, payload=p, record_path=rec)
+            log.step(f"submitted {k}", response=str(resp)[:200])
+    else:
+        log.step("no submission (use --submit)")
+    (out / "run_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1, default=str))
+    print("FLAGS:", log.flags or "none")
+
+
+if __name__ == "__main__":
+    main()
