@@ -351,5 +351,14 @@
   "half_life": null,
   "weight_decay": 0.001,
   "conformal": true
- }
+ },
+ "live_config": {
+  "target": "level",
+  "holdout": "last",
+  "half_life": null,
+  "weight_decay": 0.001,
+  "conformal": true,
+  "trend": true
+ },
+ "live_config_decision": "Teja 04.12.2026: quantile MLP goes live with trend=True (V3). Exploratory test-day run (reports/nn_tuning/D-3_level_test_explore.json): pinball 13.48 -> 12.24 (-9.2 %, paired t-test p = 0.0009), tuning days -0.2 %; rules fixed before the run. Test days were seen, judged only on the live test."
 }

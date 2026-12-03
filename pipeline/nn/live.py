@@ -2,7 +2,7 @@
 
 Identical to the backtest (pipeline.nn.backtest.forecast_day): compact features, training window
 of 364 delivery days ending at D-lead, 5 seeds, quantile-wise mean, sorted. The configuration is
-the tuned one in reports/nn_tuning/<cutoff>.json ("final_config"); a cut-off without its own
+the tuned one in reports/nn_tuning/<cutoff>.json ("live_config" if present, else "final_config"); a cut-off without its own
 tuning uses the D-3 configuration and says so in the returned info.
 
 Point forecast (Arena point challenge, RMSE): separate point MLP (MSE loss, conditional mean) with
@@ -30,7 +30,8 @@ def tuned_config(cutoff: str, kind: str = "quantile") -> tuple[Config, str]:
     for c in (cutoff, "D-3"):
         f = TUNING / f"{c}{suffix}.json"
         if f.exists():
-            over = dict(json.loads(f.read_text())["final_config"])
+            js = json.loads(f.read_text())
+            over = dict(js.get("live_config", js["final_config"]))  # live_config: documented override for live
             if "hidden" in over:
                 over["hidden"] = tuple(over["hidden"])
             return Config(**over), c
