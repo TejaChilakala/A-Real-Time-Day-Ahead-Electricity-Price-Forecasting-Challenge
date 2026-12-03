@@ -101,6 +101,27 @@ def unknown_days(day: pd.Timestamp, lead: int) -> list:
     return [day - pd.DateOffset(days=k) for k in range(1, lead)]
 
 
+def train_range(Y: pd.DataFrame, day: pd.Timestamp, window: int, lead: int) -> tuple[float, float]:
+    """Min and max realised price over the `window` training days ending at D-lead (leak-free)."""
+    last = day - pd.Timedelta(days=lead)
+    sel = (Y.index <= last) & (Y.index > last - pd.Timedelta(days=window))
+    v = Y.loc[sel].to_numpy(float)
+    return float(np.nanmin(v)), float(np.nanmax(v))
+
+
+def clip_forecast(fc: pd.DataFrame, lo: float, hi: float) -> tuple[pd.DataFrame, int]:
+    """Clip LEAR point forecasts to the training price range (decision 03.12.2026).
+
+    LEAR is estimated on asinh-transformed prices; a linear extrapolation in asinh space becomes
+    exponential after sinh, which produced values up to 5e15 EUR/MWh (5 of ~52,000 forecasts in the
+    D-3 backtest, windows 56/112). The clip only acts on such numerical outliers.
+    """
+    n = int(((fc["y_pred"] < lo) | (fc["y_pred"] > hi)).sum())
+    fc = fc.copy()
+    fc["y_pred"] = fc["y_pred"].clip(lo, hi)
+    return fc, n
+
+
 def _run_chunk(args):
     X, Y, days, window, lead = args
     out = []
@@ -108,9 +129,13 @@ def _run_chunk(args):
         # Drop the unpublished days and widen the window, so that exactly `window` days
         # ending at D-lead are used (rolling_point_forecast itself trains up to D-1).
         keep = ~X.index.isin(unknown_days(day, lead))
-        out.append(rolling_point_forecast(X.loc[keep], Y.loc[keep], [day], train_days=window + lead - 1,
+        res = list(rolling_point_forecast(X.loc[keep], Y.loc[keep], [day], train_days=window + lead - 1,
                                           lars_start_date=pd.Timestamp("1900-01-01", tz=TZ),
                                           use_vst=True, progress=True))
+        res[0], n = clip_forecast(res[0], *train_range(Y, day, window, lead))
+        if n:
+            print(f"  clipped {n} LEAR forecasts (window {window}, {day.date()})", flush=True)
+        out.append(res)
     fc = pd.concat([o[0] for o in out])
     rt = pd.concat([o[1] for o in out])
     coef = pd.concat([o[2] for o in out])
@@ -193,6 +218,37 @@ def validation_summary(members: dict, sqra: pd.DataFrame) -> dict:
     return out
 
 
+def clip_saved(cutoff: str, out: Path) -> None:
+    """Apply the training-range clip to saved LEAR forecasts (raw kept as lear_d<w>_raw.csv), redo SQRA."""
+    _, Y = daily_matrix(cutoff)
+    lead = fb.CUTOFFS[cutoff].lead_days
+    members, log = [], {}
+    for w in MEMBERS:
+        raw_f, f = out / f"lear_d{w}_raw.csv", out / f"lear_d{w}.csv"
+        if not raw_f.exists():
+            f.rename(raw_f)
+        fc = pd.read_csv(raw_f, parse_dates=["delivery_date"]).set_index(["delivery_date", "mtu"])
+        parts, n_tot = [], 0
+        for day, g in fc.groupby(level=0):
+            c, n = clip_forecast(g, *train_range(Y, pd.Timestamp(day).tz_localize(TZ), w, lead))
+            parts.append(c)
+            n_tot += n
+        fc = pd.concat(parts)
+        fc.to_csv(f)
+        members.append(fc)
+        log[w] = n_tot
+    days = pd.DatetimeIndex(sorted(members[0].index.get_level_values(0).unique())).tz_localize(TZ)
+    q = run_sqra(members, days, lead)
+    q.to_csv(out / "sqra.csv")
+    summary = validation_summary(dict(zip(MEMBERS, members)), q)
+    (out / "validation_summary.json").write_text(json.dumps(summary, indent=1))
+    meta = json.loads((out / "meta.json").read_text())
+    meta["clip"] = {"rule": "LEAR forecast clipped to min/max price of its training window (03.12.2026)",
+                    "n_clipped": log, "sqra_days": int(q.index.get_level_values(0).nunique())}
+    (out / "meta.json").write_text(json.dumps(meta, indent=1, default=str))
+    print("CLIPPED", log, "VALIDATION SUMMARY", json.dumps(summary), flush=True)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--cutoff", required=True, choices=sorted(fb.CUTOFFS))
@@ -202,7 +258,11 @@ def main(argv=None):
     ap.add_argument("--every", type=int, default=1, help="use every n-th day of --days (sampling)")
     ap.add_argument("--out-tag", default="", help="write into a subfolder, e.g. 'selection_sample'")
     ap.add_argument("--week-load", action="store_true", help="include week-ahead load (publication time unverified)")
+    ap.add_argument("--clip-saved", action="store_true", help="clip saved LEAR forecasts and redo SQRA only")
     a = ap.parse_args(argv)
+    if a.clip_saved:
+        clip_saved(a.cutoff, OUT / a.cutoff / a.out_tag if a.out_tag else OUT / a.cutoff)
+        return
     start, end = a.days.split(":")
     days = pd.date_range(start, end, freq="D", tz=TZ)[::a.every]
     out = OUT / a.cutoff / a.out_tag if a.out_tag else OUT / a.cutoff

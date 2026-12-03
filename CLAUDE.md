@@ -165,6 +165,18 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 - Trainings- und Kalibrierfenster enden bei D-lead (letzter veröffentlichter SDAC-Tag), nicht bei D-1
   (Leck gefunden und behoben 03.12., `tests/test_cutoff_backtest_leakage.py`).
 - SQRA bleibt wie bei Eiser (entschieden 03.12.), Unterdeckung auf der Validierung wird als Befund berichtet.
+- LEAR-Begrenzung (entschieden 03.12.): jede LEAR-Prognose auf Min/Max der realisierten Preise ihres Trainingsfensters
+  begrenzt (`cutoff_backtest.clip_forecast`, auch live). Grund: sinh-Rücktransformation extrapolierter asinh-Werte
+  lieferte bis 5e15 €/MWh, SQRA brach an 60 Testtagen ab. Betroffen D-3: 59 (LEAR 56) + 32 (LEAR 112) + 0 (LEAR 364)
+  von je 17 376 Prognosen; Rohwerte in `lear_d<w>_raw.csv`. Abweichung von Eiser, als Befund berichten.
+
+## Testergebnis D-3 (01.09.–30.11.2026, n = 91, einmalig ausgewertet 03.12., `scripts/analysis/test_d3.py` -> `reports/test_d3/`)
+
+- Punkt (RMSE pro Tag): SQRA-Median 43,60; Punkt-NN 48,31; naiv d-7 82,17. NN vs. SQRA GW zweiseitig p = 0,245 (n. s.);
+  beide besser als naiv (Holm p < 1e-5).
+- Quantile (Pinball pro Tag): Ensemble 11,25; SQRA 11,44; Quantil-NN 13,46 (NN vs. SQRA zweiseitig p = 0,038).
+  Überdeckung 50/95 %: SQRA 0,389/0,879, NN 0,480/0,921, Ensemble 0,480/0,929.
+- Testtage sind jetzt gesehen: weitere Modellwahl nur noch auf Validierung; der Live-Test 10.12.–10.01. ist der neue unabhängige Test.
 
 ## Auswertung
 

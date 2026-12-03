@@ -38,5 +38,14 @@
   }
  },
  "sqra_days": 119,
- "feature_commit": "c3e11e548f64f89d0264b6997f30f432730cb819"
+ "feature_commit": "c3e11e548f64f89d0264b6997f30f432730cb819",
+ "clip": {
+  "rule": "LEAR forecast clipped to min/max price of its training window (03.12.2026)",
+  "n_clipped": {
+   "56": 59,
+   "112": 32,
+   "364": 0
+  },
+  "sqra_days": 119
+ }
 }

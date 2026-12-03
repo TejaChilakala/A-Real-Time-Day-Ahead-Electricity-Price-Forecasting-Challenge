@@ -1,0 +1,74 @@
+{
+ "period": [
+  "2026-09-01",
+  "2026-11-30"
+ ],
+ "n_days": 91,
+ "point": {
+  "point_mlp": {
+   "n_days": 91,
+   "RMSE_daily_mean": 48.306,
+   "RMSE_pooled": 55.476,
+   "MAE": 42.14,
+   "bias_true_minus_pred": -2.12
+  },
+  "sqra_median": {
+   "n_days": 91,
+   "RMSE_daily_mean": 43.601,
+   "RMSE_pooled": 49.529,
+   "MAE": 36.759,
+   "bias_true_minus_pred": 3.561
+  },
+  "naive_d7": {
+   "n_days": 91,
+   "RMSE_daily_mean": 82.165,
+   "RMSE_pooled": 95.416,
+   "MAE": 71.268,
+   "bias_true_minus_pred": 9.781
+  }
+ },
+ "point_tests_gw_raw": {
+  "point_mlp vs sqra_median (two-sided)": 0.24461192866130488,
+  "point_mlp better than naive_d7": 1.7110043368795402e-06,
+  "sqra_median better than naive_d7": 2.1171954078802457e-08
+ },
+ "point_tests_gw_holm": {
+  "sqra_median better than naive_d7": 6.351586223640737e-08,
+  "point_mlp better than naive_d7": 3.4220086737590805e-06,
+  "point_mlp vs sqra_median (two-sided)": 0.24461192866130488
+ },
+ "point_mlp_minus_sqra_daily_rmse": {
+  "mean": 4.704,
+  "days_mlp_better": 34
+ },
+ "quantile": {
+  "quantile_mlp": {
+   "n_days": 91,
+   "pinball_mean": 13.455,
+   "MAE_median": 45.25,
+   "coverage_50": 0.48,
+   "coverage_95": 0.921,
+   "width_50": 70.43,
+   "width_95": 228.1
+  },
+  "sqra": {
+   "n_days": 91,
+   "pinball_mean": 11.442,
+   "MAE_median": 36.76,
+   "coverage_50": 0.389,
+   "coverage_95": 0.879,
+   "width_50": 43.62,
+   "width_95": 170.32
+  },
+  "ensemble": {
+   "n_days": 91,
+   "pinball_mean": 11.251,
+   "MAE_median": 37.43,
+   "coverage_50": 0.48,
+   "coverage_95": 0.929,
+   "width_50": 57.03,
+   "width_95": 199.21
+  }
+ },
+ "quantile_mlp_vs_sqra_gw_two_sided": 0.03765616206618394
+}

@@ -6,7 +6,7 @@
  "lear_d56": {
   "n_days": 28,
   "MAE": 29.04,
-  "RMSE": 40.94
+  "RMSE": 40.93
  },
  "lear_d112": {
   "n_days": 28,
@@ -20,11 +20,11 @@
  },
  "sqra": {
   "n_days": 28,
-  "pinball_mean": 6.905,
+  "pinball_mean": 6.91,
   "MAE_median": 22.84,
   "coverage_50": 0.41,
-  "coverage_95": 0.929,
-  "width_50": 29.72,
-  "width_95": 122.8
+  "coverage_95": 0.928,
+  "width_50": 29.71,
+  "width_95": 122.81
  }
 }
