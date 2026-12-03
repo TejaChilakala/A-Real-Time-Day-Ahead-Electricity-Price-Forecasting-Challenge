@@ -19,6 +19,8 @@ Tuning options (Config fields):
 - loss="mse": point model for the conditional mean (Arena point challenge scored by RMSE): one
   output, squared-error loss, target only robust-scaled (no asinh, because the back-transformed
   mean of asinh values is not the mean price); predict_quantiles then returns shape (n, 1).
+- bias_shift=True (mse only): shift the point forecast by the mean residual (y - prediction) of the
+  hold-out-phase model on the hold-out days.
 - conformal=True: split-conformal widening of the 50 % and 95 % intervals (CQR, Romano et al. 2019)
   using the hold-out-phase model on the hold-out days; median unchanged.
 
@@ -54,6 +56,7 @@ class Config:
     half_life: float | None = None
     conformal: bool = False
     loss: str = "pinball"        # "pinball" (5 quantiles) | "mse" (conditional mean)
+    bias_shift: bool = False     # mse only: add the mean hold-out residual of the hold-out-phase model
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -198,7 +201,7 @@ class QuantileMLP:
         cfg = self.cfg
         rel = cfg.target == "level"
         asinh_y = cfg.loss != "mse"
-        self.best_epoch, self.val_loss, self.cq = cfg.epochs, float("nan"), None
+        self.best_epoch, self.val_loss, self.cq, self.shift = cfg.epochs, float("nan"), None, 0.0
         if cfg.holdout != "none":
             uniq = days.unique().sort_values()
             if cfg.holdout == "last":
@@ -211,6 +214,8 @@ class QuantileMLP:
             net, self.best_epoch, self.val_loss = self._train(
                 sc.transform_X(X.loc[tr]), sc.transform_y(y[tr], X.loc[tr]), self._weights(days[tr]),
                 sc.transform_X(X.loc[va]), sc.transform_y(y[va], X.loc[va]))
+            if cfg.bias_shift and cfg.loss == "mse":
+                self.shift = float(np.mean(y[va] - self._predict(net, sc, X.loc[va])[:, 0]))
             if cfg.conformal and cfg.loss != "mse":
                 q = self._predict(net, sc, X.loc[va])
                 yv = y[va]
@@ -226,7 +231,7 @@ class QuantileMLP:
         return self
 
     def predict_quantiles(self, X: pd.DataFrame) -> np.ndarray:
-        q = self._predict(self.net, self.scaler, X)
+        q = self._predict(self.net, self.scaler, X) + self.shift
         if self.cq:
             for (lo, hi), c in self.cq.items():
                 q[:, lo] -= c
