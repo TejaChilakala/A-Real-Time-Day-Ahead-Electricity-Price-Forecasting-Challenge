@@ -73,42 +73,44 @@ def main() -> None:
     t_of = lambda d: d.index.get_level_values(0) + pd.to_timedelta((d.index.get_level_values(1) - 1) * 15, unit="min")  # noqa: E731
 
     # days: 2 x 2, x = hour of day
-    fig, axes = plt.subplots(2, 2, figsize=(15, 9), sharey=False)
+    fig, axes = plt.subplots(2, 2, figsize=(18, 11), sharey=False)
     fig.suptitle("D-3 Testzeitraum: ausgewählte Tage (Viertelstunden, Berliner Zeit)", x=0.01, ha="left",
                  fontsize=13, color=INK)
     for ax, (name, d) in zip(axes.flat, days.items()):
         x = df.loc[d]
         h = (x.index - 1) / 4
         for k, c in COL.items():
-            ax.plot(h, x[k], color=c, lw=2.2 if k == ACT else 1.8, label=k)
+            ax.plot(h, x[k], color=c, lw=1.2, marker="o", ms=3.2, mew=0, label=k)  # one marker per 15 min
         ax.set_title(f"{name}: {WD[d.weekday()]} {d:%d.%m.%Y}\nRMSE LEAR {rm.loc[d, LEAR]:.1f} · NN {rm.loc[d, NN]:.1f} €/MWh",
                      loc="left", color=INK, fontsize=10.5)
         ax.set_xticks(range(0, 25, 3))
         ax.set_xlim(0, 24)
         ax.set_xlabel("Stunde", color=INK2)
         _style(ax)
-    axes.flat[0].legend(loc="best", frameon=False)
+    axes.flat[0].legend(loc="best", frameon=False, markerscale=2)
     fig.tight_layout(rect=(0, 0, 1, 0.96))
     for ext in ("png", "svg"):
-        fig.savefig(OUT / f"days.{ext}", dpi=150)
+        fig.savefig(OUT / f"days.{ext}", dpi=200)
 
     # weeks: 4 x 1
-    fig, axes = plt.subplots(4, 1, figsize=(15, 15))
+    fig, axes = plt.subplots(4, 1, figsize=(26, 18))
     fig.suptitle("D-3 Testzeitraum: ausgewählte Wochen (Mo–So, Viertelstunden)", x=0.01, ha="left", fontsize=13, color=INK)
     for ax, (name, w) in zip(axes, weeks.items()):
         x = df.loc[str(w.start_time.date()):str(w.end_time.date())]
         t = t_of(x)
         for k, c in COL.items():
-            ax.plot(t, x[k], color=c, lw=1.4 if k == ACT else 1.1, label=k)
+            ax.plot(t, x[k], color=c, lw=0.7, marker="o", ms=1.8, mew=0, label=k)  # one marker per 15 min
         ax.set_title(f"{name}: {w.start_time:%d.%m.}–{w.end_time:%d.%m.%Y}   RMSE pro Tag LEAR {wr.loc[w, LEAR]:.1f} · "
                      f"NN {wr.loc[w, NN]:.1f} €/MWh", loc="left", color=INK, fontsize=10.5)
         ax.xaxis.set_major_locator(mdates.DayLocator())
+        ax.xaxis.set_minor_locator(mdates.HourLocator(byhour=range(0, 24, 3)))
+        ax.grid(which="minor", color=GRID, lw=0.4)
         ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{WD[mdates.num2date(v).weekday()]} {mdates.num2date(v):%d.%m.}"))
         _style(ax)
-    axes[0].legend(loc="upper left", frameon=False, ncol=3)
+    axes[0].legend(loc="upper left", frameon=False, ncol=3, markerscale=3)
     fig.tight_layout(rect=(0, 0, 1, 0.97))
     for ext in ("png", "svg"):
-        fig.savefig(OUT / f"weeks.{ext}", dpi=150)
+        fig.savefig(OUT / f"weeks.{ext}", dpi=200)
 
 
 if __name__ == "__main__":
