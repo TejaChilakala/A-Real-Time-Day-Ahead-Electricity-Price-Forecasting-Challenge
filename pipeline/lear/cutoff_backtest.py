@@ -116,6 +116,8 @@ def clip_forecast(fc: pd.DataFrame, lo: float, hi: float) -> tuple[pd.DataFrame,
     exponential after sinh, which produced values up to 5e15 EUR/MWh (5 of ~52,000 forecasts in the
     D-3 backtest, windows 56/112). The clip only acts on such numerical outliers.
     """
+    if fc.empty or "y_pred" not in fc:
+        return fc, 0
     n = int(((fc["y_pred"] < lo) | (fc["y_pred"] > hi)).sum())
     fc = fc.copy()
     fc["y_pred"] = fc["y_pred"].clip(lo, hi)

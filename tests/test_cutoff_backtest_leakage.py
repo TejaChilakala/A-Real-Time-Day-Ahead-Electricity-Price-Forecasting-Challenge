@@ -53,3 +53,17 @@ def test_sqra_calibration_uses_only_published_days():
     b = cb.run_sqra(m2, pd.DatetimeIndex([target]).tz_localize(TZ), lead=3)
     cols = [c for c in a.columns if c.startswith("q")]
     np.testing.assert_allclose(a[cols].to_numpy(), b[cols].to_numpy())
+
+
+def test_clip_uses_training_range_only():
+    import numpy as np
+    import pandas as pd
+    from pipeline.lear import cutoff_backtest as cb
+
+    days = pd.date_range("2026-01-01", periods=20, freq="D", tz=cb.TZ)
+    Y = pd.DataFrame(np.arange(20)[:, None] * np.ones((1, 4)), index=days)
+    lo, hi = cb.train_range(Y, days[-1], window=5, lead=3)
+    assert (lo, hi) == (12.0, 16.0)  # days 12..16, never the unknown days 17..19
+    fc = pd.DataFrame({"y_pred": [1e15, 14.0, -5.0]})
+    c, n = cb.clip_forecast(fc, lo, hi)
+    assert n == 2 and list(c.y_pred) == [16.0, 14.0, 12.0]
