@@ -143,6 +143,8 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   - Entschieden 03.12. (vorab festgelegt, kein Vergleich auf der Validierung): kompakte Merkmale (34, `pipeline/nn/features.py`),
     tägliches Neutraining (Fit ca. 2 s je Seed), 5 Seeds -> Prognose = quantilweiser Mittelwert, Streuung über Seeds berichten.
     Naive Quantil-Benchmark: später. Gebaut: `pipeline/nn/` (model, backtest), Ergebnisse `results/nn_backtest/`.
+    Einheitlich (03.12.): `final/` (Quantil) und `point/final/` (Punkt) enthalten nur den Test 01.09.–30.11. (n = 91);
+    Prognosen auf den Tuningtagen 05.06.–31.08. (inkl. August) stammen aus `tune/` bzw. `point/tune/`.
   - Priorität (Teja, 03.12.): maximale Performance beider Modelle, primär NN; Fairness-Regel nur Orientierung.
     Unverändert: kein Datenleck, kein Tuning auf Testtagen (01.09.–30.11.).
   - Tuning D-3 (03.12., greedy, vorab gelistete Varianten, Tage 05.06.–31.08.2026, n = 88,

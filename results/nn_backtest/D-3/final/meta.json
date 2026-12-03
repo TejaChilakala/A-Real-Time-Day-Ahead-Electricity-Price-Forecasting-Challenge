@@ -1,10 +1,10 @@
 {
  "cutoff": "D-3",
  "days": [
-  "2026-08-04",
+  "2026-09-01",
   "2026-11-30"
  ],
- "n_days": 119,
+ "n_days": 91,
  "n_features": 35,
  "features": [
   "ws_c5_00",
@@ -68,5 +68,6 @@
   "half_life": null,
   "conformal": true
  },
- "feature_commit": "89ad241351a4f798acf7652d3e963183ddb99052"
+ "feature_commit": "89ad241351a4f798acf7652d3e963183ddb99052",
+ "trimmed": "03.12.2026: August (04.-31.08.) removed so that quantile and point final runs both cover the test period only; the August forecasts are identical (max abs diff 0.0) to results/nn_backtest/D-3/tune/conformal-True_target-level_weight_decay-0.001; wall_s and fit_s_median refer to the original 119-day run"
 }

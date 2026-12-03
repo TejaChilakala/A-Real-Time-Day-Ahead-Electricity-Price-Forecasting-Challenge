@@ -8,7 +8,7 @@ Outputs in results/nn_backtest/<cutoff>/: mlp.csv (SQRA format: q0.025 ... q0.97
 mlp_seeds.csv.gz (per seed), fits.csv (best epoch, hold-out loss, runtime), meta.json,
 validation_summary.json (04.-31.08.2026 only; test days are not summarised).
 
-Usage: python -m pipeline.nn.backtest --cutoff D-3 [--days 2026-08-04:2026-11-30] [--jobs 4]
+Usage: python -m pipeline.nn.backtest --cutoff D-3 [--days 2026-09-01:2026-11-30] [--jobs 4]
 """
 
 from __future__ import annotations
@@ -102,7 +102,7 @@ def period_summary(q: pd.DataFrame) -> dict:
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--cutoff", required=True, choices=sorted(fb.CUTOFFS))
-    ap.add_argument("--days", default="2026-08-04:2026-11-30")
+    ap.add_argument("--days", default="2026-09-01:2026-11-30")  # test period; tuning days run via scripts/analysis/nn_*tuning.py
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--seeds", type=int, default=len(SEEDS))
     ap.add_argument("--config", default="{}", help='JSON overrides of model.Config, e.g. \'{"target": "level"}\'')
