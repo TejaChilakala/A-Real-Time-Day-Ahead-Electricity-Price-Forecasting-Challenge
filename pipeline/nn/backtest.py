@@ -57,25 +57,37 @@ def forecast_day(args):
     tr = training_mask(days, target, lead) & f["price"].notna().to_numpy()
     te = days == target
     X, y = f.loc[tr, cols], f.loc[tr, "price"].to_numpy()
+    qcols = ["y_pred"] if cfg.loss == "mse" else QCOLS
     per_seed, fits = [], []
     for s in seeds:
         t0 = time.perf_counter()
         m = QuantileMLP(s, cfg).fit(X, y, days[tr])
         q = m.predict_quantiles(f.loc[te, cols])
-        per_seed.append(pd.DataFrame(q, index=f.index[te], columns=QCOLS).assign(seed=s))
+        per_seed.append(pd.DataFrame(q, index=f.index[te], columns=qcols).assign(seed=s))
         fits.append({"delivery_date": target.date(), "seed": s, "best_epoch": m.best_epoch,
                      "holdout_pinball_scaled": round(m.val_loss, 5), "runtime_s": round(time.perf_counter() - t0, 2),
                      "n_train_rows": int(tr.sum())})
     seeds_df = pd.concat(per_seed)
-    mean = seeds_df.groupby(level=["delivery_date", "mtu"])[QCOLS].mean()
-    mean[QCOLS] = np.sort(mean[QCOLS].to_numpy(), axis=1)
+    mean = seeds_df.groupby(level=["delivery_date", "mtu"])[qcols].mean()
+    mean[qcols] = np.sort(mean[qcols].to_numpy(), axis=1)
     mean["y_true"] = f.loc[te, "price"]
     print(f"  {target.date()}  {sum(x['runtime_s'] for x in fits):.1f}s", flush=True)
     return mean, seeds_df, fits
 
 
+def point_summary(p: pd.DataFrame, col: str = "y_pred") -> dict:
+    """Point metrics; RMSE both as mean of daily RMSEs (unit = day) and pooled over all MTUs."""
+    e = p["y_true"] - p[col]
+    daily = (e ** 2).groupby(level=0).mean() ** 0.5
+    return {"n_days": int(len(daily)), "RMSE_daily_mean": round(float(daily.mean()), 3),
+            "RMSE_pooled": round(float(np.sqrt((e ** 2).mean())), 3), "MAE": round(float(e.abs().mean()), 3),
+            "bias_true_minus_pred": round(float(e.mean()), 3)}
+
+
 def period_summary(q: pd.DataFrame) -> dict:
     """Metrics over all forecast days in q (unit = day for the pinball mean)."""
+    if "y_pred" in q.columns:
+        return point_summary(q)
     y = q["y_true"].to_numpy()
     pin = np.mean([np.maximum(t * (y - q[c]), (t - 1) * (y - q[c])) for c, t in zip(QCOLS, QUANTILES)], axis=0)
     daily = pd.Series(pin, index=q.index).groupby(level=0).mean()
@@ -110,10 +122,12 @@ def main(argv=None):
     t0 = time.perf_counter()
     with ProcessPoolExecutor(a.jobs) as ex:
         res = list(ex.map(forecast_day, [(f, cols, d, lead, SEEDS[:a.seeds], cfg) for d in days]))
-    out = OUT / a.cutoff / a.out_tag if a.out_tag else OUT / a.cutoff
+    default = "point" if cfg.loss == "mse" else ""
+    tag = a.out_tag or default
+    out = OUT / a.cutoff / tag if tag else OUT / a.cutoff
     out.mkdir(parents=True, exist_ok=True)
     q = pd.concat([r[0] for r in res]).sort_index()
-    q.to_csv(out / "mlp.csv")
+    q.to_csv(out / ("mlp_point.csv" if cfg.loss == "mse" else "mlp.csv"))
     pd.concat([r[1] for r in res]).to_csv(out / "mlp_seeds.csv.gz")
     fits = pd.DataFrame([x for r in res for x in r[2]])
     fits.to_csv(out / "fits.csv", index=False)
@@ -123,7 +137,7 @@ def main(argv=None):
             "fit_s_median": float(fits.runtime_s.median()), "best_epoch_median": float(fits.best_epoch.median()),
             "config": cfg.as_dict(), "feature_commit": fb._git_commit()}
     (out / "meta.json").write_text(json.dumps(meta, indent=1, default=str))
-    summary = validation_summary({}, q)
+    summary = {} if cfg.loss == "mse" else validation_summary({}, q)
     pre_test = q[q.index.get_level_values(0) < TEST_START]
     summary["all_run_days"] = period_summary(pre_test) if len(pre_test) else None  # test days never summarised
     (out / "validation_summary.json").write_text(json.dumps(summary, indent=1))

@@ -16,6 +16,9 @@ Tuning options (Config fields):
   holdout="none": fixed `epochs`, no hold-out.
 - half_life: sample weights 0.5 ** (age_days / half_life) in the loss (None = equal weights).
 - hidden, dropout, weight_decay: architecture.
+- loss="mse": point model for the conditional mean (Arena point challenge scored by RMSE): one
+  output, squared-error loss, target only robust-scaled (no asinh, because the back-transformed
+  mean of asinh values is not the mean price); predict_quantiles then returns shape (n, 1).
 - conformal=True: split-conformal widening of the 50 % and 95 % intervals (CQR, Romano et al. 2019)
   using the hold-out-phase model on the hold-out days; median unchanged.
 
@@ -50,6 +53,7 @@ class Config:
     epochs: int = 30             # used when holdout == "none"
     half_life: float | None = None
     conformal: bool = False
+    loss: str = "pinball"        # "pinball" (5 quantiles) | "mse" (conditional mean)
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -62,8 +66,8 @@ def _robust(x: np.ndarray) -> tuple[float, float]:
 
 
 class Scaler:
-    def __init__(self, relative: bool):
-        self.relative = relative
+    def __init__(self, relative: bool, asinh_y: bool = True):
+        self.relative, self.asinh_y = relative, asinh_y
 
     def _prep(self, X: pd.DataFrame) -> pd.DataFrame:
         if not self.relative:
@@ -107,10 +111,11 @@ class Scaler:
         return out
 
     def transform_y(self, y: np.ndarray, X: pd.DataFrame) -> np.ndarray:
-        return np.arcsinh((self._yrel(y, X) - self.y[0]) / self.y[1]).astype(np.float32)
+        z = (self._yrel(y, X) - self.y[0]) / self.y[1]
+        return (np.arcsinh(z) if self.asinh_y else z).astype(np.float32)
 
     def inverse_y(self, z: np.ndarray, X: pd.DataFrame) -> np.ndarray:
-        v = self.y[0] + self.y[1] * np.sinh(z)
+        v = self.y[0] + self.y[1] * (np.sinh(z) if self.asinh_y else z)
         return v + X["level"].to_numpy(float)[:, None] if self.relative else v
 
 
@@ -121,7 +126,7 @@ def _net(n_in: int, cfg: Config) -> nn.Module:
         if cfg.dropout:
             layers.append(nn.Dropout(cfg.dropout))
         prev = h
-    layers.append(nn.Linear(prev, len(QUANTILES)))
+    layers.append(nn.Linear(prev, 1 if cfg.loss == "mse" else len(QUANTILES)))
     return nn.Sequential(*layers)
 
 
@@ -131,10 +136,18 @@ def pinball(pred, y, taus, w=None):
     return (loss * w).sum() / w.sum() if w is not None else loss.mean()
 
 
+def mse(pred, y, w=None):
+    loss = (pred[:, 0] - y) ** 2
+    return (loss * w).sum() / w.sum() if w is not None else loss.mean()
+
+
 class QuantileMLP:
     def __init__(self, seed: int = 0, config: Config = Config()):
         self.seed, self.cfg = seed, config
         self.taus = torch.tensor(QUANTILES, dtype=torch.float32)
+
+    def _loss(self, pred, y, w=None):
+        return mse(pred, y, w) if self.cfg.loss == "mse" else pinball(pred, y, self.taus, w)
 
     def _weights(self, days: pd.DatetimeIndex) -> np.ndarray | None:
         if self.cfg.half_life is None:
@@ -156,13 +169,13 @@ class QuantileMLP:
             for i in range(0, len(perm), BATCH):
                 b = perm[i:i + BATCH]
                 opt.zero_grad()
-                loss = pinball(net(Xt_[b]), yt_[b], self.taus, wt_[b] if wt_ is not None else None)
+                loss = self._loss(net(Xt_[b]), yt_[b], wt_[b] if wt_ is not None else None)
                 loss.backward()
                 opt.step()
             if Xv is not None:
                 net.eval()
                 with torch.no_grad():
-                    v = float(pinball(net(torch.from_numpy(Xv)), torch.from_numpy(yv), self.taus))
+                    v = float(self._loss(net(torch.from_numpy(Xv)), torch.from_numpy(yv)))
                 if v < best - 1e-6:
                     best, best_ep, wait = v, ep, 0
                     best_state = {k: t.clone() for k, t in net.state_dict().items()}
@@ -184,6 +197,7 @@ class QuantileMLP:
         days = pd.DatetimeIndex(days)
         cfg = self.cfg
         rel = cfg.target == "level"
+        asinh_y = cfg.loss != "mse"
         self.best_epoch, self.val_loss, self.cq = cfg.epochs, float("nan"), None
         if cfg.holdout != "none":
             uniq = days.unique().sort_values()
@@ -193,11 +207,11 @@ class QuantileMLP:
                 hold = pd.DatetimeIndex(np.random.default_rng(1000 + self.seed).choice(uniq, cfg.holdout_days, replace=False))
             va = days.isin(hold)
             tr = ~va
-            sc = Scaler(rel).fit(X.loc[tr], y[tr])
+            sc = Scaler(rel, asinh_y).fit(X.loc[tr], y[tr])
             net, self.best_epoch, self.val_loss = self._train(
                 sc.transform_X(X.loc[tr]), sc.transform_y(y[tr], X.loc[tr]), self._weights(days[tr]),
                 sc.transform_X(X.loc[va]), sc.transform_y(y[va], X.loc[va]))
-            if cfg.conformal:
+            if cfg.conformal and cfg.loss != "mse":
                 q = self._predict(net, sc, X.loc[va])
                 yv = y[va]
                 self.cq = {}
@@ -206,7 +220,7 @@ class QuantileMLP:
                     n = len(s)
                     k = min(1.0, np.ceil((n + 1) * (1 - alpha)) / n)
                     self.cq[(lo, hi)] = float(np.quantile(s, k))
-        self.scaler = Scaler(rel).fit(X, y)
+        self.scaler = Scaler(rel, asinh_y).fit(X, y)
         self.net, *_ = self._train(self.scaler.transform_X(X), self.scaler.transform_y(y, X),
                                    self._weights(days), epochs=self.best_epoch)
         return self
