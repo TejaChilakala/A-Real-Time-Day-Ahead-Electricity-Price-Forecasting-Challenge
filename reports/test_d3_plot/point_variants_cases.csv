@@ -1,0 +1,9 @@
+type,case,start,Start,V1 7-Tage-Niveau,V2 Verhältnis,V3 Trend-Lags
+day,Bester Tag (Start),2026-09-13,12.12,37.85,36.61,30.25
+day,Schlechtester Tag (Start),2026-11-12,157.33,144.73,169.4,157.05
+day,Größte Verbesserung einer Variante,2026-11-01,74.93,28.37,21.58,55.45
+day,Größte Verschlechterung einer Variante,2026-11-06,21.91,39.54,89.37,34.67
+week,Beste Woche (Start),2026-11-16,30.79,38.37,33.42,26.63
+week,Schlechteste Woche (Start),2026-11-09,72.39,83.32,83.0,87.28
+week,Größte Verbesserung einer Variante,2026-10-12,58.1,58.24,53.3,46.75
+week,Größte Verschlechterung einer Variante,2026-11-02,42.04,50.84,57.8,49.93
