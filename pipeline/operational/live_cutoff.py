@@ -10,14 +10,19 @@ Steps (each timed and logged to results/live/<cutoff>/<D>/run_log.json):
             computed with the backtest code (results/cutoff_backtest + results/live history)
  4. LEAR    target day, windows 56/112/364 in parallel (training ends at R = D-lead)
  5. SQRA    pooled, 60 published days ending at R, Arena quantiles, sorted
- 6. payload point (SQRA median, challenge 2) and quantiles (challenge 8), saved as JSON;
-            submitted only with --submit (needs ENERGY_ARENA_API_KEY and Teja's OK)
+ 6. NN      quantile MLP (pipeline.nn.live, tuned config, 5 seeds); a failure is logged and
+            does not stop the SQRA path
+ 7. ensemble quantile-wise mean of SQRA and NN, sorted
+ 8. payload per model (sqra, nn, ensemble): point = median (challenge 2), quantiles (challenge 8),
+            saved as payload_<model>_<kind>.json; only the --model one is submitted, and only with
+            --submit (needs ENERGY_ARENA_API_KEY and Teja's OK)
 
 Usage:
     python -m pipeline.operational.live_cutoff --cutoff D-3                 # today, no submission
     python -m pipeline.operational.live_cutoff --cutoff D-3 --backfill-only # prepare history only
     python -m pipeline.operational.live_cutoff --cutoff D-3 --run-date 2026-11-27 --skip-fetch  # replay
-    python -m pipeline.operational.live_cutoff --cutoff D-3 --submit        # real submission
+    python -m pipeline.operational.live_cutoff --cutoff D-3 --submit        # real submission (SQRA)
+    python -m pipeline.operational.live_cutoff --cutoff D-3 --model nn      # choose the submitted model
 
 If the IFS run cannot be fetched the script stops (no-weather fallback model not built yet).
 """
@@ -50,6 +55,15 @@ LIVE = REPO / "results" / "live"
 BERLIN = ZoneInfo("Europe/Berlin")
 CUTOFF_TIME = (12, 0)
 BUFFER_MIN = 10  # data must be complete 10 min before the cut-off (decision 02.12.)
+MODELS = ("sqra", "nn", "ensemble")
+QCOLS = ["q0.025", "q0.250", "q0.500", "q0.750", "q0.975"]
+
+
+def ensemble(a: pd.DataFrame, b: pd.DataFrame) -> pd.DataFrame:
+    """Quantile-wise mean of two forecasts in SQRA format, rows sorted (monotone quantiles)."""
+    e = (a[QCOLS] + b.reindex(a.index)[QCOLS]) / 2
+    e[QCOLS] = np.sort(e[QCOLS].to_numpy(), axis=1)
+    return e.assign(y_true=a["y_true"])
 
 
 class Log:
@@ -138,6 +152,7 @@ def main(argv=None) -> None:
     ap.add_argument("--skip-fetch", action="store_true")
     ap.add_argument("--backfill-only", action="store_true")
     ap.add_argument("--submit", action="store_true", help="really submit to the Energy Arena")
+    ap.add_argument("--model", choices=MODELS, default="sqra", help="model whose payloads are submitted")
     a = ap.parse_args(argv)
 
     lead = fb.CUTOFFS[a.cutoff].lead_days
@@ -199,6 +214,21 @@ def main(argv=None) -> None:
     log.step("SQRA", q_mean=round(float(q["q0.500"].mean()), 2),
              width95=round(float((q["q0.975"] - q["q0.025"]).mean()), 2))
 
+    forecasts = {"sqra": q}
+    try:
+        from pipeline.nn import live as nn_live
+        qn, info = nn_live.forecast(a.cutoff, frame, target, lead)
+        qn = qn.loc[[target]]
+        qn.to_csv(out / "nn_forecast.csv")
+        forecasts["nn"] = qn
+        forecasts["ensemble"] = ensemble(q, qn)
+        forecasts["ensemble"].to_csv(out / "ensemble_forecast.csv")
+        log.step("NN", q_mean=round(float(qn["q0.500"].mean()), 2),
+                 width95=round(float((qn["q0.975"] - qn["q0.025"]).mean()), 2), **info)
+    except Exception as exc:  # noqa: BLE001
+        log.flags.append(f"NN: {type(exc).__name__}: {exc}")
+        log.step("NN failed", error=str(exc)[:300])
+
     deadline = datetime(run.year, run.month, run.day, *CUTOFF_TIME, tzinfo=BERLIN)
     late = datetime.now(BERLIN) > deadline - pd.Timedelta(minutes=BUFFER_MIN)
     if late:
@@ -212,10 +242,13 @@ def main(argv=None) -> None:
             quantile_challenge_id=os.getenv("ENERGY_ARENA_QUANTILE_CHALLENGE_ID", "8"),
             api_key=os.getenv("ENERGY_ARENA_API_KEY", "").strip(),
             requested_target_date=target.date())
-        payloads = {"point": ea.build_sqra_median_point_payload(q, targets.point),
-                    "quantile": ea.build_quantile_payload(q, targets.quantile)}
-        for k, p in payloads.items():
-            ea.atomic_write_json(out / f"payload_{k}.json", p)
+        for m, fq in forecasts.items():
+            pm = {"point": ea.build_sqra_median_point_payload(fq, targets.point),
+                  "quantile": ea.build_quantile_payload(fq, targets.quantile)}
+            for k, p in pm.items():
+                ea.atomic_write_json(out / f"payload_{m}_{k}.json", p)
+            if m == a.model:
+                payloads = pm
         log.step("payloads", deadline_point=str(targets.point.deadline),
                  deadline_quantile=str(targets.quantile.deadline), quantiles=list(targets.quantile.quantiles))
     except Exception as exc:  # noqa: BLE001
@@ -226,14 +259,14 @@ def main(argv=None) -> None:
         if late:
             raise SystemExit("Refusing to submit after the cut-off buffer.")
         if not payloads:
-            raise SystemExit("No payloads; nothing submitted.")
+            raise SystemExit(f"No payloads for model {a.model}; nothing submitted.")
         from pipeline.operational import energy_arena as ea
         key = os.getenv("ENERGY_ARENA_API_KEY", "").strip()
         for k, p in payloads.items():
             rec = ea.submission_record_path(LIVE, f"{a.cutoff}", p["challenge_id"], datetime.now(BERLIN))
             resp = ea.submit_with_record(api_base=os.getenv("ENERGY_ARENA_API_BASE_URL", "https://api.energy-arena.org"),
                                          api_key=key, payload=p, record_path=rec)
-            log.step(f"submitted {k}", response=str(resp)[:200])
+            log.step(f"submitted {a.model} {k}", response=str(resp)[:200])
     else:
         log.step("no submission (use --submit)")
     (out / "run_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1, default=str))

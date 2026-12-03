@@ -29,3 +29,23 @@ def test_quantiles_sorted_and_finite():
     q = m.predict_quantiles(X.iloc[:96])
     assert np.isfinite(q).all() and (np.diff(q, axis=1) >= 0).all()
     assert m.scaler.params["rad_c5_00"][0] >= 0  # min-max for radiation
+
+
+def test_live_ensemble_is_sorted_mean():
+    import numpy as np
+    import pandas as pd
+    from pipeline.operational.live_cutoff import QCOLS, ensemble
+
+    idx = pd.MultiIndex.from_product([[pd.Timestamp("2026-12-10")], [1, 2]], names=["delivery_date", "mtu"])
+    a = pd.DataFrame([[1, 2, 3, 4, 5], [0, 1, 2, 3, 100]], index=idx, columns=QCOLS).assign(y_true=np.nan)
+    b = pd.DataFrame([[3, 4, 5, 6, 7], [0, 1, 2, 3, -50]], index=idx, columns=QCOLS)
+    e = ensemble(a, b)
+    assert e.loc[idx[0], "q0.500"] == 4
+    assert (np.diff(e[QCOLS].to_numpy(), axis=1) >= 0).all()
+
+
+def test_live_uses_tuned_config():
+    from pipeline.nn.live import tuned_config
+
+    cfg, src = tuned_config("D-3")
+    assert src == "D-3" and cfg.conformal and cfg.target == "level"
