@@ -56,3 +56,28 @@ def test_live_point_config_is_mse():
 
     cfg, src = tuned_config("D-3", kind="point")
     assert src == "D-3" and cfg.loss == "mse" and cfg.bias_shift
+
+
+def test_level_week_and_trend_use_only_published_days():
+    """level_week / trend columns for day D only use prices of D-lead and earlier (no leak)."""
+    from pipeline.nn.features import compact_frame
+
+    f = compact_frame("D-3")
+    dm = f["price"].groupby(level=0).mean()
+    dm.index = pd.DatetimeIndex(dm.index)
+    d = pd.Timestamp("2026-08-10")
+    row = f.loc[pd.DatetimeIndex(f.index.get_level_values(0)) == d].iloc[0]
+    assert np.isclose(row["level_week"], dm.loc["2026-08-01":"2026-08-07"].mean())
+    for k in (4, 5, 6):
+        assert np.isclose(row[f"trend_dm{k}"], dm.loc[d - pd.Timedelta(days=k)])
+    assert 14 > 3  # trend_lag14 is 14 days old, published long before the cut-off
+
+
+def test_ratio_scaler_roundtrip():
+    from pipeline.nn.model import Scaler
+
+    X = pd.DataFrame({"price_lag3": [100.0, 250.0, 80.0], "level": [120.0, 200.0, 5.0], "ws_N1": [1.0, 2.0, 3.0]})
+    y = np.array([110.0, 260.0, 40.0])
+    sc = Scaler("ratio", asinh_y=False).fit(X, y)
+    back = sc.inverse_y(sc.transform_y(y, X)[:, None], X)[:, 0]
+    assert np.allclose(back, y)

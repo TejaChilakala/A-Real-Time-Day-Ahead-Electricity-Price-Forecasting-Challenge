@@ -1,12 +1,15 @@
 """Compact slot-level feature view for the quantile MLP (decision 02.12./03.12.: compact only).
 
-One row = one delivery day x canonical MTU. Inputs (D-3: 33, D-2: 36 columns):
+One row = one delivery day x canonical MTU. Inputs (D-3: 35, D-2: 38 columns):
 - weather of the slot: wind 100 m c5 x 5, offshore N1/N2/N3/O, temperature, radiation c5 x 5
 - price lags of the same MTU (D-3: d-3, d-7; D-2: d-2, d-3, d-7)
 - daily context: daily mean of each price lag, daily mean wind land (c5 mean) and offshore,
   3 IFS-ENS spread aggregates (daily mean)
 - calendar: weekday one-hot (7), holiday, MTU sin/cos
 - level: daily mean price of the last published day (= daily mean of the smallest lag)
+Optional columns (level tuning 03.12.2026, only used when the Config asks for them):
+- level_week: mean of the daily mean prices of the 7 last published days (D-lead .. D-lead-6)
+- trend_dm<k>: daily mean price of D-k for k = lead+1 .. lead+3; trend_lag14: price of the same MTU on D-14
 Same information as LEAR (fairness rule: same inputs), different representation.
 """
 
@@ -41,18 +44,49 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
     out["mtu_sin"], out["mtu_cos"] = f["mtu_sin"], f["mtu_cos"]
     # Price level of the last published day (smallest lag = D-lead), used by target="level".
     out["level"] = out[f"price_lag{min(int(c[9:]) for c in lags)}_daymean"]
+    lead = min(int(c[9:]) for c in lags)
+    days = pd.DatetimeIndex(out.index.get_level_values("delivery_date"))
+    dm = f["price"].groupby(level="delivery_date").mean()
+    dm.index = pd.DatetimeIndex(dm.index)
+
+    def daymean_lag(k: int) -> np.ndarray:
+        return dm.reindex(days - pd.Timedelta(days=k)).to_numpy()
+
+    week = pd.DataFrame(np.column_stack([daymean_lag(k) for k in range(lead, lead + 7)]))
+    out["level_week"] = week.mean(axis=1, skipna=True).where(week.notna().sum(axis=1) >= 5).to_numpy()  # >= 5 of 7 days
+    for k in range(lead + 1, lead + 4):
+        out[f"trend_dm{k}"] = daymean_lag(k)
+    px = f["price"].copy()
+    px.index = pd.MultiIndex.from_arrays([pd.DatetimeIndex(px.index.get_level_values(0)), px.index.get_level_values(1)])
+    out["trend_lag14"] = px.reindex(pd.MultiIndex.from_arrays([days - pd.Timedelta(days=14),
+                                                               out.index.get_level_values(1)])).to_numpy()
     out["price"] = f["price"]
-    d = pd.DatetimeIndex(out.index.get_level_values("delivery_date"))
-    return out.loc[d >= TRAIN_START]
+    return out.loc[days >= TRAIN_START]
 
 
-def feature_columns(frame: pd.DataFrame) -> list[str]:
-    return [c for c in frame.columns if c != "price"]
+OPTIONAL = ("level_week", "trend_")
+
+
+def feature_columns(frame: pd.DataFrame, cfg=None) -> list[str]:
+    """Model inputs; optional columns only if the Config asks for them (default = the 35 D-3 inputs)."""
+    cols = [c for c in frame.columns if c != "price" and not c.startswith(OPTIONAL)]
+    if cfg is not None and getattr(cfg, "trend", False):
+        cols += [c for c in frame.columns if c.startswith("trend_")]
+    return cols
+
+
+def apply_config(frame: pd.DataFrame, cfg) -> tuple[pd.DataFrame, list[str]]:
+    """Frame and input columns for a Config: level='week' replaces `level` by the 7-day level."""
+    if getattr(cfg, "level", "d") == "week":
+        frame = frame.copy()
+        frame["level"] = frame["level_week"]
+    cols = feature_columns(frame, cfg)
+    return frame[frame[cols].notna().all(axis=1)], cols
 
 
 # Columns that are not rescaled (dummies, sin/cos).
 UNSCALED_PREFIX = ("dow_", "holiday", "mtu_sin", "mtu_cos")
-PRICE_LIKE = ("price_lag",)
+PRICE_LIKE = ("price_lag", "trend_")
 
 
 def is_scaled(col: str) -> bool:

@@ -12,6 +12,9 @@ under these monotone transforms, so no bias correction is needed.
 Tuning options (Config fields):
 - target="level": target and price inputs relative to the level L = daily mean price of the last
   published day (column `level`), i.e. model y - L; L itself stays an input.
+- target="ratio": target and price inputs as ratio to the level (y / L), L floored at RATIO_FLOOR.
+- level="week": L = mean daily price of the 7 last published days instead of the last day only.
+- trend=True: add the daily mean prices of D-lead-1 .. D-lead-3 and the price of the same MTU on D-14.
 - holdout="random": 28 randomly drawn days of the window as early-stopping hold-out;
   holdout="none": fixed `epochs`, no hold-out.
 - half_life: sample weights 0.5 ** (age_days / half_life) in the loss (None = equal weights).
@@ -42,6 +45,7 @@ QUANTILES = (0.025, 0.25, 0.5, 0.75, 0.975)
 BATCH, LR, PATIENCE, MAX_EPOCHS = 512, 1e-3, 10, 200
 Z_075 = 0.6744897501960817
 MINMAX_PREFIX = ("rad_", "ens_rel_sd_rad")
+RATIO_FLOOR = 10.0  # EUR/MWh; the 7-day level was never below 46 in the data (03.12.2026)
 
 
 @dataclass(frozen=True)
@@ -49,7 +53,9 @@ class Config:
     hidden: tuple = (128, 64)
     dropout: float = 0.0
     weight_decay: float = 1e-4
-    target: str = "abs"          # "abs" | "level"
+    target: str = "abs"          # "abs" | "level" (y - L) | "ratio" (y / L)
+    level: str = "d"             # "d" (last published day) | "week" (7 last published days)
+    trend: bool = False          # extra inputs: daily means D-lead-1..-3, same MTU on D-14
     holdout: str = "last"        # "last" | "random" | "none"
     holdout_days: int = 28
     epochs: int = 30             # used when holdout == "none"
@@ -69,16 +75,23 @@ def _robust(x: np.ndarray) -> tuple[float, float]:
 
 
 class Scaler:
-    def __init__(self, relative: bool, asinh_y: bool = True):
-        self.relative, self.asinh_y = relative, asinh_y
+    def __init__(self, relative, asinh_y: bool = True):
+        # relative: False/"abs" (absolute), True/"level" (minus level), "ratio" (divided by level)
+        self.mode = {False: "abs", True: "level"}.get(relative, relative)
+        self.relative, self.asinh_y = self.mode != "abs", asinh_y
+
+    def _L(self, X: pd.DataFrame) -> np.ndarray:
+        L = X["level"].to_numpy(float)
+        return np.maximum(L, RATIO_FLOOR) if self.mode == "ratio" else L
 
     def _prep(self, X: pd.DataFrame) -> pd.DataFrame:
         if not self.relative:
             return X
         X = X.copy()
+        L = self._L(X)
         for c in X.columns:
             if is_price(c):
-                X[c] = X[c] - X["level"]
+                X[c] = X[c] / L if self.mode == "ratio" else X[c] - L
         return X
 
     def fit(self, X: pd.DataFrame, y: np.ndarray):
@@ -98,7 +111,9 @@ class Scaler:
         return self
 
     def _yrel(self, y, X):
-        return y - X["level"].to_numpy(float) if self.relative else y
+        if not self.relative:
+            return y
+        return y / self._L(X) if self.mode == "ratio" else y - self._L(X)
 
     def transform_X(self, X: pd.DataFrame) -> np.ndarray:
         Xp = self._prep(X)
@@ -119,7 +134,10 @@ class Scaler:
 
     def inverse_y(self, z: np.ndarray, X: pd.DataFrame) -> np.ndarray:
         v = self.y[0] + self.y[1] * (np.sinh(z) if self.asinh_y else z)
-        return v + X["level"].to_numpy(float)[:, None] if self.relative else v
+        if not self.relative:
+            return v
+        L = self._L(X)[:, None]
+        return v * L if self.mode == "ratio" else v + L
 
 
 def _net(n_in: int, cfg: Config) -> nn.Module:
@@ -199,7 +217,7 @@ class QuantileMLP:
     def fit(self, X: pd.DataFrame, y: np.ndarray, days):
         days = pd.DatetimeIndex(days)
         cfg = self.cfg
-        rel = cfg.target == "level"
+        rel = {"abs": "abs", "level": "level", "ratio": "ratio"}[cfg.target]
         asinh_y = cfg.loss != "mse"
         self.best_epoch, self.val_loss, self.cq, self.shift = cfg.epochs, float("nan"), None, 0.0
         if cfg.holdout != "none":

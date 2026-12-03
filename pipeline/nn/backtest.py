@@ -29,7 +29,7 @@ import pandas as pd  # noqa: E402
 
 from pipeline.features import build as fb  # noqa: E402
 from pipeline.lear.cutoff_backtest import validation_summary  # noqa: E402
-from pipeline.nn.features import compact_frame, feature_columns  # noqa: E402
+from pipeline.nn.features import apply_config, compact_frame  # noqa: E402
 from pipeline.nn.model import QUANTILES, Config  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
@@ -114,8 +114,7 @@ def main(argv=None):
         over["hidden"] = tuple(over["hidden"])
     cfg = Config(**over)
     f = compact_frame(a.cutoff)
-    cols = feature_columns(f)
-    f = f[f[cols].notna().all(axis=1)]
+    f, cols = apply_config(f, cfg)
     start, end = a.days.split(":")
     have = set(pd.DatetimeIndex(f.index.get_level_values(0)).unique())
     days = [d for d in pd.date_range(start, end, freq="D") if d in have]

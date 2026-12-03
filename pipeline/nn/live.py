@@ -18,7 +18,7 @@ from pathlib import Path
 import pandas as pd
 
 from pipeline.nn.backtest import SEEDS, forecast_day
-from pipeline.nn.features import compact_frame, feature_columns
+from pipeline.nn.features import apply_config, compact_frame
 from pipeline.nn.model import Config
 
 REPO = Path(__file__).resolve().parents[2]
@@ -45,8 +45,7 @@ def forecast(cutoff: str, frame: pd.DataFrame, target: pd.Timestamp, lead: int,
     """
     cfg, source = tuned_config(cutoff, kind)
     f = compact_frame(cutoff, frame=frame)
-    cols = feature_columns(f)
-    f = f[f[cols].notna().all(axis=1)]
+    f, cols = apply_config(f, cfg)
     if (pd.DatetimeIndex(f.index.get_level_values(0)) == target).sum() == 0:
         raise ValueError(f"NN: target {target.date()} has incomplete compact features")
     t0 = time.perf_counter()
