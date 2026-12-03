@@ -88,6 +88,7 @@ and does a nonlinear neural network exploit this information differently from th
 - EXAA-Lag bei D-2 (entschieden 03.12., Teja): die EXAA-Auktion am Tag D-2 um 10:15 betrifft den Liefertag D-1 und liegt
   zum Cut-off D-2 12:00 vor (laut Teja liefert ENTSO-E rechtzeitig; nicht gemessen). Merkmal: EXAA-Preis D-1 je MTU + Tagesmittel.
   Für Hypothese A unverändert: EXAA des Liefertags D selbst kommt erst bei D-1 12:00.
+  Bei D-3 kein EXAA-Lag (Teja 03.12.: D-3 arbeitet nur mit Wetter, plus Preis-Lags und Kalender).
 - Verfügbarkeitsregel: ein Datensatz zählt, wenn er mindestens 10 min vor dem Cut-off (gelockert von 20 min am 02.12.) vollständig vorliegt,
   identisch in Training und live. Ausnahme MaxBex bei 10:00 (Entscheidung 02.12.): JAO veröffentlicht täglich
   ca. 09:51; live ab 09:51 abfragen, bis 09:57 mit MaxBex, sonst Rückfall auf das Modell ohne MaxBex.
