@@ -9,7 +9,7 @@ Criterion: point MLP RMSE per day (mean of daily RMSEs); quantile MLP mean pinba
 Note: target="level" already makes the price inputs relative to the level, so "lags relative to
 the level" is not a separate variant.
 
-Usage: python scripts/analysis/nn_level_tuning.py --cutoff D-3 [--kind point|quantile|both] [--jobs 8]
+Usage: python scripts/analysis/nn_level_tuning.py --cutoff D-3 [--kind point|quantile|both] [--jobs 8] [--fresh-start]
 Output: reports/nn_tuning/<cutoff>_level.json; runs under results/nn_backtest/<cutoff>/[point/]tune/level/<name>/
 """
 
@@ -53,9 +53,14 @@ def _score(kind: str, d: pd.DataFrame) -> tuple[float, dict]:
     return r["pinball_mean"], r
 
 
+FRESH_START = False  # --fresh-start: recompute the start configuration on this machine (same platform for all runs)
+
+
 def run(cutoff: str, kind: str, cfg: dict, start: dict, jobs: int) -> tuple[str, float, dict]:
     extra = {k: v for k, v in cfg.items() if start.get(k) != v}
-    if not extra:
+    if not extra and FRESH_START:
+        tag = ("point/" if kind == "point" else "") + "tune/level/start"
+    elif not extra:
         tag = START_RUNS[kind]
     else:
         name = "_".join(f"{k}-{v}" for k, v in sorted(extra.items()))
@@ -98,7 +103,10 @@ def main() -> None:
     ap.add_argument("--cutoff", default="D-3")
     ap.add_argument("--kind", default="both", choices=["point", "quantile", "both"])
     ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--fresh-start", action="store_true", help="recompute the start configuration here")
     a = ap.parse_args()
+    global FRESH_START
+    FRESH_START = a.fresh_start
     out = REPO / "reports" / "nn_tuning" / f"{a.cutoff}_level.json"
     res = json.loads(out.read_text()) if out.exists() else {}
     res.update({"tuning_days": DAYS, "min_gain": MIN_GAIN})
