@@ -78,13 +78,16 @@ and does a nonlinear neural network exploit this information differently from th
 | Cut-off | Preis-Lags | Wetter | Last (ENTSO-E) | MaxBex (JAO) | EXAA |
 |---|---|---|---|---|---|
 | D-3 12:00 | d-3, d-7 | IFS 00 UTC D-3 (+ IFS-ENS) | Wochenlast | nein | nein |
-| D-2 12:00 | d-2, d-3, d-7 | IFS 00 UTC D-2 (+ IFS-ENS) | Wochenlast | nein | nein |
+| D-2 12:00 | d-2, d-3, d-7 | IFS 00 UTC D-2 (+ IFS-ENS) | Wochenlast | nein | EXAA von D-1 als Lag (entschieden 03.12.) |
 | D-1 07:00 / 08:00 | d-1, d-2, d-7 | ICON-D2 03 UTC (EPS 00 UTC) | Wochenlast | nein | nein |
 | D-1 09:00 | d-1, d-2, d-7 | ICON-D2 06 UTC (EPS 03 UTC); Sommer 03 UTC | Wochenlast | nein | nein |
 | D-1 10:00 | d-1, d-2, d-7 | ICON-D2 06 UTC | Folgetag DE-LU, FR, NL, AT (falls vorhanden) | ja, mit Rückfall | nein |
 | D-1 11:00 | d-1, d-2, d-7 | ICON-D2 06 UTC | Folgetag | ja | nein |
 | D-1 12:00 | d-1, d-2, d-7 | ICON-D2 09 UTC Winter / 06 UTC Sommer | Folgetag | ja | ja (10:15-Auktion) |
 
+- EXAA-Lag bei D-2 (entschieden 03.12., Teja): die EXAA-Auktion am Tag D-2 um 10:15 betrifft den Liefertag D-1 und liegt
+  zum Cut-off D-2 12:00 vor (laut Teja liefert ENTSO-E rechtzeitig; nicht gemessen). Merkmal: EXAA-Preis D-1 je MTU + Tagesmittel.
+  Für Hypothese A unverändert: EXAA des Liefertags D selbst kommt erst bei D-1 12:00.
 - Verfügbarkeitsregel: ein Datensatz zählt, wenn er mindestens 10 min vor dem Cut-off (gelockert von 20 min am 02.12.) vollständig vorliegt,
   identisch in Training und live. Ausnahme MaxBex bei 10:00 (Entscheidung 02.12.): JAO veröffentlicht täglich
   ca. 09:51; live ab 09:51 abfragen, bis 09:57 mit MaxBex, sonst Rückfall auf das Modell ohne MaxBex.
