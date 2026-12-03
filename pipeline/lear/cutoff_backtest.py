@@ -49,9 +49,12 @@ SQRA_DAYS = 60
 QUANTILES = (0.025, 0.25, 0.5, 0.75, 0.975)
 DEFAULT_DAYS = ("2026-06-03", "2026-11-30")  # 60 published days before validation 04.08. at D-3
 VALIDATION = ("2026-08-04", "2026-08-31")  # summary only covers these days; test days stay unseen  # 60-day SQRA lead-in before validation 04.08.
+# Decision 03.12.2026: temperature (t2m) and the IFS-ENS spreads removed from LEAR. LASSO selected t2m in
+# 0-4 % and the spreads in 6-25 % of the per-MTU models (backtest 03.06.-30.11.2026); heating degree
+# days (from t2m) stay. The NN keeps both (t2m is its only temperature input; spreads feed its quantiles).
 PER_MTU = ["ws_c5_00", "ws_c5_01", "ws_c5_02", "ws_c5_03", "ws_c5_04", "ws_N1", "ws_N2", "ws_N3", "ws_O",
-           "t2m", "hdd", "rad_c5_00", "rad_c5_01", "rad_c5_02", "rad_c5_03", "rad_c5_04"]
-DAILY = ["ens_sd_ws_land", "ens_sd_ws_off", "ens_rel_sd_rad"]
+           "hdd", "rad_c5_00", "rad_c5_01", "rad_c5_02", "rad_c5_03", "rad_c5_04"]
+DAILY: list[str] = []
 
 
 def _rename(col: str) -> str:

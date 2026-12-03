@@ -32,7 +32,7 @@ from pipeline.nn.features import compact_frame
 from pipeline.nn.model import QUANTILES
 
 REPO = Path(__file__).resolve().parents[2]
-OUT = REPO / "reports" / "test_d3"
+OUT = REPO / "reports" / "test_d3"  # v1 (with t2m/ENS in LEAR) kept in reports/test_d3_v1
 START, END = "2026-09-01", "2026-11-30"
 
 
