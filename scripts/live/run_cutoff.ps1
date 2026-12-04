@@ -27,6 +27,17 @@ $env:PYTHONIOENCODING = "utf-8"
 $Berlin = [TimeZoneInfo]::ConvertTimeBySystemTimeZoneId((Get-Date), "W. Europe Standard Time")
 $Stamp = $Berlin.ToString("yyyy-MM-dd_HHmm")
 
+# 0. one run at a time: the retry task must not start while the main run is still busy (git, submission markers)
+$Lock = Join-Path $env:TEMP "dayahead_$Cutoff.lock"
+if (Test-Path $Lock) {
+    $other = Get-Content $Lock -ErrorAction SilentlyContinue
+    if ($other -and (Get-Process -Id ([int]$other) -ErrorAction SilentlyContinue)) {
+        Write-Host "another $Cutoff run (PID $other) is still active; exiting"
+        exit 0
+    }
+}
+Set-Content -Path $Lock -Value $PID
+
 function Commit-Outputs([string]$Message) {
     git add -- results/live data/training 2>$null
     git diff --cached --quiet
@@ -80,7 +91,8 @@ if ($RunCode -eq 0 -and $Healthy) { git tag -f live-ok HEAD | Out-Null }
 # 4. publish outputs
 Stop-Transcript | Out-Null
 if (-not $NoGit) {
-    Commit-Outputs "VM live $Cutoff $Stamp (code $Head, exit $RunCode)"
+    Commit-Outputs "VM live $Cutoff $Stamp (code $Head, Remove-Item $Lock -ErrorAction SilentlyContinue
+exit $RunCode)"
     for ($i = 1; $i -le 3; $i++) {
         git pull --rebase -q origin main
         git push -q origin HEAD:main
@@ -88,4 +100,5 @@ if (-not $NoGit) {
         Start-Sleep -Seconds (15 * $i)
     }
 }
+Remove-Item $Lock -ErrorAction SilentlyContinue
 exit $RunCode
