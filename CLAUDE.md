@@ -221,6 +221,20 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   Überdeckung 50/95 %: SQRA 0,389/0,879, NN 0,480/0,921, Ensemble 0,480/0,929.
 - Testtage sind jetzt gesehen: weitere Modellwahl nur noch auf Validierung; der Live-Test 10.12.–10.01. ist der neue unabhängige Test.
 
+## Live-Betrieb D-3 (KIT-VM, Stand 04.12.)
+
+- VM `iip-vcomp125` (Windows, Python 3.13, Repo `C:\Users\ukgmb\Documents\dayahead`), geteilt: höchstens 2 Kerne (`run_cutoff.ps1 -Jobs 2`).
+  VM pullt `main` vor jedem Lauf und pusht nur `results/live` und `data/training` nach `main`. Claude pusht auf `main` nur nach Ansage an Teja.
+- Zeitplan (Teja 04.12., `scripts/live/register_tasks.ps1`): 02:00 Nachttraining (`--prefit`: LEAR 3 Fenster + Punkt-/Quantil-NN,
+  Modelle in `data/models/`, nicht im Git), 11:30 Prognose + Einreichung, 11:45 Wiederholung. Prognose nutzt ein Modell nur bei
+  unverändertem Fingerprint der Trainingszeilen, sonst Training am Cut-off (Flag). Identität geprüft (`tests/test_prefit.py`, max. Diff 0,0).
+- Drei Arena-Accounts: Ensemble, SQRA, NN (`ACCOUNT_KEYS` in `live_cutoff.py`, Keys in der VM-`.env`). Kein Abgabepuffer (Teja 04.12.).
+- Datenverfügbarkeit (gemessen, n = 60): IFS HRES 00 UTC ab ca. 08:35 Berlin, IFS-ENS ab ca. 09:00 (max. 09:10); Ausreißer 01.12. HRES erst 12:23.
+- Behoben 04.12.: Preisabruf überschrieb die SDAC-Historie (jetzt Zusammenführen), Wetter-Cache je IFS-Lauf (`data/features/weather_lead<L>.parquet`,
+  Merkmalsbau 90 s -> 2 s), Gesundheitscheck-Tests ohne Frischeprüfung, Sperrdatei gegen überlappende Läufe.
+- Maschinenabhängigkeit: LEAR Cloud vs. VM für 07.12. bis 12 €/MWh in einzelnen Slots (2 von 96 > 1 €/MWh), SQRA-Median max. 1,6 €/MWh;
+  Ursache numerisch (kollineare Merkmale, LARS-Pfad). Live zählt nur die VM.
+
 ## Auswertung
 
 - Aufteilung (entschieden 02.12.): Training ab 04.10.2025 rollierend (nur Daten bis Cut-off, max. 364 Tage);
