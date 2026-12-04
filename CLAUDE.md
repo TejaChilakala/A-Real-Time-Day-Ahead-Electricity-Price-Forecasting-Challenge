@@ -113,6 +113,7 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 | LSDF ICON-D2 / -EPS (Wind 10 m, Strahlung, Schnee, Temperatur, Böen, Streuung) | 8–13 | ab 19.06.2026 vollständig | noch offen (Skript für die KIT-VM) |
 | ECMWF IFS 0,25° (Google-Spiegel), Regionsmittel IFS-ENS | 14–16d | 01.10.2025–30.11.2026 | `fetch_ifs_google.py`, `fetch_ifs_ens_google.py` |
 | Kalender, Feiertage | 17 | – | Paket `holidays` |
+| THE Gastagesindex (final + Logger vorläufig) | 18 | 01.10.2025–02.12.2026 | `fetch_the_gas.py` (`--log-preliminary`) |
 
 - Regionen: Eisers K-Means-Cluster c1/c5/c25 plus Offshore N1, N2, N3, O (`scripts/data/regions.py`).
 - 15-Minuten-Day-Ahead-Preise erst seit 01.10.2025; Trainingsfenster daher ab 01.10.2025 (D-1 wegen Wetterdaten kürzer).
@@ -186,11 +187,23 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 - LEAR-Merkmale (entschieden 03.12. abends): Temperatur (t2m) und IFS-ENS-Streuung aus LEAR entfernt (LASSO-Auswahl
   0–4 % bzw. 6–25 % der Modelle), Heizgradtage bleiben. Wind stündlich (Mittel der 4 Viertelstunden) wie bei Eiser,
   Strahlung bleibt viertelstündlich (`scripts/analysis/lear_feature_redundancy.py`). 991 statt 1 738 Spalten. NN unverändert.
-  Code angepasst, Neulauf LEAR D-3 (v2) steht aus (Teja: später); bis dahin passen Backtest-Ergebnisse (v1) nicht zum Code.
+  Neulauf LEAR D-3 v2 (+ Gas) erledigt 04.12. (`results/cutoff_backtest/D-3/v2`); v1 bleibt im Hauptordner.
   Alte Testauswertung in `reports/test_d3_v1/`.
 - LEAR-Schätzer (entschieden 03.12.): `LassoLarsCV` für alle Fenster. Eiser nutzt für 364 Tage `LassoCV`
   (`experiment_manifest.py`, `runner.py`); das dauerte > 25 min je Prognosetag (1 Kern) statt ca. 7,5 min. Gleiches
   LASSO-Ziel, nur anderer CV-Pfad. Abweichung mit Laufzeitbegründung berichten. An LEAR sonst nichts ändern, optimiert wird das NN.
+
+## Gas (Variable 18, Nachtlauf 04.12., Details Notion "Umsetzung D-3/D-2" Abschnitt 8)
+
+- Gastag = Run-Tag − 1 (Variante ii; endet 06:00, 6 h vor Cut-off). Vorläufig vs. final noch nicht prüfbar
+  (API liefert nur den laufenden Gastag); Logger sammelt, später ggf. Umstellung auf (i).
+- NN: `Config(gas="level"|"level+chg")`; LEAR: `LEAR_GAS = True` (`cutoff_backtest.py`, Tagesspalte).
+- Regel (vorab, `scripts/analysis/nn_gas_tuning.py` -> `reports/nn_tuning/D-3_gas.json`): live zulässig bei
+  (Tuning >= +2 % und Test >= −2 %) oder (Test >= +2 % und Tuning >= −2 %).
+  Quantil-NN G1 gas: Tuning +0,4 %, Test +9,1 % (11,17 vs 12,29; t p = 0,012, GW p = 0,081) -> live mit trend + gas.
+  Punkt-NN G1: Tuning +3,2 %, Test −2,7 % -> nicht zulässig, unverändert.
+- LEAR v2 + Gas (991 + 1 Spalten, `results/cutoff_backtest/D-3/v2`, `reports/test_d3_v2`): SQRA-Median RMSE/Tag
+  43,60 -> 42,65, SQRA Pinball 11,44 -> 11,07; Gas in 10–46 % der LASSO-Modelle. Reduktion und Gas nicht getrennt.
 
 ## Testergebnis D-3 (01.09.–30.11.2026, n = 91, einmalig ausgewertet 03.12., `scripts/analysis/test_d3.py` -> `reports/test_d3/`)
 
