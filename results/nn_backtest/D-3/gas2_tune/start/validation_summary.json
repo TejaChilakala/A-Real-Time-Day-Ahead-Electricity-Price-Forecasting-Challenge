@@ -1,0 +1,24 @@
+{
+ "days": [
+  "2026-08-04",
+  "2026-08-31"
+ ],
+ "sqra": {
+  "n_days": 28,
+  "pinball_mean": 6.127,
+  "MAE_median": 20.13,
+  "coverage_50": 0.478,
+  "coverage_95": 0.93,
+  "width_50": 30.53,
+  "width_95": 106.95
+ },
+ "all_run_days": {
+  "n_days": 88,
+  "pinball_mean": 6.964,
+  "MAE_median": 22.57,
+  "coverage_50": 0.487,
+  "coverage_95": 0.929,
+  "width_50": 34.38,
+  "width_95": 120.42
+ }
+}

@@ -1,0 +1,203 @@
+{
+ "rules": "NN gas variants (variable 18) on the tuning days and, exploratorily, on the test days (decided 04.12.2026).\n\nRules fixed before running (Teja's go 04.12.2026, night run in the cloud, all runs on this machine):\n- start = current configurations: point MLP final_config (reports/nn_tuning/D-3_point.json), quantile MLP\n  live_config (with trend lags, reports/nn_tuning/D-3.json);\n- variants on top of the start: G1 gas=\"level\" (gas), G2 gas=\"level+chg\" (gas, gas_chg7);\n- day sets: tuning 05.06.-31.08.2026 (n = 88) and test 01.09.-30.11.2026 (n = 91, already seen, exploratory);\n- criterion: point RMSE per day, quantile pinball per day (mean over days); gain = 1 - variant / start;\n- a variant is eligible for LIVE if (tuning gain >= 2 % and test gain >= -2 %) or (test gain >= 2 % and\n  tuning gain >= -2 %); among eligible variants the one with the larger mean of both gains is adopted;\n- the reported backtest test results stay those of the 03.12. configurations; no further variants or rounds.\nPaired tests on daily losses: GW (evaluation.evaluation_core.GW_loss, two-sided) and paired t-test.",
+ "sets": {
+  "tune": "2026-06-05:2026-08-31",
+  "test": "2026-09-01:2026-11-30"
+ },
+ "round": 2,
+ "point": {
+  "start_config": {
+   "target": "level",
+   "weight_decay": 0.001,
+   "loss": "mse",
+   "bias_shift": true,
+   "dropout": 0.1
+  },
+  "start": {
+   "tune": {
+    "score": 29.3259,
+    "n_days": 88,
+    "gain": 0.0,
+    "summary": {
+     "n_days": 88,
+     "RMSE_daily_mean": 29.326,
+     "RMSE_pooled": 34.585,
+     "MAE": 22.324,
+     "bias_true_minus_pred": 3.35
+    }
+   },
+   "test": {
+    "score": 48.3037,
+    "n_days": 91,
+    "gain": 0.0,
+    "summary": {
+     "n_days": 91,
+     "RMSE_daily_mean": 48.304,
+     "RMSE_pooled": 55.4,
+     "MAE": 42.155,
+     "bias_true_minus_pred": -2.434
+    }
+   }
+  },
+  "P2_gas-rel": {
+   "tune": {
+    "score": 28.8767,
+    "n_days": 88,
+    "gain": 0.0153,
+    "summary": {
+     "n_days": 88,
+     "RMSE_daily_mean": 28.877,
+     "RMSE_pooled": 35.039,
+     "MAE": 22.031,
+     "bias_true_minus_pred": 2.015
+    },
+    "gw_two_sided_p": 0.605,
+    "t_test_p": 0.4356
+   },
+   "test": {
+    "score": 47.4556,
+    "n_days": 91,
+    "gain": 0.0176,
+    "summary": {
+     "n_days": 91,
+     "RMSE_daily_mean": 47.456,
+     "RMSE_pooled": 53.881,
+     "MAE": 41.296,
+     "bias_true_minus_pred": 1.48
+    },
+    "gw_two_sided_p": 0.6037,
+    "t_test_p": 0.4787
+   },
+   "eligible_for_live": false
+  },
+  "adopted": null,
+  "live_config": {
+   "target": "level",
+   "weight_decay": 0.001,
+   "loss": "mse",
+   "bias_shift": true,
+   "dropout": 0.1
+  }
+ },
+ "quantile": {
+  "start_config": {
+   "target": "level",
+   "holdout": "last",
+   "half_life": null,
+   "weight_decay": 0.001,
+   "conformal": true,
+   "trend": true,
+   "gas": "level"
+  },
+  "start": {
+   "tune": {
+    "score": 6.9645,
+    "n_days": 88,
+    "gain": 0.0,
+    "summary": {
+     "n_days": 88,
+     "pinball_mean": 6.964,
+     "MAE_median": 22.57,
+     "coverage_50": 0.487,
+     "coverage_95": 0.929,
+     "width_50": 34.38,
+     "width_95": 120.42
+    }
+   },
+   "test": {
+    "score": 11.1727,
+    "n_days": 91,
+    "gain": 0.0,
+    "summary": {
+     "n_days": 91,
+     "pinball_mean": 11.173,
+     "MAE_median": 36.94,
+     "coverage_50": 0.464,
+     "coverage_95": 0.935,
+     "width_50": 55.91,
+     "width_95": 202.14
+    }
+   }
+  },
+  "QB_bias": {
+   "tune": {
+    "score": 6.9285,
+    "n_days": 88,
+    "gain": 0.0052,
+    "summary": {
+     "n_days": 88,
+     "pinball_mean": 6.928,
+     "MAE_median": 22.38,
+     "coverage_50": 0.509,
+     "coverage_95": 0.934,
+     "width_50": 34.56,
+     "width_95": 122.36
+    },
+    "gw_two_sided_p": 0.1121,
+    "t_test_p": 0.7702
+   },
+   "test": {
+    "score": 11.9092,
+    "n_days": 91,
+    "gain": -0.0659,
+    "summary": {
+     "n_days": 91,
+     "pinball_mean": 11.909,
+     "MAE_median": 38.88,
+     "coverage_50": 0.437,
+     "coverage_95": 0.906,
+     "width_50": 54.11,
+     "width_95": 194.63
+    },
+    "gw_two_sided_p": 0.003,
+    "t_test_p": 0.0076
+   },
+   "eligible_for_live": false
+  },
+  "QB_bias-nogas": {
+   "tune": {
+    "score": 6.908,
+    "n_days": 88,
+    "gain": 0.0081,
+    "summary": {
+     "n_days": 88,
+     "pinball_mean": 6.908,
+     "MAE_median": 22.14,
+     "coverage_50": 0.492,
+     "coverage_95": 0.932,
+     "width_50": 33.25,
+     "width_95": 125.36
+    },
+    "gw_two_sided_p": 0.0946,
+    "t_test_p": 0.7154
+   },
+   "test": {
+    "score": 12.5017,
+    "n_days": 91,
+    "gain": -0.119,
+    "summary": {
+     "n_days": 91,
+     "pinball_mean": 12.502,
+     "MAE_median": 40.86,
+     "coverage_50": 0.457,
+     "coverage_95": 0.907,
+     "width_50": 58.67,
+     "width_95": 206.31
+    },
+    "gw_two_sided_p": 0.0392,
+    "t_test_p": 0.0052
+   },
+   "eligible_for_live": false
+  },
+  "adopted": null,
+  "live_config": {
+   "target": "level",
+   "holdout": "last",
+   "half_life": null,
+   "weight_decay": 0.001,
+   "conformal": true,
+   "trend": true,
+   "gas": "level"
+  }
+ }
+}
