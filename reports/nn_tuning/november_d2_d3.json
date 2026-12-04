@@ -1,0 +1,187 @@
+{
+ "period": [
+  "2026-11-01",
+  "2026-11-30"
+ ],
+ "note": "November 2026 (01.-30.11., part of the seen autumn) for all D-3 / D-2 models with forecasts there (descriptive).\n\nPoint (RMSE per day, mean over days; also MAE and bias = mean(true - forecast)):\n    D-2 point MLP V0..V3 (results/nn_backtest/D-2/point/variants), D-2 LEAR 56/112 (results/cutoff_backtest/D-2/v2,\n    computed only for the SQRA calibration days 07.10.-03.12.), D-3 point MLP (point/gas_test/start = D-3 live),\n    D-3 SQRA median (results/cutoff_backtest/D-3/v2), D-3 point ensemble P1 (mean of both, D-3 live), naive d-7.\nQuantile (pinball per day, coverage and width of the 50/95 % intervals):\n    D-2 quantile MLP V0..V3, D-3 quantile MLP (gas_test/G1_gas = D-3 live), D-3 SQRA, D-3 ensemble (quantile-wise\n    mean of both, sorted).\nWeekly table: RMSE per day of the main models per week (Mon-Sun) in November.\nNo tests, no selection: November is not a pre-specified evaluation period.\nOutput: reports/nn_tuning/november_d2_d3.json",
+ "n_days_point": 30,
+ "n_days_quantile": 30,
+ "mean_price": 237.2,
+ "point": {
+  "D-2 Punkt-NN V0": {
+   "n_days": 30,
+   "RMSE_daily_mean": 41.33,
+   "MAE": 36.73,
+   "bias_true_minus_pred": -8.74
+  },
+  "D-2 Punkt-NN V1": {
+   "n_days": 30,
+   "RMSE_daily_mean": 46.77,
+   "MAE": 41.86,
+   "bias_true_minus_pred": -12.8
+  },
+  "D-2 Punkt-NN V2": {
+   "n_days": 30,
+   "RMSE_daily_mean": 38.24,
+   "MAE": 33.38,
+   "bias_true_minus_pred": -6.32
+  },
+  "D-2 Punkt-NN V3": {
+   "n_days": 30,
+   "RMSE_daily_mean": 41.56,
+   "MAE": 36.74,
+   "bias_true_minus_pred": -9.09
+  },
+  "D-2 LEAR 56": {
+   "n_days": 30,
+   "RMSE_daily_mean": 44.06,
+   "MAE": 35.6,
+   "bias_true_minus_pred": 11.27
+  },
+  "D-2 LEAR 112": {
+   "n_days": 30,
+   "RMSE_daily_mean": 41.2,
+   "MAE": 32.59,
+   "bias_true_minus_pred": 9.57
+  },
+  "D-3 Punkt-NN (live)": {
+   "n_days": 30,
+   "RMSE_daily_mean": 48.89,
+   "MAE": 44.58,
+   "bias_true_minus_pred": -16.97
+  },
+  "D-3 SQRA-Median": {
+   "n_days": 30,
+   "RMSE_daily_mean": 36.51,
+   "MAE": 31.11,
+   "bias_true_minus_pred": 3.41
+  },
+  "D-3 Ensemble P1 (live)": {
+   "n_days": 30,
+   "RMSE_daily_mean": 36.82,
+   "MAE": 32.32,
+   "bias_true_minus_pred": -6.78
+  },
+  "naiv d-7": {
+   "n_days": 30,
+   "RMSE_daily_mean": 84.59,
+   "MAE": 75.22,
+   "bias_true_minus_pred": 11.95
+  }
+ },
+ "quantile": {
+  "D-2 Quantil-NN V0": {
+   "n_days": 30,
+   "pinball_mean": 10.32,
+   "MAE_median": 33.36,
+   "coverage_50": 0.478,
+   "coverage_95": 0.9,
+   "width_50": 44.88,
+   "width_95": 161.64
+  },
+  "D-2 Quantil-NN V1": {
+   "n_days": 30,
+   "pinball_mean": 10.885,
+   "MAE_median": 35.33,
+   "coverage_50": 0.43,
+   "coverage_95": 0.915,
+   "width_50": 43.82,
+   "width_95": 179.37
+  },
+  "D-2 Quantil-NN V2": {
+   "n_days": 30,
+   "pinball_mean": 9.479,
+   "MAE_median": 30.91,
+   "coverage_50": 0.509,
+   "coverage_95": 0.907,
+   "width_50": 45.89,
+   "width_95": 155.82
+  },
+  "D-2 Quantil-NN V3": {
+   "n_days": 30,
+   "pinball_mean": 10.175,
+   "MAE_median": 33.0,
+   "coverage_50": 0.442,
+   "coverage_95": 0.91,
+   "width_50": 42.5,
+   "width_95": 165.83
+  },
+  "D-3 Quantil-NN (live)": {
+   "n_days": 30,
+   "pinball_mean": 12.592,
+   "MAE_median": 41.19,
+   "coverage_50": 0.428,
+   "coverage_95": 0.921,
+   "width_50": 56.3,
+   "width_95": 209.81
+  },
+  "D-3 SQRA": {
+   "n_days": 30,
+   "pinball_mean": 9.487,
+   "MAE_median": 31.11,
+   "coverage_50": 0.552,
+   "coverage_95": 0.973,
+   "width_50": 52.45,
+   "width_95": 207.45
+  },
+  "D-3 Ensemble (live)": {
+   "n_days": 30,
+   "pinball_mean": 9.668,
+   "MAE_median": 31.85,
+   "coverage_50": 0.561,
+   "coverage_95": 0.976,
+   "width_50": 54.38,
+   "width_95": 208.63
+  }
+ },
+ "weekly_rmse": {
+  "D-2 Punkt-NN V0": {
+   "2026-10-26": 37.8,
+   "2026-11-02": 25.0,
+   "2026-11-09": 64.5,
+   "2026-11-16": 34.8,
+   "2026-11-23": 40.7,
+   "2026-11-30": 46.9
+  },
+  "D-2 Punkt-NN V1": {
+   "2026-10-26": 32.9,
+   "2026-11-02": 34.2,
+   "2026-11-09": 74.1,
+   "2026-11-16": 34.8,
+   "2026-11-23": 46.3,
+   "2026-11-30": 44.4
+  },
+  "D-3 Punkt-NN (live)": {
+   "2026-10-26": 76.8,
+   "2026-11-02": 41.4,
+   "2026-11-09": 72.2,
+   "2026-11-16": 30.4,
+   "2026-11-23": 45.3,
+   "2026-11-30": 65.1
+  },
+  "D-3 SQRA-Median": {
+   "2026-10-26": 50.5,
+   "2026-11-02": 29.4,
+   "2026-11-09": 34.4,
+   "2026-11-16": 46.3,
+   "2026-11-23": 36.1,
+   "2026-11-30": 21.9
+  },
+  "D-3 Ensemble P1 (live)": {
+   "2026-10-26": 26.5,
+   "2026-11-02": 26.9,
+   "2026-11-09": 48.7,
+   "2026-11-16": 34.2,
+   "2026-11-23": 38.5,
+   "2026-11-30": 40.0
+  },
+  "naiv d-7": {
+   "2026-10-26": 242.6,
+   "2026-11-02": 59.7,
+   "2026-11-09": 100.9,
+   "2026-11-16": 99.9,
+   "2026-11-23": 62.1,
+   "2026-11-30": 37.5
+  }
+ }
+}
