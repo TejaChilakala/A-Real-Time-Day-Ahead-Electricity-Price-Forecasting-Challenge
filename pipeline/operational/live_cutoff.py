@@ -59,7 +59,8 @@ REPO = Path(__file__).resolve().parents[2]
 LIVE = REPO / "results" / "live"
 BERLIN = ZoneInfo("Europe/Berlin")
 CUTOFF_TIME = (12, 0)
-BUFFER_MIN = 10  # data must be complete 10 min before the cut-off (decision 02.12.)
+# No submission buffer (decision 04.12.2026): submit until the cut-off itself. The 10-min availability rule
+# (02.12.) concerns when input data were published, not when the forecast is uploaded.
 MODELS = ("sqra", "nn", "ensemble")
 ACCOUNT_KEYS = {"ensemble": "ENERGY_ARENA_API_KEY_ENSEMBLE", "sqra": "ENERGY_ARENA_API_KEY_SQRA",
                 "nn": "ENERGY_ARENA_API_KEY_NN"}
@@ -293,9 +294,9 @@ def main(argv=None) -> None:
         log.step("NN failed", error=str(exc)[:300])
 
     deadline = datetime(run.year, run.month, run.day, *CUTOFF_TIME, tzinfo=BERLIN)
-    late = datetime.now(BERLIN) > deadline - pd.Timedelta(minutes=BUFFER_MIN)
+    late = datetime.now(BERLIN) >= deadline
     if late:
-        log.flags.append("after cut-off buffer")
+        log.flags.append("after cut-off")
     payloads: dict[str, dict] = {}
     try:
         from pipeline.operational import energy_arena as ea
@@ -335,8 +336,8 @@ def main(argv=None) -> None:
                 if marker.exists():
                     log.step(f"skip {m} {k}: already submitted for this target")
                     continue
-                if datetime.now(BERLIN) > deadline - pd.Timedelta(minutes=BUFFER_MIN):
-                    failed.append(f"{m} {k}: after cut-off buffer")
+                if datetime.now(BERLIN) >= deadline:
+                    failed.append(f"{m} {k}: after cut-off")
                     continue
                 p = payloads.get(m, {}).get(k)
                 if p is None or not key:

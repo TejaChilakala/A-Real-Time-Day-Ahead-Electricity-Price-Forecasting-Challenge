@@ -90,7 +90,8 @@ and does a nonlinear neural network exploit this information differently from th
   Für Hypothese A unverändert: EXAA des Liefertags D selbst kommt erst bei D-1 12:00.
   Bei D-3 kein EXAA-Lag (Teja 03.12.: D-3 arbeitet nur mit Wetter, plus Preis-Lags und Kalender).
 - Verfügbarkeitsregel: ein Datensatz zählt, wenn er mindestens 10 min vor dem Cut-off (gelockert von 20 min am 02.12.) vollständig vorliegt,
-  identisch in Training und live. Ausnahme MaxBex bei 10:00 (Entscheidung 02.12.): JAO veröffentlicht täglich
+  identisch in Training und live. Gilt nur für Daten, nicht für den Upload: eingereicht wird bis zum Cut-off selbst,
+  ohne Puffer (Teja 04.12.). Ausnahme MaxBex bei 10:00 (Entscheidung 02.12.): JAO veröffentlicht täglich
   ca. 09:51; live ab 09:51 abfragen, bis 09:57 mit MaxBex, sonst Rückfall auf das Modell ohne MaxBex.
 - Fehlt ein Wetterlauf: nächstälteren Lauf nehmen, nie ein anderes Modell als im Training. Jeder Rückfall wird protokolliert.
 - Nulltest: Cut-offs mit identischem Informationsstand müssen identische Quantile liefern.
