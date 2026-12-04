@@ -235,6 +235,21 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 - Maschinenabhängigkeit: LEAR Cloud vs. VM für 07.12. bis 12 €/MWh in einzelnen Slots (2 von 96 > 1 €/MWh), SQRA-Median max. 1,6 €/MWh;
   Ursache numerisch (kollineare Merkmale, LARS-Pfad). Live zählt nur die VM.
 
+## D-2 (Bau ab 04.12., Entscheidungen Teja 04.12.)
+
+- Unterschied zu D-3: IFS-Lauf von D-2, Lag d-2 und **EXAA-Preis des Liefertags D-1** (`exaa_lag1`, Auktion 10:15 an D-2).
+  Code in `pipeline/features/exaa.py` (setzt auf `build_features` auf); `build.py` bewusst unverändert, weil seine
+  Prüfsumme den Wetter-Cache schlüsselt (Änderung würde D-3 neu rechnen). D-3-Tabelle und D-3-NN-Merkmale bitgleich geprüft.
+  Cache: `python -m pipeline.features.exaa --cutoff D-2`. Tests `tests/test_features_exaa.py`, `tests/test_prefit.py` (D-2).
+- LEAR: `exaa_d1_mtu_*` (robust + asinh wie Preis-Lags), 1 184 Spalten. NN: `exaa_lag1` + Tagesmittel (39 Merkmale).
+- NN-Konfiguration: D-3 übernommen, fest in `reports/nn_tuning/D-2.json` / `D-2_point.json` (keine eigene Abstimmung).
+  Vorab festgelegt: Variante `Config(level="exaa")` nur bei >= 2 % besser auf den Tuningtagen.
+- LEAR-Backtest D-2 nur für die SQRA-Kalibrierung (07.10.–03.12., `results/cutoff_backtest/D-2/v2`), kein LEAR-Test
+  über 01.09.–30.11. -> Ablation mit/ohne EXAA nur für das NN (2 Vergleiche, GW + Holm).
+- Rückfall live: EXAA(D-1) fehlt -> nur NN ohne EXAA, keine SQRA/Ensemble-Einreichung, Flag im Log.
+  Abrufzeit und Vollständigkeit von EXAA werden je Lauf protokolliert (ENTSO-E-Verfügbarkeit bisher ungemessen).
+- Live ab ca. 10.12. auf der VM, direkt nach D-3 im selben Task (noch nicht umgesetzt; Sperrdatei ist je Cut-off).
+
 ## Auswertung
 
 - Aufteilung (entschieden 02.12.): Training ab 04.10.2025 rollierend (nur Daten bis Cut-off, max. 364 Tage);
