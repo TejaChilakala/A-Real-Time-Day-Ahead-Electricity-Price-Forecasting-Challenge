@@ -3,7 +3,9 @@ Register the daily Task Scheduler entries for the live D-3 run (current user, no
 
 The VM clock is not in Berlin time; the Berlin times are converted to local time when registering.
 Re-run this script after a daylight-saving change in only one of the two zones (March, Oct/Nov).
-  main run 10:30 Berlin, retry 11:15 Berlin (the retry skips everything already submitted)
+  night training 02:00 Berlin (-Prefit: fit LEAR + NN, store the models)
+  main run 11:30 Berlin (predict with the stored models), retry 11:45 Berlin (skips what is already submitted)
+  (decision 04.12.2026: train at night, predict at the cut-off)
 
 Usage:  powershell -ExecutionPolicy Bypass -File scripts\live\register_tasks.ps1 [-Submit]
 #>
@@ -16,12 +18,17 @@ function Local-At([int]$h, [int]$m) {
     $b = [DateTime]::SpecifyKind($today.AddHours($h).AddMinutes($m), "Unspecified")
     return [TimeZoneInfo]::ConvertTime($b, $Berlin, [TimeZoneInfo]::Local)
 }
-$arg = "-NoProfile -ExecutionPolicy Bypass -File `"$Script`" -Cutoff $Cutoff" + $(if ($Submit) { " -Submit" } else { "" })
-$action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $arg -WorkingDirectory $Repo
+$base = "-NoProfile -ExecutionPolicy Bypass -File `"$Script`" -Cutoff $Cutoff"
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 80) -MultipleInstances IgnoreNew
-foreach ($t in @(@{Name = "DayAhead $Cutoff main"; H = 10; M = 30}, @{Name = "DayAhead $Cutoff retry"; H = 11; M = 15})) {
+$tasks = @(
+    @{Name = "DayAhead $Cutoff train"; H = 2;  M = 0;  Arg = "$base -Prefit"},
+    @{Name = "DayAhead $Cutoff main";  H = 11; M = 30; Arg = $base + $(if ($Submit) { " -Submit" } else { "" })},
+    @{Name = "DayAhead $Cutoff retry"; H = 11; M = 45; Arg = $base + $(if ($Submit) { " -Submit" } else { "" })}
+)
+foreach ($t in $tasks) {
     $at = Local-At $t.H $t.M
+    $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $t.Arg -WorkingDirectory $Repo
     $trigger = New-ScheduledTaskTrigger -Daily -At $at
     Register-ScheduledTask -TaskName $t.Name -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
-    Write-Host "$($t.Name): daily at $($at.ToString('HH:mm')) local = $($t.H):$('{0:D2}' -f $t.M) Berlin, submit=$Submit"
+    Write-Host "$($t.Name): daily at $($at.ToString('HH:mm')) local = $($t.H):$('{0:D2}' -f $t.M) Berlin, args: $($t.Arg)"
 }

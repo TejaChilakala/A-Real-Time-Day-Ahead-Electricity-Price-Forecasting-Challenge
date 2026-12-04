@@ -55,6 +55,7 @@ import pandas as pd  # noqa: E402
 
 from pipeline.features import build as fb  # noqa: E402
 from pipeline.lear import cutoff_backtest as cb  # noqa: E402
+from pipeline.operational import prefit as pf  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 LIVE = REPO / "results" / "live"
@@ -201,6 +202,90 @@ def append_live(cutoff: str, new: dict[int, pd.DataFrame]) -> None:
         allf[~allf.index.duplicated(keep="last")].sort_index().to_csv(f)
 
 
+def fetch_training(run: pd.Timestamp, log: Log) -> None:
+    """Night fetch for --prefit: prices and gas only (the IFS run of R is not out before ~09:10 Berlin)."""
+    r = run.strftime("%Y-%m-%d")
+    rc = _py("fetch_entsoe_prices.py", "--only", "sdac", "--start",
+             (run - pd.Timedelta(days=10)).strftime("%Y-%m-%d"), "--end", r)
+    rc3 = _py("fetch_the_gas.py")
+    rc4 = _py("fetch_the_gas.py", "--log-preliminary")
+    log.step("fetch (prefit)", prices=rc, gas_final=rc3, gas_preliminary=rc4)
+    if rc or rc3:
+        log.flags.append("prefit fetch failed")
+
+
+def nn_frame(cutoff: str, frame: pd.DataFrame, kind: str):
+    from pipeline.nn import live as nn_live
+    from pipeline.nn.features import apply_config, compact_frame
+    cfg, source = nn_live.tuned_config(cutoff, kind)
+    f, cols = apply_config(compact_frame(cutoff, frame=frame), cfg)
+    return f, cols, cfg, source
+
+
+def prefit_models(cutoff: str, frame: pd.DataFrame, X, Y, target: pd.Timestamp, lead: int, jobs: int,
+                  log: Log) -> None:
+    """Night run: fit LEAR (3 windows) and both NN models for `target` and store them (pipeline.operational.prefit)."""
+    from pipeline.nn.backtest import SEEDS
+    d = pf.model_dir(cutoff, target)
+    tz_target = target.tz_localize(cb.TZ)
+    t0 = time.perf_counter()
+    with ProcessPoolExecutor(max(1, min(jobs, len(cb.MEMBERS)))) as ex:
+        for b in ex.map(pf._fit_lear_job, [(X, Y, tz_target, w, lead) for w in cb.MEMBERS]):
+            pf.save(d / f"lear_d{b['window']}.pkl", b)
+    log.step("prefit LEAR", windows=list(cb.MEMBERS), seconds=round(time.perf_counter() - t0, 1))
+    for kind in ("point", "quantile"):
+        t0 = time.perf_counter()
+        f, cols, cfg, source = nn_frame(cutoff, frame, kind)
+        b = pf.fit_nn(f, cols, cfg, target, lead, SEEDS)
+        b["config_from"] = source
+        pf.save(d / f"nn_{kind}.pkl", b)
+        log.step(f"prefit NN {kind}", seconds=round(time.perf_counter() - t0, 1), best_epochs=b["best_epochs"],
+                 n_train_rows=b["n_train_rows"])
+
+
+def lear_target(cutoff: str, X, Y, tz_target, lead: int, jobs: int, log: Log) -> dict:
+    """LEAR forecasts of the target day: prefitted bundle if its training rows are unchanged, else fit now."""
+    target = tz_target.tz_localize(None)
+    fc, todo = {}, []
+    for w in cb.MEMBERS:
+        b = pf.load(pf.model_dir(cutoff, target) / f"lear_d{w}.pkl")
+        if b is not None and b["fingerprint"] == pf.fingerprint(*pf.lear_train_rows(X, Y, tz_target, w, lead)):
+            fc[w] = pf.predict_lear(b, X.loc[[tz_target]])
+        else:
+            todo.append(w)
+            log.flags.append(f"LEAR {w}: {'no prefit model' if b is None else 'prefit training rows changed'}; fit now")
+    if todo:
+        tasks = [(X, Y, [tz_target], w, lead) for w in todo]
+        with ProcessPoolExecutor(max(1, min(jobs, len(tasks)))) as ex:
+            for w, f_, n in ex.map(_lear_job, tasks):
+                fc[w] = f_
+                LEAR_WARNINGS["n"] += n
+    log.step("LEAR source", prefit=[w for w in cb.MEMBERS if w not in todo], fitted_now=todo)
+    return fc
+
+
+def nn_target(cutoff: str, frame: pd.DataFrame, target: pd.Timestamp, lead: int, kind: str, log: Log):
+    """NN forecast of the target day: prefitted seeds if their training rows are unchanged, else fit now."""
+    from pipeline.nn import live as nn_live
+    b = pf.load(pf.model_dir(cutoff, target) / f"nn_{kind}.pkl")
+    if b is not None:
+        f, cols, cfg, source = nn_frame(cutoff, frame, kind)
+        X, y, _ = pf.nn_train_rows(f, cols, target, lead)
+        if b["cols"] == cols and b["cfg"] == cfg.as_dict() and b["fingerprint"] == pf.fingerprint(X.assign(_y=y)):
+            if (pd.DatetimeIndex(f.index.get_level_values(0)) == target).sum() == 0:
+                raise ValueError(f"NN: target {target.date()} has incomplete compact features")
+            mean, seeds = pf.predict_nn(b, f, target)
+            col = "y_pred" if kind == "point" else "q0.500"
+            return mean, {"source": "prefit", "config_from": source, "best_epochs": b["best_epochs"],
+                          "n_train_rows": b["n_train_rows"],
+                          "seed_sd_mean": round(float(seeds.groupby(level=["delivery_date", "mtu"])[col].std().mean()), 2)}
+        log.flags.append(f"NN {kind}: prefit model does not match (config or training rows); fit now")
+    else:
+        log.flags.append(f"NN {kind}: no prefit model; fit now")
+    q, info = nn_live.forecast(cutoff, frame, target, lead, kind=kind)
+    return q, {"source": "fitted now", **info}
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--cutoff", required=True, choices=sorted(fb.CUTOFFS))
@@ -210,6 +295,9 @@ def main(argv=None) -> None:
     ap.add_argument("--backfill-only", action="store_true")
     ap.add_argument("--lear-days", help="comma-separated delivery days: only compute and store their LEAR forecasts "
                     "(e.g. future SQRA calibration days on a faster machine), then stop")
+    ap.add_argument("--prefit", action="store_true",
+                    help="night run: fetch prices/gas, backfill SQRA history, fit and store LEAR + NN for the "
+                         "target of this run date, then stop (the cut-off run only predicts)")
     ap.add_argument("--submit", action="store_true", help="really submit to the Energy Arena")
     ap.add_argument("--models", default="ensemble,sqra,nn",
                     help="models to submit, each to its own account (ACCOUNT_KEYS)")
@@ -225,8 +313,9 @@ def main(argv=None) -> None:
     log.step("start", cutoff=a.cutoff, run_date=str(run.date()), target=str(target.date()), jobs=a.jobs)
 
     if not a.skip_fetch:
-        fetch(run, log)
-    check_inputs(run, log)
+        (fetch_training if a.prefit else fetch)(run, log)
+    if not a.prefit:
+        check_inputs(run, log)
     frame = fb.build_features(a.cutoff, log=lambda *_: None)
     fb.write_cache(a.cutoff, frame)
     log.step("features", n_days=int(frame.index.get_level_values(0).nunique()))
@@ -239,6 +328,22 @@ def main(argv=None) -> None:
             log.flags.append(f"lear-days without complete features: {len(days) - len(ok)}")
         append_live(a.cutoff, run_lear_days(X, Y, ok, lead, a.jobs))
         log.step("lear-days done", days=[str(d.date()) for d in ok], sklearn_convergence_warnings=LEAR_WARNINGS["n"])
+        print("FLAGS:", log.flags or "none")
+        return
+
+    if a.prefit:
+        X, Y = cb.daily_matrix(a.cutoff)
+        calib = pd.date_range(run - pd.Timedelta(days=cb.SQRA_DAYS - 1), run, freq="D")
+        hist = lear_history(a.cutoff)
+        missing = [d for d in calib if any(d not in h.index.get_level_values(0) for h in hist.values())]
+        missing = [d.tz_localize(cb.TZ) for d in missing if d.tz_localize(cb.TZ) in X.index]
+        log.step("history", calib_days=len(calib), missing=len(missing))
+        if missing:
+            append_live(a.cutoff, run_lear_days(X, Y, missing, lead, a.jobs))
+            log.step("backfill done", days=len(missing), sklearn_convergence_warnings=LEAR_WARNINGS["n"])
+        prefit_models(a.cutoff, frame, X, Y, target, lead, a.jobs, log)
+        (out / "prefit_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1,
+                                                        default=str))
         print("FLAGS:", log.flags or "none")
         return
 
@@ -269,7 +374,7 @@ def main(argv=None) -> None:
             (out / "run_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1))
             return
 
-        fc = run_lear_days(X, Y, [tz_target], lead, a.jobs)
+        fc = lear_target(a.cutoff, X, Y, tz_target, lead, a.jobs, log)
         append_live(a.cutoff, fc)
         log.step("LEAR target", windows=sorted(fc), sklearn_convergence_warnings=LEAR_WARNINGS["n"])
 
@@ -294,9 +399,8 @@ def main(argv=None) -> None:
 
     forecasts = {"sqra": q} if q is not None else {}
     points = dict(forecasts)  # point payload reads column q0.500
-    from pipeline.nn import live as nn_live
     try:
-        pn, info = nn_live.forecast(a.cutoff, frame, target, lead, kind="point")
+        pn, info = nn_target(a.cutoff, frame, target, lead, "point", log)
         pn = pn.loc[[target]]
         pn.to_csv(out / "nn_point_forecast.csv")
         points["nn"] = pn.rename(columns={"y_pred": "q0.500"})
@@ -305,7 +409,7 @@ def main(argv=None) -> None:
         log.flags.append(f"NN point: {type(exc).__name__}: {exc}")
         log.step("NN point failed", error=str(exc)[:300])
     try:
-        qn, info = nn_live.forecast(a.cutoff, frame, target, lead)
+        qn, info = nn_target(a.cutoff, frame, target, lead, "quantile", log)
         qn = qn.loc[[target]]
         qn.to_csv(out / "nn_forecast.csv")
         forecasts["nn"] = qn

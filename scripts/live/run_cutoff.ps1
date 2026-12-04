@@ -11,12 +11,14 @@ Live run of one cut-off on the Windows VM (Task Scheduler entry point, decided 0
 Usage (from the repository root):
   powershell -ExecutionPolicy Bypass -File scripts\live\run_cutoff.ps1 -Cutoff D-3            # probe, no submission
   powershell -ExecutionPolicy Bypass -File scripts\live\run_cutoff.ps1 -Cutoff D-3 -Submit    # live
+  powershell -ExecutionPolicy Bypass -File scripts\live\run_cutoff.ps1 -Cutoff D-3 -Prefit    # night: fit models
 Log: results\live\vm_logs\<cutoff>_<Berlin time>.log (committed with the outputs)
 #>
 param(
     [string]$Cutoff = "D-3",
     [int]$Jobs = 2,  # the VM is shared: at most 2 of its 4 cores (each process runs single-threaded BLAS/torch)
     [switch]$Submit,
+    [switch]$Prefit,  # night run: fit and store the models only (no forecast, no submission)
     [switch]$NoGit
 )
 $ErrorActionPreference = "Continue"
@@ -56,9 +58,9 @@ if (-not $NoGit) {
     }
 }
 New-Item -ItemType Directory -Force -Path "results\live\vm_logs" | Out-Null
-$Log = "results\live\vm_logs\${Cutoff}_$Stamp.log"
+$Log = "results\live\vm_logs\${Cutoff}_$Stamp$(if ($Prefit) { '_prefit' }).log"
 Start-Transcript -Path $Log -Append | Out-Null
-Write-Host "Berlin time $($Berlin.ToString('yyyy-MM-dd HH:mm')), cutoff $Cutoff, submit=$Submit, jobs=$Jobs"
+Write-Host "Berlin time $($Berlin.ToString('yyyy-MM-dd HH:mm')), cutoff $Cutoff, submit=$Submit, prefit=$Prefit, jobs=$Jobs"
 $GitNotes | Where-Object { $_ -and $_.Trim() } | ForEach-Object { Write-Host $_.Trim() }
 $Head = (git rev-parse --short HEAD)
 Write-Host "code version $Head"
@@ -80,7 +82,7 @@ if (-not $Healthy) {
 
 # 3. forecast (and submission)
 $PyArgs = @("-m", "pipeline.operational.live_cutoff", "--cutoff", $Cutoff, "--jobs", $Jobs)
-if ($Submit) { $PyArgs += "--submit" }
+if ($Prefit) { $PyArgs += "--prefit" } elseif ($Submit) { $PyArgs += "--submit" }
 & $Py @PyArgs
 $RunCode = $LASTEXITCODE
 Write-Host "live_cutoff exit code $RunCode"
