@@ -1,0 +1,75 @@
+{
+ "weeks_exaa": [
+  {
+   "week_start": "2026-11-09",
+   "mean_rmse_V1_minus_V0": 9.62,
+   "kind": "EXAA hilft"
+  },
+  {
+   "week_start": "2026-11-02",
+   "mean_rmse_V1_minus_V0": 9.18,
+   "kind": "EXAA hilft"
+  },
+  {
+   "week_start": "2026-06-29",
+   "mean_rmse_V1_minus_V0": -2.4,
+   "kind": "EXAA schadet"
+  }
+ ],
+ "days_exaa": [
+  {
+   "day": "2026-10-29",
+   "rmse_V1_minus_V0": 38.56,
+   "kind": "EXAA hilft"
+  },
+  {
+   "day": "2026-11-13",
+   "rmse_V1_minus_V0": 31.32,
+   "kind": "EXAA hilft"
+  },
+  {
+   "day": "2026-11-26",
+   "rmse_V1_minus_V0": -24.81,
+   "kind": "EXAA schadet"
+  },
+  {
+   "day": "2026-10-07",
+   "rmse_V1_minus_V0": -20.95,
+   "kind": "EXAA schadet"
+  }
+ ],
+ "days_quantile": [
+  {
+   "day": "2026-10-25",
+   "pinball_V0_minus_V2": 21.52,
+   "kind": "V2 besser"
+  },
+  {
+   "day": "2026-11-10",
+   "pinball_V0_minus_V2": 7.96,
+   "kind": "V2 besser"
+  },
+  {
+   "day": "2026-08-28",
+   "pinball_V0_minus_V2": -4.5,
+   "kind": "V2 schlechter"
+  },
+  {
+   "day": "2026-06-23",
+   "pinball_V0_minus_V2": -4.04,
+   "kind": "V2 schlechter"
+  }
+ ],
+ "sensitivity_quantile_V2": {
+  "autumn_gain_of_V2_vs_V0": 0.0396,
+  "largest_abs_diff_day": "2026-10-25",
+  "gain_without_that_day": 0.0148,
+  "n_days": 91
+ },
+ "sensitivity_point_V1": {
+  "autumn_gain_of_V1_vs_V0": -0.0853,
+  "largest_abs_diff_day": "2026-10-29",
+  "gain_without_that_day": -0.0767,
+  "n_days": 91
+ }
+}
