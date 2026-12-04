@@ -5,6 +5,8 @@ Test period 01.09.-30.11.2026 (n = 91), same inputs as scripts/analysis/test_d3.
   results/nn_backtest/D-3/point/final/mlp_point.csv (y_pred)
 Panel 1: daily means; panels 2-4: 15-minute values per month.
 Output: reports/test_d3_plot/point_forecasts.png/.svg and daily_means.csv
+Option --v2 (04.12.2026): LEAR v2 + gas (results/cutoff_backtest/D-3/v2/sqra.csv) and the submitted point
+ensemble (mean of point MLP and SQRA median) -> point_forecasts_v2.png/.svg, daily_means_v2.csv
 """
 
 from __future__ import annotations
@@ -37,16 +39,21 @@ def _rmse(a, b) -> float:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    sqra = _read("results/cutoff_backtest/D-3/sqra.csv")
+    v2 = "--v2" in __import__("sys").argv
+    sfx = "_v2" if v2 else ""
+    sqra = _read(f"results/cutoff_backtest/D-3/{'v2/' if v2 else ''}sqra.csv")
     nn = _read("results/nn_backtest/D-3/point/final/mlp_point.csv")
     idx = sqra.index.intersection(nn.index)
     df = pd.DataFrame({"Tatsächlicher Preis": sqra.loc[idx, "y_true"],
                        "LEAR (SQRA-Median)": sqra.loc[idx, "q0.500"],
                        "Punkt-NN": nn.loc[idx, "y_pred"]})
+    if v2:
+        df["Ensemble (Einreichung)"] = (df["LEAR (SQRA-Median)"] + df["Punkt-NN"]) / 2
+        SERIES["Ensemble (Einreichung)"] = "#00b894"
     # time axis: delivery day + (mtu-1) quarter hours (canonical local MTU, DST days approximated)
     t = df.index.get_level_values(0) + pd.to_timedelta((df.index.get_level_values(1) - 1) * 15, unit="min")
     daily = df.groupby(level=0).mean()
-    daily.round(2).to_csv(OUT / "daily_means.csv")
+    daily.round(2).to_csv(OUT / f"daily_means{sfx}.csv")
     y = df["Tatsächlicher Preis"]
     rm = {k: _rmse(y, df[k]) for k in list(SERIES)[1:]}
 
@@ -55,14 +62,14 @@ def main() -> None:
     fig, axes = plt.subplots(4, 1, figsize=(15, 15), gridspec_kw={"height_ratios": [1.3, 1, 1, 1]})
     fig.suptitle(f"D-3: Tatsächlicher Preis vs. Punktprognosen, Testzeitraum 01.09.–30.11.2026 "
                  f"(n = {len(daily)} Tage)", x=0.01, ha="left", fontsize=13, color=INK)
-    fig.text(0.01, 0.955, f"RMSE pro Tag: LEAR (SQRA-Median) {rm['LEAR (SQRA-Median)']:.2f}, "
-                          f"Punkt-NN {rm['Punkt-NN']:.2f} €/MWh", ha="left", color=INK2)
+    fig.text(0.01, 0.955, "RMSE pro Tag: " + ", ".join(f"{k} {v:.2f}" for k, v in rm.items()) + " €/MWh"
+             + (" (LEAR v2 + Gas)" if v2 else ""), ha="left", color=INK2)
 
     ax = axes[0]
     for k, c in SERIES.items():
         ax.plot(daily.index, daily[k], color=c, lw=2.4 if k == "Tatsächlicher Preis" else 2, label=k)
     ax.set_title("Tagesmittel", loc="left", color=INK)
-    ax.legend(loc="upper left", frameon=False, ncol=3)
+    ax.legend(loc="upper left", frameon=False, ncol=4)
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%d.%m."))
 
     tt = pd.Series(t, index=df.index)
@@ -84,7 +91,7 @@ def main() -> None:
         ax.set_axisbelow(True)
     fig.tight_layout(rect=(0, 0, 0.97, 0.95))
     for ext in ("png", "svg"):
-        fig.savefig(OUT / f"point_forecasts.{ext}", dpi=150)
+        fig.savefig(OUT / f"point_forecasts{sfx}.{ext}", dpi=150)
     print(rm, len(daily))
 
 
