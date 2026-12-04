@@ -328,9 +328,54 @@ def calendar_features(index: pd.MultiIndex) -> pd.DataFrame:
     }, index=index)
 
 
+# ----------------------------------------------------------------------------- weather cache
+# IFS runs never change after download, so the per-run weather blocks (the expensive NetCDF part) are cached in
+# data/features/weather_lead<L>.parquet. A block is reused only if its run files are unchanged (run_key) and the
+# feature code is unchanged (code hash); price lags, load, gas and calendar are always recomputed (cheap).
+WEATHER_CODE_FILES = [Path(__file__), Path(__file__).with_name("solar.py"),
+                      DATA / "ifs_enfo_regions" / "region_weights.csv"]
+
+
+def weather_code_hash() -> str:
+    h = hashlib.sha256()
+    for f in WEATHER_CODE_FILES:
+        h.update(f.read_bytes())
+    return h.hexdigest()
+
+
+def run_key(run: pd.Timestamp) -> str:
+    """Content key of one run: oper manifest bytes + ENS file size."""
+    man = ifs_run_dir(run) / "manifest.json"
+    ens = ens_run_file(run)
+    h = hashlib.sha256(man.read_bytes() if man.exists() else b"")
+    h.update(str(ens.stat().st_size if ens.exists() else -1).encode())
+    return h.hexdigest()[:16]
+
+
+def _weather_cache_paths(lead: int) -> tuple[Path, Path]:
+    return OUT_DIR / f"weather_lead{lead}.parquet", OUT_DIR / f"weather_lead{lead}.keys.json"
+
+
+def load_weather_cache(lead: int) -> tuple[pd.DataFrame | None, dict]:
+    data, meta = _weather_cache_paths(lead)
+    if not (data.exists() and meta.exists()):
+        return None, {}
+    m = json.loads(meta.read_text())
+    if m.get("code_hash") != weather_code_hash():
+        return None, {}
+    return pd.read_parquet(data), m.get("runs", {})
+
+
+def save_weather_cache(lead: int, frame: pd.DataFrame, keys: dict) -> None:
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    data, meta = _weather_cache_paths(lead)
+    frame.to_parquet(data)
+    meta.write_text(json.dumps({"code_hash": weather_code_hash(), "runs": keys}, indent=0))
+
+
 # ----------------------------------------------------------------------------- assembly
 def build_features(cutoff: str, start: str | None = None, end: str | None = None,
-                   include_week_load: bool = True, log=print) -> pd.DataFrame:
+                   include_week_load: bool = True, log=print, use_weather_cache: bool = True) -> pd.DataFrame:
     """Long feature table for all delivery dates whose cut-off run exists in data/training."""
     co = CUTOFFS[cutoff]
     prices = sdac_canonical()
@@ -342,15 +387,28 @@ def build_features(cutoff: str, start: str | None = None, end: str | None = None
         dates = [d for d in dates if d >= pd.Timestamp(start)]
     if end:
         dates = [d for d in dates if d <= pd.Timestamp(end)]
-    blocks = []
+    use_weather_cache = use_weather_cache and not (start or end)  # cache always holds the full run set
+    cache, keys = load_weather_cache(co.lead_days) if use_weather_cache else (None, {})
+    cached = dict(tuple(cache.groupby("_run"))) if cache is not None else {}
+    blocks, new_keys, n_new = [], {}, 0
     for d in dates:
         run = d - pd.Timedelta(days=co.lead_days)
         if not ens_run_file(run).exists():
             log(f"skip {d.date()}: ENS run {run.date()} missing")
             continue
-        slots = physical_slots(d)
-        blocks.append(weather_slots(run, slots))
-    weather = to_canonical(pd.concat(blocks).sort_index())
+        rk, key = run.strftime("%Y%m%d"), run_key(run)
+        if rk in cached and keys.get(rk) == key:
+            blk = cached[rk].drop(columns="_run")
+        else:  # new or changed run: read the NetCDF files (the expensive part)
+            blk = weather_slots(run, physical_slots(d))
+            n_new += 1
+        blocks.append(blk.assign(_run=rk))
+        new_keys[rk] = key
+    weather_utc = pd.concat(blocks).sort_index()
+    if use_weather_cache and (n_new or set(new_keys) != set(keys)):
+        save_weather_cache(co.lead_days, weather_utc, new_keys)
+    log(f"weather: {len(new_keys)} runs, {n_new} read from NetCDF, {len(new_keys) - n_new} from cache")
+    weather = to_canonical(weather_utc.drop(columns="_run"))
     idx = weather.index
     days = pd.DatetimeIndex(idx.get_level_values("delivery_date"))
     mtu0 = idx.get_level_values("mtu").to_numpy().astype(int) - 1
