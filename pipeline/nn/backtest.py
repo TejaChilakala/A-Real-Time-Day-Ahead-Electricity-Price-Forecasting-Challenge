@@ -107,14 +107,22 @@ def main(argv=None):
     ap.add_argument("--seeds", type=int, default=len(SEEDS))
     ap.add_argument("--config", default="{}", help='JSON overrides of model.Config, e.g. \'{"target": "level"}\'')
     ap.add_argument("--out-tag", default="", help="write into results/nn_backtest/<cutoff>/<tag>")
+    ap.add_argument("--exaa", choices=("full", "none", "mtu"), default="full",
+                    help="D-2 EXAA inputs (variants 04.12.2026): full = per MTU + daily mean, none = without EXAA "
+                         "(ablation, also the live fallback), mtu = per MTU only")
     a = ap.parse_args(argv)
     lead = fb.CUTOFFS[a.cutoff].lead_days
     over = json.loads(a.config)
     if "hidden" in over:
         over["hidden"] = tuple(over["hidden"])
     cfg = Config(**over)
-    f = compact_frame(a.cutoff)
+    raw = fb.load_cache(a.cutoff)
+    if a.exaa == "none":
+        raw = raw.drop(columns=[c for c in raw.columns if c.startswith("exaa_lag")])
+    f = compact_frame(a.cutoff, frame=raw)
     f, cols = apply_config(f, cfg)
+    if a.exaa == "mtu":
+        cols = [c for c in cols if not (c.startswith("exaa_lag") and c.endswith("_daymean"))]
     start, end = a.days.split(":")
     have = set(pd.DatetimeIndex(f.index.get_level_values(0)).unique())
     days = [d for d in pd.date_range(start, end, freq="D") if d in have]
@@ -134,7 +142,7 @@ def main(argv=None):
             "features": cols, "seeds": list(SEEDS[:a.seeds]), "window": WINDOW,
             "wall_s": round(time.perf_counter() - t0, 1),
             "fit_s_median": float(fits.runtime_s.median()), "best_epoch_median": float(fits.best_epoch.median()),
-            "config": cfg.as_dict(), "feature_commit": fb._git_commit()}
+            "config": cfg.as_dict(), "exaa": a.exaa, "feature_commit": fb._git_commit()}
     (out / "meta.json").write_text(json.dumps(meta, indent=1, default=str))
     summary = {} if cfg.loss == "mse" else validation_summary({}, q)
     pre_test = q[q.index.get_level_values(0) < TEST_START]
