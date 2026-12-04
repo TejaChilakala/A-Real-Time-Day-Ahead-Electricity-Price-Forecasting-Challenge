@@ -2,12 +2,12 @@
   "sdac": {
     "variable": "SDAC Day-Ahead (EPEX/Nord Pool), Variable 1",
     "source": "ENTSO-E Transparency REST API, documentType=A44, in/out_Domain=DE-LU (10Y1001A1001A82H), contract_MarketAgreement.type=A01, classificationSequence position=1",
-    "file": "data/training/entsoe/day_ahead_prices_DE_LU_sdac.csv",
+    "file": "data\\training\\entsoe\\day_ahead_prices_DE_LU_sdac.csv",
     "delivery_days": [
       "2025-09-20",
       "2026-12-04"
     ],
-    "fetched_at_utc": "2026-12-04T11:57:51+00:00",
+    "fetched_at_utc": "2026-12-04T13:20:48+00:00",
     "rows": 41548,
     "days_requested": 441,
     "days_missing": [],
