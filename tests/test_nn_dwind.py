@@ -52,3 +52,17 @@ def test_live_d2_uses_dwind_with_fallback(frame):
 def _raw_without_day(day):
     raw = fb.load_cache("D-2", check_inputs=False)
     return raw[pd.DatetimeIndex(raw.index.get_level_values(0)) != day]
+
+
+def test_lear_dwind_only_d2_and_equal_to_nn(frame):
+    from pipeline.lear import cutoff_backtest as cb
+
+    assert cb.LEAR_DWIND == {"D-2"}
+    X, _ = cb.daily_matrix("D-2", frame=fb.load_cache("D-2", check_inputs=False))
+    d = pd.Timestamp("2026-11-15")
+    row = X.loc[X.index.tz_localize(None) == d].iloc[0]
+    nn = frame.xs(d, level="delivery_date").iloc[0]
+    assert row["dwind_land"] == pytest.approx(nn["dwind_land"])
+    assert row["dwind_off"] == pytest.approx(nn["dwind_off"])
+    X3, _ = cb.daily_matrix("D-3", frame=fb.load_cache("D-3", check_inputs=False))
+    assert not any(c.startswith("dwind_") for c in X3.columns)

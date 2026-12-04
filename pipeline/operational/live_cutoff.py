@@ -158,14 +158,17 @@ def check_inputs(run: pd.Timestamp, log: Log) -> None:
 
 # Backtest run whose LEAR forecasts feed the live SQRA calibration. It must use the same LEAR design as the
 # live model (04.12.2026: v2 = 991 columns + gas, LEAR_GAS = True); v1 in the main folder has no gas.
-LEAR_BACKTEST_TAG = "v2"
+# D-2 v3 (04.12.2026): v2 + EXAA + dwind (cb.LEAR_DWIND); D-2 v2 (without dwind) is kept for reference.
+LEAR_BACKTEST_TAG = {"D-3": "v2", "D-2": "v3"}
 
 
 def lear_backtest_dir(cutoff: str) -> Path:
-    d = cb.OUT / cutoff / LEAR_BACKTEST_TAG
+    d = cb.OUT / cutoff / LEAR_BACKTEST_TAG.get(cutoff, "v2")
     meta = json.loads((d / "meta.json").read_text())
     if bool(meta.get("gas", False)) != cb.LEAR_GAS:
         raise SystemExit(f"LEAR backtest {d} gas={meta.get('gas')} differs from live LEAR_GAS={cb.LEAR_GAS}; stop.")
+    if bool(meta.get("dwind", False)) != (cutoff in cb.LEAR_DWIND):
+        raise SystemExit(f"LEAR backtest {d} dwind={meta.get('dwind')} differs from live LEAR_DWIND; stop.")
     return d
 
 

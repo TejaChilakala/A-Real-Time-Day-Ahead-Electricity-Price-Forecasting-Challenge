@@ -62,6 +62,10 @@ DAILY: list[str] = []
 # Gas (variable 18, THE gas day index of the run date - 1) enters as one daily column if enabled.
 # Default follows the NN decision (04.12.2026); --gas / --no-gas override it.
 LEAR_GAS = True  # 04.12.2026: quantile MLP adopted gas (reports/nn_tuning/D-3_gas.json) -> LEAR gets it too
+# Wind change vs the previous delivery day (daily mean land c5 / offshore, as Config.dwind of the NN) for the
+# cut-offs listed here (04.12.2026, Teja: the D-2 NN adopted dwind in round 2 -> LEAR gets the same information,
+# fairness rule "same inputs"). Two daily columns; D-3 unchanged.
+LEAR_DWIND = {"D-2"}
 
 
 def _rename(col: str) -> str:
@@ -98,6 +102,13 @@ def daily_matrix(cutoff: str, use_week_load: bool = False, keep_days=(),
     cal = pd.DataFrame(index=wide.index)
     for c in DAILY + (["gas"] if (LEAR_GAS if use_gas is None else use_gas) else []):
         cal[c] = day[c].mean()
+    if cutoff in LEAR_DWIND:
+        days = pd.DatetimeIndex(cal.index)
+        for name, cols in (("land", [c for c in WIND_HOURLY if c.startswith("ws_c5")]),
+                           ("off", ["ws_N1", "ws_N2", "ws_N3", "ws_O"])):
+            wm = f[cols].mean(axis=1).groupby(level="delivery_date").mean()
+            wm.index = pd.DatetimeIndex(wm.index)
+            cal[f"dwind_{name}"] = wm.reindex(days).to_numpy() - wm.reindex(days - pd.Timedelta(days=1)).to_numpy()
     dow = day["dow"].first()
     for d in range(1, 7):
         cal[f"weekday_{d}"] = (dow == d).astype(float)
@@ -293,7 +304,8 @@ def main(argv=None):
     out = OUT / a.cutoff / a.out_tag if a.out_tag else OUT / a.cutoff
     out.mkdir(parents=True, exist_ok=True)
     gas = LEAR_GAS if a.gas is None else a.gas
-    meta = {"cutoff": a.cutoff, "days": [start, end], "week_load": a.week_load, "gas": gas, "members": {}}
+    meta = {"cutoff": a.cutoff, "days": [start, end], "week_load": a.week_load, "gas": gas,
+            "dwind": a.cutoff in LEAR_DWIND, "members": {}}
     if (out / "meta.json").exists():  # partial rerun (e.g. --members 364): keep the other members' info
         meta["members"] = {int(k): v for k, v in json.loads((out / "meta.json").read_text()).get("members", {}).items()}
     members = []
