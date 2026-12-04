@@ -15,6 +15,7 @@ Log: results\live\vm_logs\<cutoff>_<Berlin time>.log (committed with the outputs
 #>
 param(
     [string]$Cutoff = "D-3",
+    [int]$Jobs = 2,  # the VM is shared: at most 2 of its 4 cores (each process runs single-threaded BLAS/torch)
     [switch]$Submit,
     [switch]$NoGit
 )
@@ -64,7 +65,7 @@ if (-not $Healthy) {
 }
 
 # 3. forecast (and submission)
-$PyArgs = @("-m", "pipeline.operational.live_cutoff", "--cutoff", $Cutoff)
+$PyArgs = @("-m", "pipeline.operational.live_cutoff", "--cutoff", $Cutoff, "--jobs", $Jobs)
 if ($Submit) { $PyArgs += "--submit" }
 & $Py @PyArgs
 $RunCode = $LASTEXITCODE
