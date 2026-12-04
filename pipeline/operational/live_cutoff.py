@@ -5,7 +5,9 @@ max 8.58 h after run start in 425 runs), e.g. 09:00 Berlin; target day D = R + l
 
 Steps (each timed and logged to results/live/<cutoff>/<D>/run_log.json):
  1. fetch   SDAC prices (ENTSO-E key), IFS oper + IFS-ENS run R (Google, fallback AWS)
- 2. features rebuild the feature cache (pipeline.features.build), check target row complete
+ 2. features rebuild the feature cache (pipeline.features.build + pipeline.features.exaa), check target row complete
+            D-2 (decision 03.12./04.12.2026): EXAA price of D-1 (auction 10:15 on R) is an input. If it is
+            missing for the target day, only the NN runs, without EXAA (no SQRA/ensemble), and a flag is logged.
  3. history LEAR forecasts for the 60 SQRA calibration days ending at R; missing days are
             computed with the backtest code (results/cutoff_backtest + results/live history)
  4. LEAR    target day, windows 56/112/364 in parallel (training ends at R = D-lead)
@@ -54,6 +56,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from pipeline.features import build as fb  # noqa: E402
+from pipeline.features import exaa as fx  # noqa: E402
 from pipeline.lear import cutoff_backtest as cb  # noqa: E402
 from pipeline.operational import prefit as pf  # noqa: E402
 
@@ -106,7 +109,22 @@ def _py(script: str, *args: str) -> int:
     return subprocess.call([sys.executable, str(REPO / "scripts" / "data" / script), *args], cwd=REPO)
 
 
-def fetch(run: pd.Timestamp, log: Log) -> None:
+def fetch_exaa(run: pd.Timestamp, log: Log) -> None:
+    """EXAA prices up to delivery day R+1 (auction 10:15 on R); logs the fetch time and the completeness of R+1,
+    so the ENTSO-E publication time of EXAA (not measured so far) is documented by the live runs."""
+    rc = _py("fetch_entsoe_prices.py", "--only", "exaa", "--start",
+             (run - pd.Timedelta(days=10)).strftime("%Y-%m-%d"), "--end", (run + pd.Timedelta(days=1)).strftime("%Y-%m-%d"))
+    fx.exaa_canonical.cache_clear()
+    m = fx.exaa_canonical()
+    nxt = run + pd.Timedelta(days=1)
+    ok = bool(nxt in m.index and np.isfinite(m.loc[nxt].to_numpy(float)).all())
+    log.step("fetch EXAA", returncode=rc, fetched_at=datetime.now(BERLIN).isoformat(timespec="seconds"),
+             delivery_day=str(nxt.date()), complete=ok)
+    if rc:
+        log.flags.append("EXAA fetch failed")
+
+
+def fetch(run: pd.Timestamp, log: Log, cutoff: str = "D-3") -> None:
     """Catch up prices and IFS runs from the last stored run up to R."""
     r = run.strftime("%Y-%m-%d")
     rc = _py("fetch_entsoe_prices.py", "--only", "sdac", "--start",
@@ -114,6 +132,8 @@ def fetch(run: pd.Timestamp, log: Log) -> None:
     log.step("fetch prices", returncode=rc)
     if rc:
         log.flags.append("price fetch failed")
+    if fx.exaa_lags(cutoff):
+        fetch_exaa(run, log)
     runs = sorted(p.name[:8] for p in (fb.DATA / "ifs_oper" / "0p25").glob("20*/*") if (p / "manifest.json").exists())
     start = min((pd.Timestamp(runs[-1]) + pd.Timedelta(days=1)) if runs else run, run).strftime("%Y-%m-%d")
     rc1 = _py("fetch_ifs_google.py", "--start", start, "--end", r)
@@ -202,11 +222,14 @@ def append_live(cutoff: str, new: dict[int, pd.DataFrame]) -> None:
         allf[~allf.index.duplicated(keep="last")].sort_index().to_csv(f)
 
 
-def fetch_training(run: pd.Timestamp, log: Log) -> None:
+def fetch_training(run: pd.Timestamp, log: Log, cutoff: str = "D-3") -> None:
     """Night fetch for --prefit: prices and gas only (the IFS run of R is not out before ~09:10 Berlin)."""
     r = run.strftime("%Y-%m-%d")
     rc = _py("fetch_entsoe_prices.py", "--only", "sdac", "--start",
              (run - pd.Timedelta(days=10)).strftime("%Y-%m-%d"), "--end", r)
+    if fx.exaa_lags(cutoff):  # training rows need EXAA up to delivery day R (auction R-1)
+        rc = rc or _py("fetch_entsoe_prices.py", "--only", "exaa", "--start",
+                       (run - pd.Timedelta(days=10)).strftime("%Y-%m-%d"), "--end", r)
     rc3 = _py("fetch_the_gas.py")
     rc4 = _py("fetch_the_gas.py", "--log-preliminary")
     log.step("fetch (prefit)", prices=rc, gas_final=rc3, gas_preliminary=rc4)
@@ -313,12 +336,23 @@ def main(argv=None) -> None:
     log.step("start", cutoff=a.cutoff, run_date=str(run.date()), target=str(target.date()), jobs=a.jobs)
 
     if not a.skip_fetch:
-        (fetch_training if a.prefit else fetch)(run, log)
+        (fetch_training if a.prefit else fetch)(run, log, a.cutoff)
     if not a.prefit:
         check_inputs(run, log)
-    frame = fb.build_features(a.cutoff, log=lambda *_: None)
-    fb.write_cache(a.cutoff, frame)
+    frame = fx.build(a.cutoff, log=lambda *_: None)
+    fx.write_cache(a.cutoff, frame)
     log.step("features", n_days=int(frame.index.get_level_values(0).nunique()))
+    # EXAA fallback (D-2, decision 04.12.2026): EXAA of D-1 missing for the target -> NN only, without EXAA.
+    exaa_cols = [c for c in frame.columns if c.startswith("exaa_lag")]
+    exaa_fallback = False
+    if exaa_cols and not (a.prefit or a.lear_days or a.backfill_only):
+        tgt = frame.loc[pd.DatetimeIndex(frame.index.get_level_values(0)) == target, exaa_cols]
+        if tgt.empty or not np.isfinite(tgt.to_numpy(float)).all():
+            exaa_fallback = True
+            frame = frame.drop(columns=exaa_cols)
+            log.flags.append(f"EXAA of {(target - pd.Timedelta(days=1)).date()} missing: fallback NN without EXAA, "
+                             "no SQRA/ensemble")
+        log.step("EXAA check", target_complete=not exaa_fallback)
 
     if a.lear_days:
         days = [pd.Timestamp(x) for x in a.lear_days.split(",")]
@@ -347,14 +381,18 @@ def main(argv=None) -> None:
         print("FLAGS:", log.flags or "none")
         return
 
-    X, Y = cb.daily_matrix(a.cutoff, keep_days=[target])
-    tz_target = target.tz_localize(cb.TZ)
-    if tz_target not in X.index:
-        raise SystemExit(f"Target {target.date()} has incomplete features (price lags or weather); stop.")
-    if not np.isfinite(X.loc[tz_target].to_numpy(float)).all():
-        raise SystemExit("Target feature row contains NaN; stop.")
-
     selected = [x.strip() for x in a.models.split(",") if x.strip()]
+    tz_target = target.tz_localize(cb.TZ)
+    if exaa_fallback:
+        selected = [m for m in selected if m == "nn"]
+        log.step("EXAA fallback", models=selected)
+    else:
+        X, Y = cb.daily_matrix(a.cutoff, keep_days=[target])
+        if tz_target not in X.index:
+            raise SystemExit(f"Target {target.date()} has incomplete features (price lags or weather); stop.")
+        if not np.isfinite(X.loc[tz_target].to_numpy(float)).all():
+            raise SystemExit("Target feature row contains NaN; stop.")
+
     # LEAR/SQRA is only needed for the sqra and ensemble accounts; NN-only runs skip it (minutes vs. ~1 h).
     need_lear = bool({"sqra", "ensemble"} & set(selected))
     q = None
