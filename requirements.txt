@@ -21,5 +21,7 @@ scipy
 shapely
 tzdata
 xarray
+h5netcdf  # NetCDF backend of fetch_ifs_google.py / fetch_ifs_ens_google.py
+h5py
 netCDF4
 torch>=2.0  # quantile MLP (pipeline/nn); Python 3.9 gets torch 2.8
