@@ -13,6 +13,8 @@ Quantiles (secondary):
   test: quantile MLP vs SQRA (two-sided GW on daily pinball)
 
 Output: reports/test_d3/summary.json, point_daily.csv, quantile_daily.csv
+Options (04.12.2026): --lear <dir> (default results/cutoff_backtest/D-3 = v1), --out <dir>, e.g.
+    python scripts/analysis/test_d3.py --lear results/cutoff_backtest/D-3/v2 --out reports/test_d3_v2
 """
 
 from __future__ import annotations
@@ -66,9 +68,16 @@ def pinball_matrix(q: pd.DataFrame) -> np.ndarray:
 
 
 def main() -> None:
+    import argparse
+    global OUT
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--lear", default="results/cutoff_backtest/D-3")
+    ap.add_argument("--out", default=str(OUT.relative_to(REPO)))
+    a = ap.parse_args()
+    OUT = REPO / a.out
     OUT.mkdir(parents=True, exist_ok=True)
     nn_p = _read("results/nn_backtest/D-3/point/final/mlp_point.csv")
-    sqra = _read("results/cutoff_backtest/D-3/sqra.csv")
+    sqra = _read(f"{a.lear}/sqra.csv")
     nn_q = _read("results/nn_backtest/D-3/final/mlp.csv")
     idx = nn_p.index.intersection(sqra.index).intersection(nn_q.index)
     days = idx.get_level_values(0).unique()
