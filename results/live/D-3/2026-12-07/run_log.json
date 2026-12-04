@@ -1,0 +1,53 @@
+{
+ "steps": [
+  {
+   "step": "start",
+   "t_s": 0.0,
+   "cutoff": "D-3",
+   "run_date": "2026-12-04",
+   "target": "2026-12-07",
+   "jobs": 9
+  },
+  {
+   "step": "fetch prices",
+   "t_s": 13.9,
+   "returncode": 0
+  },
+  {
+   "step": "fetch IFS",
+   "t_s": 14.7,
+   "start": "2026-12-04",
+   "end": "2026-12-04",
+   "rc_oper": 0,
+   "rc_ens": 0
+  },
+  {
+   "step": "fetch gas",
+   "t_s": 21.6,
+   "rc_final": 0,
+   "rc_preliminary": 0
+  },
+  {
+   "step": "inputs ok",
+   "t_s": 21.6,
+   "ifs_run": "2026-12-04"
+  },
+  {
+   "step": "features",
+   "t_s": 50.3,
+   "n_days": 426
+  },
+  {
+   "step": "history",
+   "t_s": 50.4,
+   "calib_days": 60,
+   "missing": 4
+  },
+  {
+   "step": "backfill done",
+   "t_s": 252.0,
+   "days": 4
+  }
+ ],
+ "flags": []
+}
