@@ -1,0 +1,262 @@
+{
+ "point": {
+  "monthly": [
+   {
+    "set": "tune",
+    "model": "start",
+    "month": 6,
+    "n": 26,
+    "score": 35.07,
+    "bias_daymean": 1.64,
+    "level_share_mse": 0.27
+   },
+   {
+    "set": "tune",
+    "model": "start",
+    "month": 7,
+    "n": 31,
+    "score": 25.44,
+    "bias_daymean": -2.01,
+    "level_share_mse": 0.25
+   },
+   {
+    "set": "tune",
+    "model": "start",
+    "month": 8,
+    "n": 31,
+    "score": 28.43,
+    "bias_daymean": 10.31,
+    "level_share_mse": 0.32
+   },
+   {
+    "set": "tune",
+    "model": "G1",
+    "month": 6,
+    "n": 26,
+    "score": 35.06,
+    "bias_daymean": 2.07,
+    "level_share_mse": 0.32
+   },
+   {
+    "set": "tune",
+    "model": "G1",
+    "month": 7,
+    "n": 31,
+    "score": 24.14,
+    "bias_daymean": -3.96,
+    "level_share_mse": 0.27
+   },
+   {
+    "set": "tune",
+    "model": "G1",
+    "month": 8,
+    "n": 31,
+    "score": 27.1,
+    "bias_daymean": 9.59,
+    "level_share_mse": 0.34
+   },
+   {
+    "set": "test",
+    "model": "start",
+    "month": 9,
+    "n": 30,
+    "score": 45.07,
+    "bias_daymean": -7.47,
+    "level_share_mse": 0.41
+   },
+   {
+    "set": "test",
+    "model": "start",
+    "month": 10,
+    "n": 31,
+    "score": 50.87,
+    "bias_daymean": 17.43,
+    "level_share_mse": 0.61
+   },
+   {
+    "set": "test",
+    "model": "start",
+    "month": 11,
+    "n": 30,
+    "score": 48.89,
+    "bias_daymean": -16.97,
+    "level_share_mse": 0.59
+   },
+   {
+    "set": "test",
+    "model": "G1",
+    "month": 9,
+    "n": 30,
+    "score": 48.33,
+    "bias_daymean": -22.76,
+    "level_share_mse": 0.4
+   },
+   {
+    "set": "test",
+    "model": "G1",
+    "month": 10,
+    "n": 31,
+    "score": 44.33,
+    "bias_daymean": 13.43,
+    "level_share_mse": 0.56
+   },
+   {
+    "set": "test",
+    "model": "G1",
+    "month": 11,
+    "n": 30,
+    "score": 56.35,
+    "bias_daymean": -8.93,
+    "level_share_mse": 0.71
+   }
+  ],
+  "daily_relations": {
+   "test": {
+    "gain~gas_chg7": -0.127,
+    "pred_shift~gas_chg7": 0.504,
+    "pred_shift~err_start": 0.197,
+    "mean_pred_shift": 3.75,
+    "days_better": 44,
+    "n": 91
+   },
+   "tune": {
+    "gain~gas_chg7": 0.158,
+    "pred_shift~gas_chg7": 0.127,
+    "pred_shift~err_start": -0.064,
+    "mean_pred_shift": 0.81,
+    "days_better": 56,
+    "n": 88
+   }
+  }
+ },
+ "quantile": {
+  "monthly": [
+   {
+    "set": "tune",
+    "model": "start",
+    "month": 6,
+    "n": 26,
+    "score": 8.97,
+    "bias_daymean": 11.56,
+    "level_share_mse": 0.3
+   },
+   {
+    "set": "tune",
+    "model": "start",
+    "month": 7,
+    "n": 31,
+    "score": 6.13,
+    "bias_daymean": 2.94,
+    "level_share_mse": 0.22
+   },
+   {
+    "set": "tune",
+    "model": "start",
+    "month": 8,
+    "n": 31,
+    "score": 6.2,
+    "bias_daymean": 10.68,
+    "level_share_mse": 0.34
+   },
+   {
+    "set": "tune",
+    "model": "G1",
+    "month": 6,
+    "n": 26,
+    "score": 9.32,
+    "bias_daymean": 15.47,
+    "level_share_mse": 0.33
+   },
+   {
+    "set": "tune",
+    "model": "G1",
+    "month": 7,
+    "n": 31,
+    "score": 5.94,
+    "bias_daymean": 1.79,
+    "level_share_mse": 0.22
+   },
+   {
+    "set": "tune",
+    "model": "G1",
+    "month": 8,
+    "n": 31,
+    "score": 6.01,
+    "bias_daymean": 9.07,
+    "level_share_mse": 0.32
+   },
+   {
+    "set": "test",
+    "model": "start",
+    "month": 9,
+    "n": 30,
+    "score": 11.81,
+    "bias_daymean": 11.87,
+    "level_share_mse": 0.44
+   },
+   {
+    "set": "test",
+    "model": "start",
+    "month": 10,
+    "n": 31,
+    "score": 12.01,
+    "bias_daymean": 22.89,
+    "level_share_mse": 0.55
+   },
+   {
+    "set": "test",
+    "model": "start",
+    "month": 11,
+    "n": 30,
+    "score": 13.05,
+    "bias_daymean": 0.88,
+    "level_share_mse": 0.62
+   },
+   {
+    "set": "test",
+    "model": "G1",
+    "month": 9,
+    "n": 30,
+    "score": 11.1,
+    "bias_daymean": -5.23,
+    "level_share_mse": 0.43
+   },
+   {
+    "set": "test",
+    "model": "G1",
+    "month": 10,
+    "n": 31,
+    "score": 9.87,
+    "bias_daymean": 9.19,
+    "level_share_mse": 0.44
+   },
+   {
+    "set": "test",
+    "model": "G1",
+    "month": 11,
+    "n": 30,
+    "score": 12.59,
+    "bias_daymean": -1.7,
+    "level_share_mse": 0.6
+   }
+  ],
+  "daily_relations": {
+   "test": {
+    "gain~gas_chg7": 0.108,
+    "pred_shift~gas_chg7": 0.228,
+    "pred_shift~err_start": 0.386,
+    "mean_pred_shift": 11.15,
+    "days_better": 63,
+    "n": 91
+   },
+   "tune": {
+    "gain~gas_chg7": 0.208,
+    "pred_shift~gas_chg7": 0.358,
+    "pred_shift~err_start": -0.024,
+    "mean_pred_shift": -0.18,
+    "days_better": 52,
+    "n": 88
+   }
+  }
+ }
+}
