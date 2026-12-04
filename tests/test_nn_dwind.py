@@ -28,9 +28,27 @@ def test_dwind_is_daily_wind_change(frame):
 
 
 def test_dwind_only_with_config(frame):
-    for cut in ("D-3", "D-2"):
+    for cut in ("D-3",):  # D-2 live uses dwind since round 2 (04.12.2026)
         for kind in ("point", "quantile"):
             cfg, _ = tuned_config(cut, kind)
             assert not any(c.startswith("dwind_") for c in apply_config(frame, cfg)[1])
     _, cols = apply_config(frame, Config(dwind=True))
     assert {"dwind_land", "dwind_off"} <= set(cols)
+
+
+def test_live_d2_uses_dwind_with_fallback(frame):
+    from pipeline.nn.live import without_dwind
+
+    for kind in ("point", "quantile"):
+        cfg, src = tuned_config("D-2", kind)
+        assert src == "D-2" and cfg.dwind
+        d = pd.Timestamp("2026-11-15")
+        assert without_dwind(cfg, frame, d).dwind
+        broken = compact_frame("D-2", frame=_raw_without_day(d - pd.Timedelta(days=1)))
+        assert not without_dwind(cfg, broken, d).dwind
+        assert without_dwind(cfg, frame, None).dwind  # night prefit: no target, no fallback
+
+
+def _raw_without_day(day):
+    raw = fb.load_cache("D-2", check_inputs=False)
+    return raw[pd.DatetimeIndex(raw.index.get_level_values(0)) != day]

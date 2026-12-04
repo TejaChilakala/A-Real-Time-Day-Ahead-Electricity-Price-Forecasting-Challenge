@@ -50,8 +50,10 @@ SETS = {"tune": ("2026-09-01", "2026-10-31"), "check": ("2026-11-01", "2026-11-3
 MIN_GAIN, MAX_LOSS = 0.02, -0.02
 DAYS = "2026-09-01:2026-11-30"
 NNT = REPO / "reports" / "nn_tuning"
-BASE_CFG = {"point": json.loads((NNT / "D-2_point.json").read_text())["final_config"],
-            "quantile": json.loads((NNT / "D-2.json").read_text())["live_config"]}
+# Base configurations = live configurations before round 2 (frozen; D-2.json / D-2_point.json now carry dwind).
+BASE_CFG = {"point": {"target": "level", "weight_decay": 0.001, "loss": "mse", "bias_shift": True, "dropout": 0.1},
+            "quantile": {"target": "level", "holdout": "last", "half_life": None, "weight_decay": 0.001,
+                         "conformal": True, "trend": True, "gas": "level", "level": "exaa"}}
 BASE_RUN = {"point": v1_dir("point", "V0"), "quantile": v1_dir("quantile", "V2")}
 VARIANTS = {  # name: (config override, seeds)
     "point": {"P1": ({"bias_shift": False}, 5), "P2": ({"weight_decay": 1e-4, "dropout": 0.0}, 5),

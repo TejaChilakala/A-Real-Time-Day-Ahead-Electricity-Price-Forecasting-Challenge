@@ -16,7 +16,9 @@
   "conformal": true,
   "trend": true,
   "gas": "level",
-  "level": "exaa"
+  "level": "exaa",
+  "dwind": true
  },
- "live_config_decision": "04.12.2026, pre-specified rule (scripts/analysis/nn_d2_variants.py -> reports/nn_tuning/D-2_variants.json): V2 level='exaa' gain tuning -1.57 % (n = 88), autumn +3.96 % (n = 91, seen), GW two-sided p = 0.98 / 0.75 (n.s.); coverage 50/95 % autumn 0.472/0.935 vs V0 0.479/0.926, width 95 % 157.1 vs 167.3. Eligible (autumn >= +2 %, tuning >= -2 %) -> live. Without EXAA (fallback) the level falls back to 'd' (= V1). Point MLP unchanged (no variant eligible)."
+ "live_config_decision": "04.12.2026, pre-specified rule (scripts/analysis/nn_d2_variants.py -> reports/nn_tuning/D-2_variants.json): V2 level='exaa' gain tuning -1.57 % (n = 88), autumn +3.96 % (n = 91, seen), GW two-sided p = 0.98 / 0.75 (n.s.); coverage 50/95 % autumn 0.472/0.935 vs V0 0.479/0.926, width 95 % 157.1 vs 167.3. Eligible (autumn >= +2 %, tuning >= -2 %) -> live. Without EXAA (fallback) the level falls back to 'd' (= V1). Point MLP unchanged (no variant eligible).",
+ "live_config_round2": "04.12.2026: Q3 (dwind) chosen by the pre-registered rule of scripts/analysis/nn_d2_round2.py (tune 01.09.-31.10., check November; reports/nn_tuning/D-2_round2.json). Fallback live: dwind of the target day missing -> model without dwind (pipeline.nn.live.without_dwind)."
 }

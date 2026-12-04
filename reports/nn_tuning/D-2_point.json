@@ -7,5 +7,14 @@
   "loss": "mse",
   "bias_shift": true,
   "dropout": 0.1
- }
+ },
+ "live_config": {
+  "target": "level",
+  "weight_decay": 0.001,
+  "loss": "mse",
+  "bias_shift": true,
+  "dropout": 0.1,
+  "dwind": true
+ },
+ "live_config_round2": "04.12.2026: P4 (dwind) chosen by the pre-registered rule of scripts/analysis/nn_d2_round2.py (tune 01.09.-31.10., check November; reports/nn_tuning/D-2_round2.json). Fallback live: dwind of the target day missing -> model without dwind (pipeline.nn.live.without_dwind)."
 }

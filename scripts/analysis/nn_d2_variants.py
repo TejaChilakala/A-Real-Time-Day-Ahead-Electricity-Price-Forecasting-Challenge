@@ -50,8 +50,10 @@ MIN_GAIN, MAX_LOSS = 0.02, -0.02
 D3_REF = {"point": {"tune": "point/gas_tune/start", "autumn": "point/gas_test/start"},
           "quantile": {"tune": "gas_tune/G1_gas", "autumn": "gas_test/G1_gas"}}
 DAYS = "2026-06-05:2026-11-30"
-QUANTILE = json.loads((REPO / "reports" / "nn_tuning" / "D-2.json").read_text())["live_config"]
-POINT = json.loads((REPO / "reports" / "nn_tuning" / "D-2_point.json").read_text())["final_config"]
+# Base configurations as used for the runs (04.12.2026), frozen: D-2.json / D-2_point.json changed later (round 2).
+QUANTILE = {"target": "level", "holdout": "last", "half_life": None, "weight_decay": 0.001, "conformal": True,
+            "trend": True, "gas": "level"}
+POINT = {"target": "level", "weight_decay": 0.001, "loss": "mse", "bias_shift": True, "dropout": 0.1}
 VARIANTS = {  # name: (config override, --exaa)
     "V0": ({}, "full"),
     "V1": ({}, "none"),

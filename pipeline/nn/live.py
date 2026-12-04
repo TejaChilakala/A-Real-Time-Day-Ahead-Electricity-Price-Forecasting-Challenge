@@ -47,6 +47,17 @@ def without_exaa(cfg: Config, frame: pd.DataFrame) -> Config:
     return cfg
 
 
+def without_dwind(cfg: Config, compact: pd.DataFrame, target: pd.Timestamp | None) -> Config:
+    """dwind fallback (D-2): if the wind change of the target day cannot be computed (weather of the target day or of
+    the previous day missing), the model runs without the two dwind inputs (= the round-2 base configuration)."""
+    if not cfg.dwind or target is None:
+        return cfg
+    t = compact[pd.DatetimeIndex(compact.index.get_level_values(0)) == target]
+    if len(t) and t[["dwind_land", "dwind_off"]].notna().all().all():
+        return cfg
+    return replace(cfg, dwind=False)
+
+
 def forecast(cutoff: str, frame: pd.DataFrame, target: pd.Timestamp, lead: int,
              kind: str = "quantile") -> tuple[pd.DataFrame, dict]:
     """Forecast for `target` (tz-naive day); info dict for the run log.
@@ -56,6 +67,7 @@ def forecast(cutoff: str, frame: pd.DataFrame, target: pd.Timestamp, lead: int,
     cfg, source = tuned_config(cutoff, kind)
     cfg = without_exaa(cfg, frame)
     f = compact_frame(cutoff, frame=frame)
+    cfg = without_dwind(cfg, f, target)
     f, cols = apply_config(f, cfg)
     if (pd.DatetimeIndex(f.index.get_level_values(0)) == target).sum() == 0:
         raise ValueError(f"NN: target {target.date()} has incomplete compact features")

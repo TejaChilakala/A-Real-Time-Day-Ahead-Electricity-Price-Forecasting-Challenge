@@ -237,12 +237,14 @@ def fetch_training(run: pd.Timestamp, log: Log, cutoff: str = "D-3") -> None:
         log.flags.append("prefit fetch failed")
 
 
-def nn_frame(cutoff: str, frame: pd.DataFrame, kind: str):
+def nn_frame(cutoff: str, frame: pd.DataFrame, kind: str, target: pd.Timestamp | None = None):
     from pipeline.nn import live as nn_live
     from pipeline.nn.features import apply_config, compact_frame
     cfg, source = nn_live.tuned_config(cutoff, kind)
     cfg = nn_live.without_exaa(cfg, frame)  # EXAA fallback: level='exaa' -> 'd'
-    f, cols = apply_config(compact_frame(cutoff, frame=frame), cfg)
+    compact = compact_frame(cutoff, frame=frame)
+    cfg = nn_live.without_dwind(cfg, compact, target)  # dwind fallback (only with a target, not in the night prefit)
+    f, cols = apply_config(compact, cfg)
     return f, cols, cfg, source
 
 
@@ -293,7 +295,7 @@ def nn_target(cutoff: str, frame: pd.DataFrame, target: pd.Timestamp, lead: int,
     from pipeline.nn import live as nn_live
     b = pf.load(pf.model_dir(cutoff, target) / f"nn_{kind}.pkl")
     if b is not None:
-        f, cols, cfg, source = nn_frame(cutoff, frame, kind)
+        f, cols, cfg, source = nn_frame(cutoff, frame, kind, target)
         X, y, _ = pf.nn_train_rows(f, cols, target, lead)
         if b["cols"] == cols and b["cfg"] == cfg.as_dict() and b["fingerprint"] == pf.fingerprint(X.assign(_y=y)):
             if (pd.DatetimeIndex(f.index.get_level_values(0)) == target).sum() == 0:
@@ -303,6 +305,8 @@ def nn_target(cutoff: str, frame: pd.DataFrame, target: pd.Timestamp, lead: int,
             return mean, {"source": "prefit", "config_from": source, "best_epochs": b["best_epochs"],
                           "n_train_rows": b["n_train_rows"],
                           "seed_sd_mean": round(float(seeds.groupby(level=["delivery_date", "mtu"])[col].std().mean()), 2)}
+        if not cfg.dwind and nn_live.tuned_config(cutoff, kind)[0].dwind:
+            log.flags.append(f"NN {kind}: dwind of the target day missing, model without dwind")
         log.flags.append(f"NN {kind}: prefit model does not match (config or training rows); fit now")
     else:
         log.flags.append(f"NN {kind}: no prefit model; fit now")
