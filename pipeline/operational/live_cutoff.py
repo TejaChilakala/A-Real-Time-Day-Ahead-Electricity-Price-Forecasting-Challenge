@@ -97,6 +97,12 @@ def fetch(run: pd.Timestamp, log: Log) -> None:
     rc1 = _py("fetch_ifs_google.py", "--start", start, "--end", r)
     rc2 = _py("fetch_ifs_ens_google.py", "--start", start, "--end", r)
     log.step("fetch IFS", start=start, end=r, rc_oper=rc1, rc_ens=rc2)
+    # Gas day index (variable 18): final history, then the running preliminary values (gas day R-1 ends 06:00).
+    rc3 = _py("fetch_the_gas.py")
+    rc4 = _py("fetch_the_gas.py", "--log-preliminary")
+    log.step("fetch gas", rc_final=rc3, rc_preliminary=rc4)
+    if rc3 or rc4:
+        log.flags.append("gas fetch failed (features fall back to the latest earlier gas day, max. 3 days)")
 
 
 def check_inputs(run: pd.Timestamp, log: Log) -> None:

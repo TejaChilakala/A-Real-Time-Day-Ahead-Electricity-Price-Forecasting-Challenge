@@ -56,6 +56,7 @@ class Config:
     target: str = "abs"          # "abs" | "level" (y - L) | "ratio" (y / L)
     level: str = "d"             # "d" (last published day) | "week" (7 last published days)
     trend: bool = False          # extra inputs: daily means D-lead-1..-3, same MTU on D-14
+    gas: str = ""                # "" | "level" (gas) | "level+chg" (gas, gas_chg7); variable 18, 04.12.2026
     holdout: str = "last"        # "last" | "random" | "none"
     holdout_days: int = 28
     epochs: int = 30             # used when holdout == "none"

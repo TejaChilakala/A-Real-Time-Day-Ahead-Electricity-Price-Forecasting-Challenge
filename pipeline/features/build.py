@@ -15,6 +15,12 @@ Weather features (15-min, then mapped to the 96 canonical local-clock MTUs like 
     ens_rel_sd_rad   relative spread std/mean of 6-h mean irradiance, Germany; 0 if mean <= 20 W/m2;
                      constant within each 6-h block
 
+Gas (variable 18, decided 04.12.2026): THE gas day index (scripts/data/fetch_the_gas.py), one value per
+delivery day, gas day G = run date - 1 (variant ii). Gas day G ends at 06:00 on the run date, i.e. 6 h
+before the 12:00 cut-off; training uses the final value, live the final or else the last preliminary value.
+    gas              index of gas day G (EUR/MWh)
+    gas_chg7         gas(G) - gas(G-7)
+
 Canonical MTUs: the autumn duplicate hour is averaged, the four absent spring MTUs are linearly
 interpolated (pipeline.lear.lear_model.build_daily_mtu_matrix), identical to targets and price lags.
 
@@ -269,6 +275,42 @@ def week_load() -> pd.DataFrame:
     return t.rename(columns={"A60": "load_week_min", "A61": "load_week_max"})
 
 
+GAS_LAG = 1  # gas day = run date - GAS_LAG (variant ii, 04.12.2026)
+
+
+def gas_series(log=print) -> pd.Series:
+    """Gas day index per gas day: final values, completed by the last preliminary value of a gas day.
+
+    A preliminary row stamped t (Berlin) belongs to gas day (t - 6 h).date(); its index is the running
+    value of that gas day, so the last row of a gas day is the closest preliminary value to the final one.
+    """
+    d = pd.read_csv(DATA / "gas_the" / "the_gas_day_index.csv", parse_dates=["gas_day"])
+    s = pd.Series(d.index_eur_mwh.to_numpy(float), index=pd.DatetimeIndex(d.gas_day))
+    p = DATA / "gas_the" / "preliminary_log.csv"
+    if p.exists():
+        q = pd.read_csv(p).dropna(subset=["index_eur_mwh"])
+        t = pd.to_datetime(q.row_time_berlin.str[:19])
+        q = q.assign(gas_day=(t - pd.Timedelta(hours=6)).dt.normalize(), t=t).sort_values(["t", "retrieved_utc"])
+        last = q.groupby("gas_day").index_eur_mwh.last()
+        new = last[~last.index.isin(s.index)]
+        if len(new):
+            log(f"gas: preliminary values used for gas days {[str(x.date()) for x in new.index]}")
+        s = pd.concat([s, new]).sort_index()
+    return s
+
+
+def gas_features(days: pd.DatetimeIndex, lead: int, log=print) -> pd.DataFrame:
+    """gas and gas_chg7 per delivery day; a missing gas day takes the latest earlier one (max. 3 days)."""
+    s = gas_series(log)
+    full = s.reindex(pd.date_range(s.index.min(), max(s.index.max(), days.max()))).ffill(limit=3)
+    g = days - pd.Timedelta(days=lead + GAS_LAG)
+    miss = sorted({str(x.date()) for x in g if x not in s.index and x >= s.index.min()})
+    if miss:
+        log(f"gas: fallback to an earlier gas day for {miss}")
+    gas = full.reindex(g).to_numpy()
+    return pd.DataFrame({"gas": gas, "gas_chg7": gas - full.reindex(g - pd.Timedelta(days=7)).to_numpy()})
+
+
 def calendar_features(index: pd.MultiIndex) -> pd.DataFrame:
     dates = pd.DatetimeIndex(index.get_level_values("delivery_date"))
     mtu = index.get_level_values("mtu").to_numpy()
@@ -324,6 +366,8 @@ def build_features(cutoff: str, start: str | None = None, end: str | None = None
         wl = week_load().reindex(days)
         out["load_week_min"] = wl["load_week_min"].to_numpy()
         out["load_week_max"] = wl["load_week_max"].to_numpy()
+    gf = gas_features(days, co.lead_days, log)
+    out["gas"], out["gas_chg7"] = gf["gas"].to_numpy(), gf["gas_chg7"].to_numpy()
     out = out.join(calendar_features(idx))
     out["price"] = lookup(days)
     out.insert(0, "cutoff", co.name)
@@ -346,6 +390,8 @@ def _input_fingerprint() -> str:
         h.update(f"{p.name}:{p.stat().st_size}".encode())
     for name in ["day_ahead_prices_DE_LU_sdac.csv", "load_week_DE_LU.csv"]:
         h.update((DATA / "entsoe" / name).read_bytes())
+    for p in sorted((DATA / "gas_the").glob("*.csv")):
+        h.update(p.read_bytes())
     h.update((DATA / "ifs_enfo_regions" / "region_weights.csv").read_bytes())
     return h.hexdigest()
 

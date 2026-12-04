@@ -59,6 +59,9 @@ VALIDATION = ("2026-08-04", "2026-08-31")  # summary only covers these days; tes
 WIND_HOURLY = ["ws_c5_00", "ws_c5_01", "ws_c5_02", "ws_c5_03", "ws_c5_04", "ws_N1", "ws_N2", "ws_N3", "ws_O"]
 PER_MTU = ["hdd", "rad_c5_00", "rad_c5_01", "rad_c5_02", "rad_c5_03", "rad_c5_04"]
 DAILY: list[str] = []
+# Gas (variable 18, THE gas day index of the run date - 1) enters as one daily column if enabled.
+# Default follows the NN decision (04.12.2026); --gas / --no-gas override it.
+LEAR_GAS = False
 
 
 def _rename(col: str) -> str:
@@ -73,7 +76,7 @@ def _rename(col: str) -> str:
 
 
 def daily_matrix(cutoff: str, use_week_load: bool = False, keep_days=(),
-                 frame: pd.DataFrame | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+                 frame: pd.DataFrame | None = None, use_gas: bool | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Wide daily design matrix X and price matrix Y (96 columns).
 
     Days with incomplete inputs or prices are dropped, except `keep_days` (live target days,
@@ -91,7 +94,7 @@ def daily_matrix(cutoff: str, use_week_load: bool = False, keep_days=(),
     wide = pd.concat([wide, hourly], axis=1)
     day = f.groupby(level="delivery_date")
     cal = pd.DataFrame(index=wide.index)
-    for c in DAILY:
+    for c in DAILY + (["gas"] if (LEAR_GAS if use_gas is None else use_gas) else []):
         cal[c] = day[c].mean()
     dow = day["dow"].first()
     for d in range(1, 7):
@@ -161,8 +164,9 @@ def _run_chunk(args):
     return fc, rt, coef[["forecast_day", "mtu", "n_nonzero", "alpha"]], sel
 
 
-def run_lear(cutoff: str, days: pd.DatetimeIndex, window: int, jobs: int, use_week_load: bool):
-    X, Y = daily_matrix(cutoff, use_week_load)
+def run_lear(cutoff: str, days: pd.DatetimeIndex, window: int, jobs: int, use_week_load: bool,
+             use_gas: bool | None = None):
+    X, Y = daily_matrix(cutoff, use_week_load, use_gas=use_gas)
     days = pd.DatetimeIndex([d for d in days if d in X.index])
     chunks = [days[i::jobs] for i in range(jobs)]
     with ProcessPoolExecutor(jobs) as ex:
@@ -275,6 +279,8 @@ def main(argv=None):
     ap.add_argument("--every", type=int, default=1, help="use every n-th day of --days (sampling)")
     ap.add_argument("--out-tag", default="", help="write into a subfolder, e.g. 'selection_sample'")
     ap.add_argument("--week-load", action="store_true", help="include week-ahead load (publication time unverified)")
+    ap.add_argument("--gas", action=argparse.BooleanOptionalAction, default=None,
+                    help="include the gas day index as a daily column (default: LEAR_GAS)")
     ap.add_argument("--clip-saved", action="store_true", help="clip saved LEAR forecasts and redo SQRA only")
     a = ap.parse_args(argv)
     if a.clip_saved:
@@ -284,13 +290,14 @@ def main(argv=None):
     days = pd.date_range(start, end, freq="D", tz=TZ)[::a.every]
     out = OUT / a.cutoff / a.out_tag if a.out_tag else OUT / a.cutoff
     out.mkdir(parents=True, exist_ok=True)
-    meta = {"cutoff": a.cutoff, "days": [start, end], "week_load": a.week_load, "members": {}}
+    gas = LEAR_GAS if a.gas is None else a.gas
+    meta = {"cutoff": a.cutoff, "days": [start, end], "week_load": a.week_load, "gas": gas, "members": {}}
     if (out / "meta.json").exists():  # partial rerun (e.g. --members 364): keep the other members' info
         meta["members"] = {int(k): v for k, v in json.loads((out / "meta.json").read_text()).get("members", {}).items()}
     members = []
     for w in map(int, a.members.split(",")):
         t0 = time.perf_counter()
-        fc, rt, coef, sel, shape = run_lear(a.cutoff, days, w, a.jobs, a.week_load)
+        fc, rt, coef, sel, shape = run_lear(a.cutoff, days, w, a.jobs, a.week_load, gas)
         fc.to_csv(out / f"lear_d{w}.csv")
         (out / f"lear_d{w}_raw.csv").unlink(missing_ok=True)  # stale raw file of an earlier run
         coef.to_csv(out / f"lear_d{w}_coef.csv", index=False)
