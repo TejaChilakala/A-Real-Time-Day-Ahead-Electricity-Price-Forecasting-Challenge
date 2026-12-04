@@ -28,6 +28,7 @@ Usage:
     python -m pipeline.operational.live_cutoff --cutoff D-3 --run-date 2026-11-27 --skip-fetch  # replay
     python -m pipeline.operational.live_cutoff --cutoff D-3 --submit        # real submission, all 3 accounts
     python -m pipeline.operational.live_cutoff --cutoff D-3 --submit --models sqra   # only some accounts
+    python -m pipeline.operational.live_cutoff --cutoff D-3 --lear-days 2026-12-05,2026-12-06  # precompute LEAR
 
 If the IFS run cannot be fetched the script stops (no-weather fallback model not built yet).
 """
@@ -207,6 +208,8 @@ def main(argv=None) -> None:
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     ap.add_argument("--skip-fetch", action="store_true")
     ap.add_argument("--backfill-only", action="store_true")
+    ap.add_argument("--lear-days", help="comma-separated delivery days: only compute and store their LEAR forecasts "
+                    "(e.g. future SQRA calibration days on a faster machine), then stop")
     ap.add_argument("--submit", action="store_true", help="really submit to the Energy Arena")
     ap.add_argument("--models", default="ensemble,sqra,nn",
                     help="models to submit, each to its own account (ACCOUNT_KEYS)")
@@ -227,6 +230,17 @@ def main(argv=None) -> None:
     frame = fb.build_features(a.cutoff, log=lambda *_: None)
     fb.write_cache(a.cutoff, frame)
     log.step("features", n_days=int(frame.index.get_level_values(0).nunique()))
+
+    if a.lear_days:
+        days = [pd.Timestamp(x) for x in a.lear_days.split(",")]
+        X, Y = cb.daily_matrix(a.cutoff, keep_days=days)
+        ok = [d.tz_localize(cb.TZ) for d in days if d.tz_localize(cb.TZ) in X.index]
+        if len(ok) < len(days):
+            log.flags.append(f"lear-days without complete features: {len(days) - len(ok)}")
+        append_live(a.cutoff, run_lear_days(X, Y, ok, lead, a.jobs))
+        log.step("lear-days done", days=[str(d.date()) for d in ok], sklearn_convergence_warnings=LEAR_WARNINGS["n"])
+        print("FLAGS:", log.flags or "none")
+        return
 
     X, Y = cb.daily_matrix(a.cutoff, keep_days=[target])
     tz_target = target.tz_localize(cb.TZ)
