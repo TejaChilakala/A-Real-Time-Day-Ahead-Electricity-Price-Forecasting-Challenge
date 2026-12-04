@@ -114,12 +114,26 @@ def check_inputs(run: pd.Timestamp, log: Log) -> None:
     log.step("inputs ok", ifs_run=str(run.date()))
 
 
+# Backtest run whose LEAR forecasts feed the live SQRA calibration. It must use the same LEAR design as the
+# live model (04.12.2026: v2 = 991 columns + gas, LEAR_GAS = True); v1 in the main folder has no gas.
+LEAR_BACKTEST_TAG = "v2"
+
+
+def lear_backtest_dir(cutoff: str) -> Path:
+    d = cb.OUT / cutoff / LEAR_BACKTEST_TAG
+    meta = json.loads((d / "meta.json").read_text())
+    if bool(meta.get("gas", False)) != cb.LEAR_GAS:
+        raise SystemExit(f"LEAR backtest {d} gas={meta.get('gas')} differs from live LEAR_GAS={cb.LEAR_GAS}; stop.")
+    return d
+
+
 def lear_history(cutoff: str) -> dict[int, pd.DataFrame]:
     """Backtest + live LEAR forecasts per window (live overrides backtest)."""
     out = {}
+    bt = lear_backtest_dir(cutoff)
     for w in cb.MEMBERS:
         parts = []
-        for f in (cb.OUT / cutoff / f"lear_d{w}.csv", LIVE / cutoff / f"lear_d{w}.csv"):
+        for f in (bt / f"lear_d{w}.csv", LIVE / cutoff / f"lear_d{w}.csv"):
             if f.exists():
                 parts.append(pd.read_csv(f, parse_dates=["delivery_date"]).set_index(["delivery_date", "mtu"]))
         h = pd.concat(parts) if parts else pd.DataFrame(columns=["y_pred", "y_true"])
