@@ -1,0 +1,20 @@
+{
+ "source": "Decision 04.12.2026 (Teja): D-2 takes over the D-3 configurations unchanged (no own greedy tuning); EXAA inputs (exaa_lag1 + daily mean) are added by the D-2 feature table. Pre-specified test: level='exaa' (EXAA daily mean D-1 as level) adopted only if >= 2 % better on the tuning days 05.06.-31.08.2026.",
+ "copied_from": "reports/nn_tuning/D-3.json",
+ "final_config": {
+  "target": "level",
+  "holdout": "last",
+  "half_life": null,
+  "weight_decay": 0.001,
+  "conformal": true
+ },
+ "live_config": {
+  "target": "level",
+  "holdout": "last",
+  "half_life": null,
+  "weight_decay": 0.001,
+  "conformal": true,
+  "trend": true,
+  "gas": "level"
+ }
+}

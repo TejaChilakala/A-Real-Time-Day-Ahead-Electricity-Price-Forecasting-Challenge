@@ -1,12 +1,15 @@
 """Compact slot-level feature view for the quantile MLP (decision 02.12./03.12.: compact only).
 
-One row = one delivery day x canonical MTU. Inputs (D-3: 35, D-2: 38 columns):
+One row = one delivery day x canonical MTU. Inputs (D-3: 35, D-2: 37 without and 39 with EXAA):
 - weather of the slot: wind 100 m c5 x 5, offshore N1/N2/N3/O, temperature, radiation c5 x 5
 - price lags of the same MTU (D-3: d-3, d-7; D-2: d-2, d-3, d-7)
+- D-2 only (decided 03.12.2026): EXAA price of D-1 for the same MTU (exaa_lag1) and its daily mean;
+  present only if the feature table has exaa_lag columns (pipeline.features.exaa)
 - daily context: daily mean of each price lag, daily mean wind land (c5 mean) and offshore,
   3 IFS-ENS spread aggregates (daily mean)
 - calendar: weekday one-hot (7), holiday, MTU sin/cos
 - level: daily mean price of the last published day (= daily mean of the smallest lag)
+  (Config.level="exaa": daily mean EXAA price of D-1 instead; pre-specified D-2 variant, 04.12.2026)
 Optional columns (level tuning 03.12.2026, only used when the Config asks for them):
 - level_week: mean of the daily mean prices of the 7 last published days (D-lead .. D-lead-6)
 - trend_dm<k>: daily mean price of D-k for k = lead+1 .. lead+3; trend_lag14: price of the same MTU on D-14
@@ -33,9 +36,10 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
     """Long frame indexed (delivery_date, mtu) with feature columns and target `price` (NaN if unknown)."""
     f = fb.load_cache(cutoff) if frame is None else frame
     lags = [c for c in f.columns if c.startswith("price_lag")]
-    out = f[SLOT + lags].copy()
+    exaa = [c for c in f.columns if c.startswith("exaa_lag")]  # D-2 only
+    out = f[SLOT + lags + exaa].copy()
     day = f.groupby(level="delivery_date")
-    for c in lags:
+    for c in lags + exaa:
         out[f"{c}_daymean"] = day[c].transform("mean")
     out["ws_land_daymean"] = f[[c for c in SLOT if c.startswith("ws_c5")]].mean(axis=1).groupby(level="delivery_date").transform("mean")
     out["ws_off_daymean"] = f[["ws_N1", "ws_N2", "ws_N3", "ws_O"]].mean(axis=1).groupby(level="delivery_date").transform("mean")
@@ -85,17 +89,23 @@ def feature_columns(frame: pd.DataFrame, cfg=None) -> list[str]:
 
 
 def apply_config(frame: pd.DataFrame, cfg) -> tuple[pd.DataFrame, list[str]]:
-    """Frame and input columns for a Config: level='week' replaces `level` by the 7-day level."""
+    """Frame and input columns for a Config: level='week' replaces `level` by the 7-day level,
+    level='exaa' by the daily mean EXAA price of D-1 (D-2 only)."""
     if getattr(cfg, "level", "d") == "week":
         frame = frame.copy()
         frame["level"] = frame["level_week"]
+    elif getattr(cfg, "level", "d") == "exaa":
+        if "exaa_lag1_daymean" not in frame:
+            raise ValueError("Config level='exaa' needs a feature table with exaa_lag1 (cut-off D-2)")
+        frame = frame.copy()
+        frame["level"] = frame["exaa_lag1_daymean"]
     cols = feature_columns(frame, cfg)
     return frame[frame[cols].notna().all(axis=1)], cols
 
 
 # Columns that are not rescaled (dummies, sin/cos).
 UNSCALED_PREFIX = ("dow_", "holiday", "mtu_sin", "mtu_cos")
-PRICE_LIKE = ("price_lag", "trend_")
+PRICE_LIKE = ("price_lag", "trend_", "exaa_lag")
 
 
 def is_scaled(col: str) -> bool:

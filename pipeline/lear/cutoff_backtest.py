@@ -68,6 +68,8 @@ def _rename(col: str) -> str:
     """Map feature names onto the column families scale_fold_point recognises."""
     if col.startswith("price_lag"):
         return f"price_d{col[9:]}"          # asinh(robust)
+    if col.startswith("exaa_lag"):
+        return f"exaa_d{col[8:]}"           # asinh(robust), like price lags (D-2 only, 03.12.2026)
     if col.startswith("ws_"):
         return f"wind_speed_{col[3:]}"      # robust
     if col.startswith("rad_"):
@@ -84,7 +86,7 @@ def daily_matrix(cutoff: str, use_week_load: bool = False, keep_days=(),
     """
     f = (fb.load_cache(cutoff) if frame is None else frame).copy()
     f["hdd"] = np.clip(15.0 - f["t2m"], 0.0, None)
-    lags = [c for c in f.columns if c.startswith("price_lag")]
+    lags = [c for c in f.columns if c.startswith(("price_lag", "exaa_lag"))]  # exaa_lag only in D-2 caches
     per_mtu = PER_MTU + lags + (["load_week_min", "load_week_max"] if use_week_load else [])
     wide = f[per_mtu].unstack("mtu")
     wide.columns = [f"{_rename(c)}_mtu_{m}" for c, m in wide.columns]

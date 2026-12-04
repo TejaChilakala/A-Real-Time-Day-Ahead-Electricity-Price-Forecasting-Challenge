@@ -10,20 +10,26 @@ from pipeline.features import build as fb
 from pipeline.lear import cutoff_backtest as cb
 from pipeline.operational import prefit
 
-DAY = pd.Timestamp("2026-12-04")
-LEAD = 3
+# (cut-off, target day, lead); D-2 includes the EXAA lag (pipeline.features.exaa)
+CASES = {"D-3": (pd.Timestamp("2026-12-04"), 3), "D-2": (pd.Timestamp("2026-12-03"), 2)}
 
 
-@pytest.fixture(scope="module")
-def frame():
+@pytest.fixture(scope="module", params=sorted(CASES))
+def case(request):
     try:
-        return fb.load_cache("D-3", check_inputs=False)
+        frame = fb.load_cache(request.param, check_inputs=False)
     except FileNotFoundError:
-        pytest.skip("feature cache D-3 missing")
+        pytest.skip(f"feature cache {request.param} missing")
+    if pd.Timestamp(CASES[request.param][0]) not in set(frame.index.get_level_values(0)):
+        pytest.skip(f"feature cache {request.param} does not reach the test day")
+    return request.param, frame, *CASES[request.param]
 
 
-def test_lear_prefit_equals_cutoff_run(frame):
-    X, Y = cb.daily_matrix("D-3", frame=frame)
+def test_lear_prefit_equals_cutoff_run(case):
+    cutoff, frame, DAY, LEAD = case
+    X, Y = cb.daily_matrix(cutoff, frame=frame)
+    if DAY.tz_localize(cb.TZ) not in X.index:
+        pytest.skip(f"{cutoff}: no complete row (prices) for {DAY.date()} on this machine")
     day = DAY.tz_localize(cb.TZ)
     ref = cb._run_chunk((X, Y, [day], 56, LEAD))[0]
     # night: the target row is not available yet
@@ -34,12 +40,13 @@ def test_lear_prefit_equals_cutoff_run(frame):
 
 
 @pytest.mark.parametrize("kind", ["point", "quantile"])
-def test_nn_prefit_equals_cutoff_run(frame, kind):
+def test_nn_prefit_equals_cutoff_run(case, kind):
+    cutoff, frame, DAY, LEAD = case
     from pipeline.nn import live as nn_live
     from pipeline.nn.backtest import SEEDS, forecast_day
     from pipeline.nn.features import apply_config, compact_frame
-    cfg, _ = nn_live.tuned_config("D-3", kind)
-    f, cols = apply_config(compact_frame("D-3", frame=frame), cfg)
+    cfg, _ = nn_live.tuned_config(cutoff, kind)
+    f, cols = apply_config(compact_frame(cutoff, frame=frame), cfg)
     ref, _, _ = forecast_day((f, cols, DAY, LEAD, SEEDS, cfg))
     night = f[pd.DatetimeIndex(f.index.get_level_values(0)) != DAY]
     b = prefit.fit_nn(night, cols, cfg, DAY, LEAD, SEEDS)
