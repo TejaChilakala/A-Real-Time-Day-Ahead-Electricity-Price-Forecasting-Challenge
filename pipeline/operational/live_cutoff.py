@@ -16,15 +16,18 @@ Steps (each timed and logged to results/live/<cutoff>/<D>/run_log.json):
  8. payload per model (sqra, nn, ensemble), challenge 2 point / challenge 8 quantiles:
             sqra: SQRA median / SQRA quantiles; nn: point MLP (conditional mean, Arena scores RMSE) /
             quantile MLP; ensemble: mean of SQRA median and point MLP / ensemble quantiles;
-            saved as payload_<model>_<kind>.json; only the --model one is submitted, and only with
-            --submit (needs ENERGY_ARENA_API_KEY and Teja's OK)
+            saved as payload_<model>_<kind>.json; with --submit each model goes to its own Arena
+            account (decision 04.12.2026: ensemble -> ENERGY_ARENA_API_KEY_ENSEMBLE, sqra ->
+            ENERGY_ARENA_API_KEY_SQRA, nn -> ENERGY_ARENA_API_KEY_NN; keys from the environment or .env).
+            A model/kind already submitted for this target (marker submitted_<model>_<kind>.json) is
+            skipped, so a retry run never submits twice. Exit code 1 if any requested submission failed.
 
 Usage:
     python -m pipeline.operational.live_cutoff --cutoff D-3                 # today, no submission
     python -m pipeline.operational.live_cutoff --cutoff D-3 --backfill-only # prepare history only
     python -m pipeline.operational.live_cutoff --cutoff D-3 --run-date 2026-11-27 --skip-fetch  # replay
-    python -m pipeline.operational.live_cutoff --cutoff D-3 --submit        # real submission (SQRA)
-    python -m pipeline.operational.live_cutoff --cutoff D-3 --model nn      # choose the submitted model
+    python -m pipeline.operational.live_cutoff --cutoff D-3 --submit        # real submission, all 3 accounts
+    python -m pipeline.operational.live_cutoff --cutoff D-3 --submit --models sqra   # only some accounts
 
 If the IFS run cannot be fetched the script stops (no-weather fallback model not built yet).
 """
@@ -58,6 +61,22 @@ BERLIN = ZoneInfo("Europe/Berlin")
 CUTOFF_TIME = (12, 0)
 BUFFER_MIN = 10  # data must be complete 10 min before the cut-off (decision 02.12.)
 MODELS = ("sqra", "nn", "ensemble")
+ACCOUNT_KEYS = {"ensemble": "ENERGY_ARENA_API_KEY_ENSEMBLE", "sqra": "ENERGY_ARENA_API_KEY_SQRA",
+                "nn": "ENERGY_ARENA_API_KEY_NN"}
+
+
+def env_value(name: str) -> str:
+    """Environment variable, else the value in the repository's .env (never logged)."""
+    v = os.environ.get(name, "").strip()
+    if v:
+        return v
+    f = REPO / ".env"
+    if f.exists():
+        for line in f.read_text(encoding="utf-8").splitlines():
+            k, sep, val = line.partition("=")
+            if sep and k.strip() == name:
+                return val.strip().strip('"').strip("'")
+    return ""
 QCOLS = ["q0.025", "q0.250", "q0.500", "q0.750", "q0.975"]
 
 
@@ -174,7 +193,8 @@ def main(argv=None) -> None:
     ap.add_argument("--skip-fetch", action="store_true")
     ap.add_argument("--backfill-only", action="store_true")
     ap.add_argument("--submit", action="store_true", help="really submit to the Energy Arena")
-    ap.add_argument("--model", choices=MODELS, default="sqra", help="model whose payloads are submitted")
+    ap.add_argument("--models", default="ensemble,sqra,nn",
+                    help="models to submit, each to its own account (ACCOUNT_KEYS)")
     a = ap.parse_args(argv)
 
     lead = fb.CUTOFFS[a.cutoff].lead_days
@@ -268,7 +288,7 @@ def main(argv=None) -> None:
     late = datetime.now(BERLIN) > deadline - pd.Timedelta(minutes=BUFFER_MIN)
     if late:
         log.flags.append("after cut-off buffer")
-    payloads = {}
+    payloads: dict[str, dict] = {}
     try:
         from pipeline.operational import energy_arena as ea
         targets = ea.resolve_targets(
@@ -289,30 +309,46 @@ def main(argv=None) -> None:
                 log.flags.append(f"model {m}: no {'/'.join(sorted(missing))} payload")
             for k, p in pm.items():
                 ea.atomic_write_json(out / f"payload_{m}_{k}.json", p)
-            if m == a.model:
-                payloads = pm
+            payloads[m] = pm
         log.step("payloads", deadline_point=str(targets.point.deadline),
                  deadline_quantile=str(targets.quantile.deadline), quantiles=list(targets.quantile.quantiles))
     except Exception as exc:  # noqa: BLE001
         log.flags.append(f"payload: {type(exc).__name__}: {exc}")
         log.step("payloads failed", error=str(exc)[:300])
 
+    failed = []
     if a.submit:
-        if late:
-            raise SystemExit("Refusing to submit after the cut-off buffer.")
-        if not payloads:
-            raise SystemExit(f"No payloads for model {a.model}; nothing submitted.")
         from pipeline.operational import energy_arena as ea
-        key = os.getenv("ENERGY_ARENA_API_KEY", "").strip()
-        for k, p in payloads.items():
-            rec = ea.submission_record_path(LIVE, f"{a.cutoff}", p["challenge_id"], datetime.now(BERLIN))
-            resp = ea.submit_with_record(api_base=os.getenv("ENERGY_ARENA_API_BASE_URL", "https://api.energy-arena.org"),
-                                         api_key=key, payload=p, record_path=rec)
-            log.step(f"submitted {a.model} {k}", response=str(resp)[:200])
+        base = env_value("ENERGY_ARENA_API_BASE_URL") or "https://api.energy-arena.org"
+        for m in [x.strip() for x in a.models.split(",") if x.strip()]:
+            key = env_value(ACCOUNT_KEYS[m])
+            for k in ("point", "quantile"):
+                marker = out / f"submitted_{m}_{k}.json"
+                if marker.exists():
+                    log.step(f"skip {m} {k}: already submitted for this target")
+                    continue
+                if datetime.now(BERLIN) > deadline - pd.Timedelta(minutes=BUFFER_MIN):
+                    failed.append(f"{m} {k}: after cut-off buffer")
+                    continue
+                p = payloads.get(m, {}).get(k)
+                if p is None or not key:
+                    failed.append(f"{m} {k}: {'no payload' if p is None else 'no API key ' + ACCOUNT_KEYS[m]}")
+                    continue
+                rec = ea.submission_record_path(LIVE, f"{a.cutoff}_{m}", str(p["challenge_id"]), datetime.now(BERLIN))
+                try:
+                    resp = ea.submit_with_record(api_base=base, api_key=key, payload=p, record_path=rec)
+                    ea.atomic_write_json(marker, {"submitted_at": datetime.now(BERLIN).isoformat(),
+                                                  "challenge_id": p["challenge_id"], "response": resp})
+                    log.step(f"submitted {m} {k}", response=str(resp)[:200])
+                except Exception as exc:  # noqa: BLE001  (one account failing must not stop the others)
+                    failed.append(f"{m} {k}: {type(exc).__name__}: {str(exc)[:200]}")
+        log.flags += [f"submission failed: {x}" for x in failed]
     else:
         log.step("no submission (use --submit)")
     (out / "run_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1, default=str))
     print("FLAGS:", log.flags or "none")
+    if failed:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

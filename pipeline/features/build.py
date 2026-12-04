@@ -321,7 +321,7 @@ def calendar_features(index: pd.MultiIndex) -> pd.DataFrame:
     de = holidays.Germany(years=sorted(set(dates.year)))
     angle = 2 * np.pi * (mtu - 1) / 96
     return pd.DataFrame({
-        "dow": dates.dayofweek,
+        "dow": dates.day_of_week,
         "holiday": np.array([d.date() in de for d in dates], dtype=int),
         "mtu_sin": np.sin(angle),
         "mtu_cos": np.cos(angle),

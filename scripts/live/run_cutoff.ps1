@@ -1,0 +1,87 @@
+<#
+Live run of one cut-off on the Windows VM (Task Scheduler entry point, decided 04.12.2026).
+
+  1. commit VM outputs left over from an earlier run, then git pull --rebase from main
+  2. health check: leakage/feature/NN tests; if they fail, the code folders (pipeline, scripts) of the
+     last version that ran live (local tag live-ok) are used for this run and the failure is logged
+  3. forecast: pipeline.operational.live_cutoff (LEAR/SQRA, NN, ensemble; point + quantiles);
+     with -Submit each model goes to its own Arena account (keys in .env / user environment)
+  4. tag live-ok on success; commit results/live and data/training only, push to main (3 attempts)
+
+Usage (from the repository root):
+  powershell -ExecutionPolicy Bypass -File scripts\live\run_cutoff.ps1 -Cutoff D-3            # probe, no submission
+  powershell -ExecutionPolicy Bypass -File scripts\live\run_cutoff.ps1 -Cutoff D-3 -Submit    # live
+Log: results\live\vm_logs\<cutoff>_<Berlin time>.log (committed with the outputs)
+#>
+param(
+    [string]$Cutoff = "D-3",
+    [switch]$Submit,
+    [switch]$NoGit
+)
+$ErrorActionPreference = "Continue"
+$Repo = Resolve-Path (Join-Path $PSScriptRoot "..\..")
+Set-Location $Repo
+$Py = Join-Path $Repo ".venv\Scripts\python.exe"
+$env:PYTHONIOENCODING = "utf-8"
+$Berlin = [TimeZoneInfo]::ConvertTimeBySystemTimeZoneId((Get-Date), "W. Europe Standard Time")
+$Stamp = $Berlin.ToString("yyyy-MM-dd_HHmm")
+New-Item -ItemType Directory -Force -Path "results\live\vm_logs" | Out-Null
+$Log = "results\live\vm_logs\${Cutoff}_$Stamp.log"
+Start-Transcript -Path $Log -Append | Out-Null
+Write-Host "Berlin time $($Berlin.ToString('yyyy-MM-dd HH:mm')), cutoff $Cutoff, submit=$Submit"
+
+function Commit-Outputs([string]$Message) {
+    git add -- results/live data/training 2>$null
+    git diff --cached --quiet
+    if ($LASTEXITCODE -ne 0) { git commit -q -m $Message }
+}
+
+# 1. update code
+if (-not $NoGit) {
+    Commit-Outputs "VM: outputs of an earlier run"
+    git pull --rebase -q origin main
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "WARNING: git pull failed; running with the current code"
+        git rebase --abort 2>$null
+    }
+}
+$Head = (git rev-parse --short HEAD)
+Write-Host "code version $Head"
+
+# 2. health check
+& $Py -m pytest -q -p no:warnings tests/test_cutoff_backtest_leakage.py tests/test_gas_features.py tests/test_nn_mlp.py tests/test_features_ifs.py
+$Healthy = ($LASTEXITCODE -eq 0)
+$Fallback = $false
+if (-not $Healthy) {
+    git rev-parse -q --verify live-ok 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "WARNING: tests failed on $Head; using pipeline/ and scripts/ of tag live-ok"
+        git checkout live-ok -- pipeline scripts
+        $Fallback = $true
+    } else {
+        Write-Host "WARNING: tests failed and no live-ok tag exists; running $Head anyway"
+    }
+}
+
+# 3. forecast (and submission)
+$Args = @("-m", "pipeline.operational.live_cutoff", "--cutoff", $Cutoff)
+if ($Submit) { $Args += "--submit" }
+& $Py @Args
+$RunCode = $LASTEXITCODE
+Write-Host "live_cutoff exit code $RunCode"
+
+if ($Fallback) { git checkout HEAD -- pipeline scripts }   # back to the pulled code
+if ($RunCode -eq 0 -and $Healthy) { git tag -f live-ok HEAD | Out-Null }
+
+# 4. publish outputs
+Stop-Transcript | Out-Null
+if (-not $NoGit) {
+    Commit-Outputs "VM live $Cutoff $Stamp (code $Head, exit $RunCode)"
+    for ($i = 1; $i -le 3; $i++) {
+        git pull --rebase -q origin main
+        git push -q origin HEAD:main
+        if ($LASTEXITCODE -eq 0) { break }
+        Start-Sleep -Seconds (15 * $i)
+    }
+}
+exit $RunCode

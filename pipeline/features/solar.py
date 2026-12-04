@@ -26,7 +26,7 @@ def _ns(t) -> np.ndarray:
 def toa_irradiance(times_utc: pd.DatetimeIndex, lat: float, lon: float) -> np.ndarray:
     """Instantaneous TOA irradiance on a horizontal plane (W/m2), Spencer (1971) approximations."""
     t = pd.DatetimeIndex(times_utc).tz_convert("UTC")
-    doy = t.dayofyear.to_numpy()
+    doy = t.day_of_year.to_numpy()
     hour = t.hour.to_numpy() + t.minute.to_numpy() / 60 + t.second.to_numpy() / 3600
     g = 2 * np.pi * (doy - 1) / 365
     decl = (0.006918 - 0.399912 * np.cos(g) + 0.070257 * np.sin(g) - 0.006758 * np.cos(2 * g)
