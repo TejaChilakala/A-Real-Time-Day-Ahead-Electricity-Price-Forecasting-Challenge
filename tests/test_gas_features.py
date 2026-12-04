@@ -22,7 +22,8 @@ def test_gas_day_is_before_cutoff_day(lead):
 
 
 def test_gas_inputs_only_on_request():
-    f = pd.DataFrame(columns=["ws_c5_00", "gas", "gas_chg7", "trend_dm4", "level", "price"])
+    f = pd.DataFrame(columns=["ws_c5_00", "gas", "gas_chg7", "gas_rel28", "trend_dm4", "level", "price"])
     assert "gas" not in feature_columns(f, Config())
     assert feature_columns(f, Config(gas="level"))[-1:] == ["gas"]
     assert feature_columns(f, Config(gas="level+chg"))[-2:] == ["gas", "gas_chg7"]
+    assert feature_columns(f, Config(gas="rel"))[-1:] == ["gas_rel28"]

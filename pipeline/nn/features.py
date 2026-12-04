@@ -11,7 +11,8 @@ Optional columns (level tuning 03.12.2026, only used when the Config asks for th
 - level_week: mean of the daily mean prices of the 7 last published days (D-lead .. D-lead-6)
 - trend_dm<k>: daily mean price of D-k for k = lead+1 .. lead+3; trend_lag14: price of the same MTU on D-14
 - gas, gas_chg7 (variable 18, 04.12.2026): THE gas day index of the run date - 1 and its 7-day change;
-  only used when Config.gas is "level" (gas) or "level+chg" (both)
+  only used when Config.gas is "level" (gas) or "level+chg" (both); gas_rel28 = gas / its 28-day mean
+  when Config.gas is "rel" (variant P2)
 Same information as LEAR (fairness rule: same inputs), different representation.
 """
 
@@ -62,7 +63,7 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
     px.index = pd.MultiIndex.from_arrays([pd.DatetimeIndex(px.index.get_level_values(0)), px.index.get_level_values(1)])
     out["trend_lag14"] = px.reindex(pd.MultiIndex.from_arrays([days - pd.Timedelta(days=14),
                                                                out.index.get_level_values(1)])).to_numpy()
-    for c in ("gas", "gas_chg7"):
+    for c in ("gas", "gas_chg7", "gas_rel28"):
         if c in f:
             out[c] = f[c]
     out["price"] = f["price"]
@@ -79,7 +80,7 @@ def feature_columns(frame: pd.DataFrame, cfg=None) -> list[str]:
         cols += [c for c in frame.columns if c.startswith("trend_")]
     gas = getattr(cfg, "gas", "") if cfg is not None else ""
     if gas:
-        cols += ["gas"] + (["gas_chg7"] if gas == "level+chg" else [])
+        cols += {"level": ["gas"], "level+chg": ["gas", "gas_chg7"], "rel": ["gas_rel28"]}[gas]
     return cols
 
 

@@ -22,8 +22,9 @@ Tuning options (Config fields):
 - loss="mse": point model for the conditional mean (Arena point challenge scored by RMSE): one
   output, squared-error loss, target only robust-scaled (no asinh, because the back-transformed
   mean of asinh values is not the mean price); predict_quantiles then returns shape (n, 1).
-- bias_shift=True (mse only): shift the point forecast by the mean residual (y - prediction) of the
-  hold-out-phase model on the hold-out days.
+- bias_shift=True: shift the forecast by the mean residual (y - prediction) of the hold-out-phase model on
+  the hold-out days; point model: of the prediction, quantile model (04.12.2026): of the median, applied
+  to all 5 quantiles (CQR is then computed on the shifted hold-out quantiles).
 - conformal=True: split-conformal widening of the 50 % and 95 % intervals (CQR, Romano et al. 2019)
   using the hold-out-phase model on the hold-out days; median unchanged.
 
@@ -56,14 +57,14 @@ class Config:
     target: str = "abs"          # "abs" | "level" (y - L) | "ratio" (y / L)
     level: str = "d"             # "d" (last published day) | "week" (7 last published days)
     trend: bool = False          # extra inputs: daily means D-lead-1..-3, same MTU on D-14
-    gas: str = ""                # "" | "level" (gas) | "level+chg" (gas, gas_chg7); variable 18, 04.12.2026
+    gas: str = ""                # "" | "level" (gas) | "level+chg" (gas, gas_chg7) | "rel" (gas_rel28); variable 18
     holdout: str = "last"        # "last" | "random" | "none"
     holdout_days: int = 28
     epochs: int = 30             # used when holdout == "none"
     half_life: float | None = None
     conformal: bool = False
     loss: str = "pinball"        # "pinball" (5 quantiles) | "mse" (conditional mean)
-    bias_shift: bool = False     # mse only: add the mean hold-out residual of the hold-out-phase model
+    bias_shift: bool = False     # add the mean hold-out residual (point: prediction, quantile: median)
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -233,10 +234,11 @@ class QuantileMLP:
             net, self.best_epoch, self.val_loss = self._train(
                 sc.transform_X(X.loc[tr]), sc.transform_y(y[tr], X.loc[tr]), self._weights(days[tr]),
                 sc.transform_X(X.loc[va]), sc.transform_y(y[va], X.loc[va]))
-            if cfg.bias_shift and cfg.loss == "mse":
-                self.shift = float(np.mean(y[va] - self._predict(net, sc, X.loc[va])[:, 0]))
+            if cfg.bias_shift:
+                pv = self._predict(net, sc, X.loc[va])
+                self.shift = float(np.mean(y[va] - pv[:, 0 if cfg.loss == "mse" else 2]))
             if cfg.conformal and cfg.loss != "mse":
-                q = self._predict(net, sc, X.loc[va])
+                q = self._predict(net, sc, X.loc[va]) + self.shift
                 yv = y[va]
                 self.cq = {}
                 for lo, hi, alpha in ((1, 3, 0.5), (0, 4, 0.05)):

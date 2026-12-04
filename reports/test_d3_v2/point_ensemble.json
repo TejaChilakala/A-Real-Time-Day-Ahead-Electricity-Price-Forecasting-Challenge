@@ -1,0 +1,32 @@
+{
+ "rule": "P1: point forecast = mean of point MLP and SQRA median (LEAR v2 + gas), D-3 (decided 04.12.2026).\n\nRule fixed before running: the average is used for the point submission if, against the better of the two\nsingle models on each day set, (tuning gain >= 2 % and test gain >= -2 %) or (test gain >= 2 % and tuning\ngain >= -2 %). Criterion RMSE per day. Tuning days = 04.08.-31.08.2026 (n = 28, first days with SQRA v2;\nthe point MLP has 05.06.-31.08.), test 01.09.-30.11.2026 (n = 91, already seen). Paired tests on daily MSE.",
+ "tune": {
+  "n_days": 28,
+  "rmse_per_day": {
+   "nn": 29.456,
+   "sqra": 29.065,
+   "mean": 27.568
+  },
+  "best_single": "sqra",
+  "gain_vs_best": 0.0515,
+  "gain_vs_nn": 0.0641,
+  "gw_two_sided_p": 0.214,
+  "t_test_p_rmse": 0.0681,
+  "days_mean_better": 18
+ },
+ "test": {
+  "n_days": 91,
+  "rmse_per_day": {
+   "nn": 48.306,
+   "sqra": 42.652,
+   "mean": 41.607
+  },
+  "best_single": "sqra",
+  "gain_vs_best": 0.0245,
+  "gain_vs_nn": 0.1387,
+  "gw_two_sided_p": 0.2687,
+  "t_test_p_rmse": 0.4363,
+  "days_mean_better": 46
+ },
+ "adopt": true
+}

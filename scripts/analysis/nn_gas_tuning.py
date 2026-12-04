@@ -13,6 +13,12 @@ Paired tests on daily losses: GW (evaluation.evaluation_core.GW_loss, two-sided)
 
 Output: reports/nn_tuning/D-3_gas.json, gas_monthly.csv
 Runs: results/nn_backtest/D-3/[point/]gas_{tune,test}/<variant>/
+
+Round 2 (--round 2, decided 04.12.2026 after round 1, same rules, start = configurations after round 1, Mac):
+  point: P2 gas="rel" (gas / 28-day mean, avoids extrapolation of absolute gas prices);
+  quantile (start = trend + gas): QB bias_shift=True; QB_nogas bias_shift=True with gas="".
+  Output reports/nn_tuning/D-3_gas2.json, gas2_monthly.csv; runs under gas2_{tune,test}/.
+    python scripts/analysis/nn_gas_tuning.py 4 --round 2
 """
 
 from __future__ import annotations
@@ -34,6 +40,8 @@ from pipeline.nn.model import QUANTILES  # noqa: E402
 
 SETS = {"tune": "2026-06-05:2026-08-31", "test": "2026-09-01:2026-11-30"}
 VARIANTS = {"start": {}, "G1_gas": {"gas": "level"}, "G2_gas-chg7": {"gas": "level+chg"}}
+ROUND2 = {"point": {"start": {}, "P2_gas-rel": {"gas": "rel"}},
+          "quantile": {"start": {}, "QB_bias": {"bias_shift": True}, "QB_bias-nogas": {"bias_shift": True, "gas": ""}}}
 MIN_GAIN, MAX_LOSS = 0.02, -0.02
 
 
@@ -54,15 +62,17 @@ def _daily(kind: str, d: pd.DataFrame) -> pd.Series:
     return pd.Series(pin, index=d.index).groupby(level=0).mean()
 
 
-def main(jobs: int = 4) -> None:
-    out, monthly = {"rules": __doc__.split("Output:")[0].strip(), "sets": SETS}, []
+def main(jobs: int = 4, rnd: int = 1) -> None:
+    out, monthly = {"rules": __doc__.split("Output:")[0].strip(), "sets": SETS, "round": rnd}, []
+    pre = "gas" if rnd == 1 else "gas2"
     for kind in ("point", "quantile"):
         start = _start(kind)
+        VARIANTS = globals()["VARIANTS"] if rnd == 1 else ROUND2[kind]
         res = {"start_config": start}
         for s, days in SETS.items():
             loss, summ = {}, {}
             for name, v in VARIANTS.items():
-                tag = ("point/" if kind == "point" else "") + f"gas_{s}/{name}"
+                tag = ("point/" if kind == "point" else "") + f"{pre}_{s}/{name}"
                 f = REPO / "results" / "nn_backtest" / "D-3" / tag / ("mlp_point.csv" if kind == "point" else "mlp.csv")
                 if not f.exists():
                     subprocess.check_call([sys.executable, "-m", "pipeline.nn.backtest", "--cutoff", "D-3", "--days",
@@ -97,9 +107,10 @@ def main(jobs: int = 4) -> None:
         out[kind] = res
         print(kind, json.dumps({k: {s: (v[s]["score"], v[s]["gain"]) for s in SETS} for k, v in res.items()
                                 if k in VARIANTS}), "adopted:", res["adopted"], flush=True)
-    (REPO / "reports" / "nn_tuning" / "D-3_gas.json").write_text(json.dumps(out, indent=1, default=str))
-    pd.DataFrame(monthly).to_csv(REPO / "reports" / "nn_tuning" / "gas_monthly.csv", index=False)
+    (REPO / "reports" / "nn_tuning" / f"D-3_{pre}.json").write_text(json.dumps(out, indent=1, default=str))
+    pd.DataFrame(monthly).to_csv(REPO / "reports" / "nn_tuning" / f"{pre}_monthly.csv", index=False)
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[1]) if len(sys.argv) > 1 else 4)
+    main(int(sys.argv[1]) if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else 4,
+         2 if "--round" in sys.argv and sys.argv[sys.argv.index("--round") + 1] == "2" else 1)

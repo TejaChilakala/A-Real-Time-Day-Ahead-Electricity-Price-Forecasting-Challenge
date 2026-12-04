@@ -20,6 +20,8 @@ delivery day, gas day G = run date - 1 (variant ii). Gas day G ends at 06:00 on 
 before the 12:00 cut-off; training uses the final value, live the final or else the last preliminary value.
     gas              index of gas day G (EUR/MWh)
     gas_chg7         gas(G) - gas(G-7)
+    gas_rel28        gas(G) / mean gas(G-27 .. G); relative, so the MLP does not extrapolate beyond the
+                     training range of absolute gas prices (variant P2, 04.12.2026)
 
 Canonical MTUs: the autumn duplicate hour is averaged, the four absent spring MTUs are linearly
 interpolated (pipeline.lear.lear_model.build_daily_mtu_matrix), identical to targets and price lags.
@@ -308,7 +310,9 @@ def gas_features(days: pd.DatetimeIndex, lead: int, log=print) -> pd.DataFrame:
     if miss:
         log(f"gas: fallback to an earlier gas day for {miss}")
     gas = full.reindex(g).to_numpy()
-    return pd.DataFrame({"gas": gas, "gas_chg7": gas - full.reindex(g - pd.Timedelta(days=7)).to_numpy()})
+    m28 = full.rolling(28, min_periods=20).mean()
+    return pd.DataFrame({"gas": gas, "gas_chg7": gas - full.reindex(g - pd.Timedelta(days=7)).to_numpy(),
+                         "gas_rel28": gas / m28.reindex(g).to_numpy()})
 
 
 def calendar_features(index: pd.MultiIndex) -> pd.DataFrame:
@@ -367,7 +371,8 @@ def build_features(cutoff: str, start: str | None = None, end: str | None = None
         out["load_week_min"] = wl["load_week_min"].to_numpy()
         out["load_week_max"] = wl["load_week_max"].to_numpy()
     gf = gas_features(days, co.lead_days, log)
-    out["gas"], out["gas_chg7"] = gf["gas"].to_numpy(), gf["gas_chg7"].to_numpy()
+    for c in ("gas", "gas_chg7", "gas_rel28"):
+        out[c] = gf[c].to_numpy()
     out = out.join(calendar_features(idx))
     out["price"] = lookup(days)
     out.insert(0, "cutoff", co.name)

@@ -205,6 +205,12 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 - LEAR v2 + Gas (991 + 1 Spalten, `results/cutoff_backtest/D-3/v2`, `reports/test_d3_v2`): SQRA-Median RMSE/Tag
   43,60 -> 42,65, SQRA Pinball 11,44 -> 11,07; Gas in 10–46 % der LASSO-Modelle. Reduktion und Gas nicht getrennt.
 
+- P1 Punkt-Ensemble (04.12., Regel vorab, `scripts/analysis/point_ensemble_d3.py` -> `reports/test_d3_v2/point_ensemble.json`):
+  Mittel aus Punkt-NN und SQRA-Median (v2): RMSE/Tag Tuning 27,57 vs bestes Einzelmodell 29,07 (+5,2 %, n = 28),
+  Test 41,61 vs 42,65 (+2,4 %, n = 91; GW p = 0,27) -> übernommen: Einreichung mit `live_cutoff --model ensemble`.
+- Runde 2 (Mac, `nn_gas_tuning.py 4 --round 2`): Punkt P2 gas="rel" (gas_rel28); Quantil QB bias_shift (auch fürs
+  Quantil-NN, Verschiebung um mittleres Hold-out-Residuum des Medians), mit und ohne Gas.
+
 ## Testergebnis D-3 (01.09.–30.11.2026, n = 91, einmalig ausgewertet 03.12., `scripts/analysis/test_d3.py` -> `reports/test_d3/`)
 
 - Punkt (RMSE pro Tag): SQRA-Median 43,60; Punkt-NN 48,31; naiv d-7 82,17. NN vs. SQRA GW zweiseitig p = 0,245 (n. s.);
