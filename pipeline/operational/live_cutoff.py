@@ -220,44 +220,51 @@ def main(argv=None) -> None:
     if not np.isfinite(X.loc[tz_target].to_numpy(float)).all():
         raise SystemExit("Target feature row contains NaN; stop.")
 
-    # SQRA calibration days: 60 days ending at R; they need LEAR forecasts and known prices.
-    calib = pd.date_range(run - pd.Timedelta(days=cb.SQRA_DAYS - 1), run, freq="D")
-    hist = lear_history(a.cutoff)
-    missing = [d for d in calib if any(d not in h.index.get_level_values(0) for h in hist.values())]
-    missing = [d.tz_localize(cb.TZ) for d in missing if d.tz_localize(cb.TZ) in X.index]
-    log.step("history", calib_days=len(calib), missing=len(missing))
-    if missing:
-        append_live(a.cutoff, run_lear_days(X, Y, missing, lead, a.jobs))
-        log.step("backfill done", days=len(missing))
-    if a.backfill_only:
-        (out / "run_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1))
-        return
+    selected = [x.strip() for x in a.models.split(",") if x.strip()]
+    # LEAR/SQRA is only needed for the sqra and ensemble accounts; NN-only runs skip it (minutes vs. ~1 h).
+    need_lear = bool({"sqra", "ensemble"} & set(selected))
+    q = None
+    if not need_lear:
+        log.step("LEAR/SQRA skipped", models=selected)
+    else:
+        # SQRA calibration days: 60 days ending at R; they need LEAR forecasts and known prices.
+        calib = pd.date_range(run - pd.Timedelta(days=cb.SQRA_DAYS - 1), run, freq="D")
+        hist = lear_history(a.cutoff)
+        missing = [d for d in calib if any(d not in h.index.get_level_values(0) for h in hist.values())]
+        missing = [d.tz_localize(cb.TZ) for d in missing if d.tz_localize(cb.TZ) in X.index]
+        log.step("history", calib_days=len(calib), missing=len(missing))
+        if missing:
+            append_live(a.cutoff, run_lear_days(X, Y, missing, lead, a.jobs))
+            log.step("backfill done", days=len(missing))
+        if a.backfill_only:
+            (out / "run_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1))
+            return
 
-    fc = run_lear_days(X, Y, [tz_target], lead, a.jobs)
-    append_live(a.cutoff, fc)
-    log.step("LEAR target", windows=sorted(fc))
+        fc = run_lear_days(X, Y, [tz_target], lead, a.jobs)
+        append_live(a.cutoff, fc)
+        log.step("LEAR target", windows=sorted(fc))
 
-    # Members with y_true refreshed from current prices; target y_true is NaN.
-    hist = lear_history(a.cutoff)
-    ytrue = Y.stack()
-    ytrue.index = pd.MultiIndex.from_arrays([ytrue.index.get_level_values(0).tz_localize(None),
-                                             ytrue.index.get_level_values(1) + 1], names=["delivery_date", "mtu"])
-    members = []
-    for w in cb.MEMBERS:
-        h = hist[w]
-        h = h[h.index.get_level_values(0) >= run - pd.Timedelta(days=cb.SQRA_DAYS + lead + 5)].copy()
-        h["y_true"] = ytrue.reindex(h.index)
-        members.append(h)
-    q = cb.run_sqra(members, pd.DatetimeIndex([tz_target]), lead)
-    q = q.loc[[target]]
-    q.to_csv(out / "sqra_forecast.csv")
-    for w, m in zip(cb.MEMBERS, members):
-        m.loc[[target]].to_csv(out / f"lear_d{w}.csv")
-    log.step("SQRA", q_mean=round(float(q["q0.500"].mean()), 2),
-             width95=round(float((q["q0.975"] - q["q0.025"]).mean()), 2))
+        # Members with y_true refreshed from current prices; target y_true is NaN.
+        hist = lear_history(a.cutoff)
+        ytrue = Y.stack()
+        ytrue.index = pd.MultiIndex.from_arrays([ytrue.index.get_level_values(0).tz_localize(None),
+                                                 ytrue.index.get_level_values(1) + 1], names=["delivery_date", "mtu"])
+        members = []
+        for w in cb.MEMBERS:
+            h = hist[w]
+            h = h[h.index.get_level_values(0) >= run - pd.Timedelta(days=cb.SQRA_DAYS + lead + 5)].copy()
+            h["y_true"] = ytrue.reindex(h.index)
+            members.append(h)
+        q = cb.run_sqra(members, pd.DatetimeIndex([tz_target]), lead)
+        q = q.loc[[target]]
+        q.to_csv(out / "sqra_forecast.csv")
+        for w, m in zip(cb.MEMBERS, members):
+            m.loc[[target]].to_csv(out / f"lear_d{w}.csv")
+        log.step("SQRA", q_mean=round(float(q["q0.500"].mean()), 2),
+                 width95=round(float((q["q0.975"] - q["q0.025"]).mean()), 2))
 
-    forecasts = {"sqra": q}
-    points = {"sqra": q}  # point payload reads column q0.500
+    forecasts = {"sqra": q} if q is not None else {}
+    points = dict(forecasts)  # point payload reads column q0.500
     from pipeline.nn import live as nn_live
     try:
         pn, info = nn_live.forecast(a.cutoff, frame, target, lead, kind="point")
@@ -273,9 +280,10 @@ def main(argv=None) -> None:
         qn = qn.loc[[target]]
         qn.to_csv(out / "nn_forecast.csv")
         forecasts["nn"] = qn
-        forecasts["ensemble"] = ensemble(q, qn)
-        forecasts["ensemble"].to_csv(out / "ensemble_forecast.csv")
-        if "nn" in points:
+        if q is not None:
+            forecasts["ensemble"] = ensemble(q, qn)
+            forecasts["ensemble"].to_csv(out / "ensemble_forecast.csv")
+        if "nn" in points and q is not None:
             points["ensemble"] = q[["q0.500"]].assign(q0_nn=points["nn"]["q0.500"].reindex(q.index))
             points["ensemble"]["q0.500"] = points["ensemble"][["q0.500", "q0_nn"]].mean(axis=1)
         log.step("NN", q_mean=round(float(qn["q0.500"].mean()), 2),
@@ -297,7 +305,7 @@ def main(argv=None) -> None:
             quantile_challenge_id=os.getenv("ENERGY_ARENA_QUANTILE_CHALLENGE_ID", "8"),
             api_key=os.getenv("ENERGY_ARENA_API_KEY", "").strip(),
             requested_target_date=target.date())
-        for m in MODELS:
+        for m in [x for x in MODELS if x in selected]:
             pm = {}
             if m in points:  # point and quantile payloads are independent (point has priority)
                 pm["point"] = ea._build_point_payload_from_column(
@@ -320,7 +328,7 @@ def main(argv=None) -> None:
     if a.submit:
         from pipeline.operational import energy_arena as ea
         base = env_value("ENERGY_ARENA_API_BASE_URL") or "https://api.energy-arena.org"
-        for m in [x.strip() for x in a.models.split(",") if x.strip()]:
+        for m in selected:
             key = env_value(ACCOUNT_KEYS[m])
             for k in ("point", "quantile"):
                 marker = out / f"submitted_{m}_{k}.json"
