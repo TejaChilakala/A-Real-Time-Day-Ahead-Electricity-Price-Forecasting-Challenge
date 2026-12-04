@@ -26,10 +26,6 @@ $Py = Join-Path $Repo ".venv\Scripts\python.exe"
 $env:PYTHONIOENCODING = "utf-8"
 $Berlin = [TimeZoneInfo]::ConvertTimeBySystemTimeZoneId((Get-Date), "W. Europe Standard Time")
 $Stamp = $Berlin.ToString("yyyy-MM-dd_HHmm")
-New-Item -ItemType Directory -Force -Path "results\live\vm_logs" | Out-Null
-$Log = "results\live\vm_logs\${Cutoff}_$Stamp.log"
-Start-Transcript -Path $Log -Append | Out-Null
-Write-Host "Berlin time $($Berlin.ToString('yyyy-MM-dd HH:mm')), cutoff $Cutoff, submit=$Submit"
 
 function Commit-Outputs([string]$Message) {
     git add -- results/live data/training 2>$null
@@ -37,15 +33,22 @@ function Commit-Outputs([string]$Message) {
     if ($LASTEXITCODE -ne 0) { git commit -q -m $Message }
 }
 
-# 1. update code
+# 1. update code (before the transcript starts: the open log file would otherwise be a dirty, tracked file
+#    and block git pull --rebase; fixed 04.12.2026). Git messages are buffered and written to the log below.
+$GitNotes = @()
 if (-not $NoGit) {
     Commit-Outputs "VM: outputs of an earlier run"
-    git pull --rebase -q origin main
+    $GitNotes += (git pull --rebase -q origin main 2>&1 | Out-String)
     if ($LASTEXITCODE -ne 0) {
-        Write-Host "WARNING: git pull failed; running with the current code"
+        $GitNotes += "WARNING: git pull failed; running with the current code"
         git rebase --abort 2>$null
     }
 }
+New-Item -ItemType Directory -Force -Path "results\live\vm_logs" | Out-Null
+$Log = "results\live\vm_logs\${Cutoff}_$Stamp.log"
+Start-Transcript -Path $Log -Append | Out-Null
+Write-Host "Berlin time $($Berlin.ToString('yyyy-MM-dd HH:mm')), cutoff $Cutoff, submit=$Submit, jobs=$Jobs"
+$GitNotes | Where-Object { $_ -and $_.Trim() } | ForEach-Object { Write-Host $_.Trim() }
 $Head = (git rev-parse --short HEAD)
 Write-Host "code version $Head"
 
