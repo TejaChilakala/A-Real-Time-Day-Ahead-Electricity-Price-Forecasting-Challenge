@@ -228,6 +228,10 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 - Zeitplan (Teja 04.12., `scripts/live/register_tasks.ps1`): 02:00 Nachttraining (`--prefit`: LEAR 3 Fenster + Punkt-/Quantil-NN,
   Modelle in `data/models/`, nicht im Git), 11:30 Prognose + Einreichung, 11:45 Wiederholung. Prognose nutzt ein Modell nur bei
   unverändertem Fingerprint der Trainingszeilen, sonst Training am Cut-off (Flag). Identität geprüft (`tests/test_prefit.py`, max. Diff 0,0).
+- VM-Uhr läuft in Pacific Time; `register_tasks.ps1` rechnet Berlin -> lokal um (nach Zeitumstellung in nur einer Zone neu
+  registrieren). Stand 04.12. (Teja): D-3 train 17:00 PT (= 02:00 Berlin), main 02:30 PT (= 11:30), retry 02:45 PT (= 11:45).
+  D-2 (geplant, `register_tasks.ps1 -Cutoff D-2 [-Submit]`): train 02:30, main 11:00, retry 11:15 Berlin (= 17:30, 02:00, 02:15 PT),
+  damit D-2 und D-3 nie gleichzeitig laufen. 05.12.: D-3 mit Einreichung, D-2 erste Einreichung (Liefertag 07.12., Teja OK).
 - Drei Arena-Accounts: Ensemble, SQRA, NN (`ACCOUNT_KEYS` in `live_cutoff.py`, Keys in der VM-`.env`). Kein Abgabepuffer (Teja 04.12.).
 - Datenverfügbarkeit (gemessen, n = 60): IFS HRES 00 UTC ab ca. 08:35 Berlin, IFS-ENS ab ca. 09:00 (max. 09:10); Ausreißer 01.12. HRES erst 12:23.
 - Behoben 04.12.: Preisabruf überschrieb die SDAC-Historie (jetzt Zusammenführen), Wetter-Cache je IFS-Lauf (`data/features/weather_lead<L>.parquet`,
