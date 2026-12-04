@@ -62,7 +62,8 @@ def test_level_week_and_trend_use_only_published_days():
     """level_week / trend columns for day D only use prices of D-lead and earlier (no leak)."""
     from pipeline.nn.features import compact_frame
 
-    f = compact_frame("D-3")
+    from pipeline.features import build as fb
+    f = compact_frame("D-3", fb.load_cache("D-3", check_inputs=False))  # structural test, cache may lag new data
     dm = f["price"].groupby(level=0).mean()
     dm.index = pd.DatetimeIndex(dm.index)
     d = pd.Timestamp("2026-08-10")

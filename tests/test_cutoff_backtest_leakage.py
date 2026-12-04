@@ -98,7 +98,7 @@ def test_lear_wind_is_hourly_mean():
     from pipeline.features import build as fb
     from pipeline.lear import cutoff_backtest as cb
 
-    f = fb.load_cache("D-3")
+    f = fb.load_cache("D-3", check_inputs=False)  # structural test: freshness is not the point (live data grow daily)
     X, _ = cb.daily_matrix("D-3", frame=f)
     d = X.index[50]
     s = f.loc[d.tz_localize(None), "ws_c5_00"].to_numpy()
