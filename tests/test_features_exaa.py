@@ -53,3 +53,13 @@ def test_lear_and_nn_treat_exaa_like_a_price_lag():
 
     assert cb._rename("exaa_lag1") == "exaa_d1"  # scale_fold_point: price_d*/exaa_d* -> robust + asinh
     assert is_price("exaa_lag1") and is_price("exaa_lag1_daymean")
+
+
+def test_live_level_exaa_falls_back_without_exaa_columns():
+    from pipeline.nn.live import tuned_config, without_exaa
+
+    cfg, _ = tuned_config("D-2", "quantile")
+    with_exaa = fx.add_exaa(_frame(), "D-2")
+    assert without_exaa(cfg, with_exaa) == cfg
+    if cfg.level == "exaa":
+        assert without_exaa(cfg, _frame()).level == "d"

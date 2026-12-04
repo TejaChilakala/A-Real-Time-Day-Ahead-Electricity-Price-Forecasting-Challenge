@@ -241,6 +241,7 @@ def nn_frame(cutoff: str, frame: pd.DataFrame, kind: str):
     from pipeline.nn import live as nn_live
     from pipeline.nn.features import apply_config, compact_frame
     cfg, source = nn_live.tuned_config(cutoff, kind)
+    cfg = nn_live.without_exaa(cfg, frame)  # EXAA fallback: level='exaa' -> 'd'
     f, cols = apply_config(compact_frame(cutoff, frame=frame), cfg)
     return f, cols, cfg, source
 

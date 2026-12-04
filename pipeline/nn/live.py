@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
@@ -38,6 +39,14 @@ def tuned_config(cutoff: str, kind: str = "quantile") -> tuple[Config, str]:
     return (Config(loss="mse") if kind == "point" else Config()), "default"
 
 
+def without_exaa(cfg: Config, frame: pd.DataFrame) -> Config:
+    """EXAA fallback (D-2): a frame without exaa_lag columns cannot use level='exaa'; the level falls back to the
+    last published SDAC day (level='d'), i.e. variant V1 of scripts/analysis/nn_d2_variants.py."""
+    if cfg.level == "exaa" and not any(c.startswith("exaa_lag") for c in frame.columns):
+        return replace(cfg, level="d")
+    return cfg
+
+
 def forecast(cutoff: str, frame: pd.DataFrame, target: pd.Timestamp, lead: int,
              kind: str = "quantile") -> tuple[pd.DataFrame, dict]:
     """Forecast for `target` (tz-naive day); info dict for the run log.
@@ -45,6 +54,7 @@ def forecast(cutoff: str, frame: pd.DataFrame, target: pd.Timestamp, lead: int,
     kind="quantile": SQRA format (q0.025 ... q0.975, y_true); kind="point": column y_pred, y_true.
     """
     cfg, source = tuned_config(cutoff, kind)
+    cfg = without_exaa(cfg, frame)
     f = compact_frame(cutoff, frame=frame)
     f, cols = apply_config(f, cfg)
     if (pd.DatetimeIndex(f.index.get_level_values(0)) == target).sum() == 0:

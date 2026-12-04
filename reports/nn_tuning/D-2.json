@@ -15,6 +15,8 @@
   "weight_decay": 0.001,
   "conformal": true,
   "trend": true,
-  "gas": "level"
- }
+  "gas": "level",
+  "level": "exaa"
+ },
+ "live_config_decision": "04.12.2026, pre-specified rule (scripts/analysis/nn_d2_variants.py -> reports/nn_tuning/D-2_variants.json): V2 level='exaa' gain tuning -1.57 % (n = 88), autumn +3.96 % (n = 91, seen), GW two-sided p = 0.98 / 0.75 (n.s.); coverage 50/95 % autumn 0.472/0.935 vs V0 0.479/0.926, width 95 % 157.1 vs 167.3. Eligible (autumn >= +2 %, tuning >= -2 %) -> live. Without EXAA (fallback) the level falls back to 'd' (= V1). Point MLP unchanged (no variant eligible)."
 }
