@@ -64,9 +64,9 @@ if (-not $Healthy) {
 }
 
 # 3. forecast (and submission)
-$Args = @("-m", "pipeline.operational.live_cutoff", "--cutoff", $Cutoff)
-if ($Submit) { $Args += "--submit" }
-& $Py @Args
+$PyArgs = @("-m", "pipeline.operational.live_cutoff", "--cutoff", $Cutoff)
+if ($Submit) { $PyArgs += "--submit" }
+& $Py @PyArgs
 $RunCode = $LASTEXITCODE
 Write-Host "live_cutoff exit code $RunCode"
 
