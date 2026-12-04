@@ -208,8 +208,9 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 - P1 Punkt-Ensemble (04.12., Regel vorab, `scripts/analysis/point_ensemble_d3.py` -> `reports/test_d3_v2/point_ensemble.json`):
   Mittel aus Punkt-NN und SQRA-Median (v2): RMSE/Tag Tuning 27,57 vs bestes Einzelmodell 29,07 (+5,2 %, n = 28),
   Test 41,61 vs 42,65 (+2,4 %, n = 91; GW p = 0,27) -> übernommen: Einreichung mit `live_cutoff --model ensemble`.
-- Runde 2 (Mac, `nn_gas_tuning.py 4 --round 2`): Punkt P2 gas="rel" (gas_rel28); Quantil QB bias_shift (auch fürs
-  Quantil-NN, Verschiebung um mittleres Hold-out-Residuum des Medians), mit und ohne Gas.
+- Runde 2 (Mac, `nn_gas_tuning.py 9 --round 2` -> `reports/nn_tuning/D-3_gas2.json`), keine Variante übernommen:
+  Punkt P2 gas="rel": Tuning +1,5 %, Test +1,8 % (unter 2 %). Quantil (Start trend+gas) QB bias_shift: Tuning +0,5 %,
+  Test −6,6 % (GW p = 0,003); QB ohne Gas: +0,8 % / −11,9 %. Optionen bleiben im Code, Standard aus.
 
 ## Testergebnis D-3 (01.09.–30.11.2026, n = 91, einmalig ausgewertet 03.12., `scripts/analysis/test_d3.py` -> `reports/test_d3/`)
 
