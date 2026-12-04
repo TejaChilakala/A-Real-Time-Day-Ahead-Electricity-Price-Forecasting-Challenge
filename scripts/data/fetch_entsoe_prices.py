@@ -136,6 +136,27 @@ def coverage(df: pd.DataFrame, start_day: str, end_day: str, name: str) -> dict:
     }
 
 
+def merge_with_stored(path: Path, new: pd.DataFrame, start_day: str, end_day: str) -> tuple[pd.DataFrame, str]:
+    """Stored rows outside [start_day, end_day] plus the newly fetched rows; returns (frame, first day)."""
+    old = pd.read_csv(path)
+    old["timestamp_utc"] = pd.to_datetime(old["timestamp_utc"], utc=True)
+    old["timestamp_berlin"] = old["timestamp_utc"].dt.tz_convert("Europe/Berlin")
+    a, b = ea.utc_bounds(start_day, end_day)
+    keep = old[(old.timestamp_utc < a) | (old.timestamp_utc >= b)]
+    new = new.copy()
+    if "source" not in new.columns:
+        new["source"] = "entsoe"
+    df = pd.concat([keep, new], ignore_index=True)
+    df["source"] = df["source"].fillna("entsoe")
+    df = df.drop_duplicates(["timestamp_utc", "resolution_min"], keep="last")
+    df = df.sort_values(["timestamp_utc", "resolution_min"]).reset_index(drop=True)
+    first = min(pd.Timestamp(start_day).date(), df.timestamp_berlin.min().date()).isoformat()
+    for c in ("resolution_min", "ts_id", "sequence"):  # keep integers integer (NaN rows from energy-charts)
+        if c in df.columns:
+            df[c] = pd.to_numeric(df[c]).astype("Int64")
+    return df[[c for c in old.columns if c in df.columns]], first
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     tomorrow = (pd.Timestamp.now(tz="Europe/Berlin") + pd.Timedelta(days=1)).date().isoformat()
@@ -143,6 +164,8 @@ def main() -> None:
     p.add_argument("--end", default=tomorrow, help="letzter Liefertag (Berlin), Standard morgen")
     p.add_argument("--only", choices=list(SERIES), help="nur eine Reihe")
     p.add_argument("--refresh", action="store_true", help="Roh-XML neu laden")
+    p.add_argument("--replace", action="store_true",
+                   help="overwrite the CSV with the requested range only (default: merge into the stored file)")
     args = p.parse_args()
 
     manifest_path = OUT / "manifest_prices.json"
@@ -160,15 +183,20 @@ def main() -> None:
                 print(f"  [sdac] bei ENTSO-E fehlend, aus energy-charts ergänzt: {gaps}")
         out = OUT / f"day_ahead_prices_DE_LU_{name}.csv"
         out.parent.mkdir(parents=True, exist_ok=True)
+        start = args.start
+        if out.exists() and not args.replace:
+            # Merge: keep stored rows outside the requested range, so a short live fetch (e.g. last 10 days)
+            # never truncates the training history (bug found 04.12.2026: file was cut to 11 days).
+            df, start = merge_with_stored(out, df, args.start, args.end)
         df.to_csv(out, index=False)
-        cov = coverage(df, args.start, args.end, name)
+        cov = coverage(df, start, args.end, name)
         manifest[name] = {
             "variable": SERIES[name]["label"],
             "source": "ENTSO-E Transparency REST API, documentType=A44, in/out_Domain=DE-LU "
                       f"({ea.AREAS['DE_LU']}), contract_MarketAgreement.type=A01, "
                       f"classificationSequence position={SERIES[name]['sequence']}",
             "file": str(out.relative_to(ea.REPO_ROOT)),
-            "delivery_days": [args.start, args.end],
+            "delivery_days": [start, args.end],
             "fetched_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "rows": len(df),
             **({"filled_from_energy_charts": filled} if filled else {}),
