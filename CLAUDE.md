@@ -249,6 +249,14 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 - Rückfall live: EXAA(D-1) fehlt -> nur NN ohne EXAA, keine SQRA/Ensemble-Einreichung, Flag im Log.
   Abrufzeit und Vollständigkeit von EXAA werden je Lauf protokolliert (ENTSO-E-Verfügbarkeit bisher ungemessen).
 - Live ab ca. 10.12. auf der VM, direkt nach D-3 im selben Task (noch nicht umgesetzt; Sperrdatei ist je Cut-off).
+- NN-Varianten D-2 (04.12., Liste und Regel vorab committet `ed4dee5`, Läufe Mac, `scripts/analysis/nn_d2_variants.py`
+  -> `reports/nn_tuning/D-2_variants.json`): V0 Basis, V1 ohne EXAA, V2 `level="exaa"`, V3 EXAA nur je MTU;
+  Regel wie Gas (Tuning 05.06.–31.08., n = 88 / Herbst 01.09.–30.11., n = 91, gesehen).
+  Punkt: keine Variante zulässig -> V0. Quantil: V2 Tuning −1,6 %, Herbst +4,0 % (GW p = 0,75), Überdeckung 50/95 % 0,472/0,935
+  vs. 0,479/0,926 -> live `level="exaa"` (`live_config` in `D-2.json`); Rückfall ohne EXAA setzt `level="d"` (= V1).
+  Ablation ohne EXAA (V1), Herbst: Punkt RMSE 41,67 -> 45,23 (GW p = 0,050, Holm 0,15), Quantil 9,33 -> 9,72 (p = 0,52).
+  D-2 V0 vs. D-3 gleiche Konfiguration (beschreibend, 3 Informationen verschieden), Herbst: Punkt RMSE 41,67 vs 48,31
+  (−13,7 %, GW p = 0,013), Quantil Pinball 9,33 vs 11,17 (−16,5 %, p = 0,005).
 
 ## Auswertung
 
