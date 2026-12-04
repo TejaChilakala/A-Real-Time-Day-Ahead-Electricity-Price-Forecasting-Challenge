@@ -1,0 +1,293 @@
+{
+ "rules": "D-2 NN round 2: variants for the point and quantile MLP, tuned on autumn (list fixed 04.12.2026 before any result,\nTeja OK 04.12.2026: tuning on 01.09.-31.10., check on November; the live test 10.12.2026-10.01.2027 is then the only\nindependent test, all backtest numbers of the chosen models are in-sample).\n\nMotivation (diagnosis 04.12.2026, D-2 autumn, n = 91): 63 % of the point MSE is the daily level error; the level error\ncorrelates with the daily wind change vs the anchor day D-1 (r = -0.38; summer -0.09); the bias changes sign by month\n(Sep -8.9, Oct +10.1, Nov -8.7); the quantile width hardly follows the daily difficulty (r = 0.09).\n\nBases (= current live configurations, runs from scripts/analysis/nn_d2_variants.py, reused):\n    point     results/nn_backtest/D-2/point/variants/V0   (reports/nn_tuning/D-2_point.json final_config)\n    quantile  results/nn_backtest/D-2/variants/V2         (reports/nn_tuning/D-2.json live_config)\nVariants (one change each vs the base):\n    point     P1 bias_shift off | P2 weight_decay 1e-4 and dropout 0 | P3 half_life 60 | P4 dwind | P5 10 seeds\n    quantile  Q1 conformal off  | Q2 half_life 60 | Q3 dwind | Q4 10 seeds\n    (dwind = daily wind change land/offshore vs the previous delivery day, pipeline/nn/features.py)\nRules:\n- sets: tune 01.09.-31.10.2026 (n = 61), check 01.11.-30.11.2026 (n = 30); criterion point RMSE per day, quantile\n  pinball per day (means over days); gain = 1 - variant / base;\n- eligible: tune gain >= 2 % and check gain >= -2 %; the eligible variant with the largest tune gain is chosen;\n- if two or more variants are eligible, step \"combo\" runs all eligible changes together; the combination replaces\n  the single choice if its tune gain is larger and its check gain >= -2 %;\n- tests vs base on daily losses (point: daily MSE): GW two-sided, Holm over the variants per model and set;\n  quantile also coverage and width of the 50/95 % intervals.\nRuns: results/nn_backtest/D-2/round2/<V>/ and results/nn_backtest/D-2/point/round2/<V>/.\nOutput: reports/nn_tuning/D-2_round2.json",
+ "sets": {
+  "tune": [
+   "2026-09-01",
+   "2026-10-31"
+  ],
+  "check": [
+   "2026-11-01",
+   "2026-11-30"
+  ]
+ },
+ "point": {
+  "base_config": {
+   "target": "level",
+   "weight_decay": 0.001,
+   "loss": "mse",
+   "bias_shift": true,
+   "dropout": 0.1
+  },
+  "base_run": "results/nn_backtest/D-2/point/variants/V0",
+  "variants": {
+   "P1": {
+    "override": {
+     "bias_shift": false
+    },
+    "seeds": 5
+   },
+   "P2": {
+    "override": {
+     "weight_decay": 0.0001,
+     "dropout": 0.0
+    },
+    "seeds": 5
+   },
+   "P3": {
+    "override": {
+     "half_life": 60
+    },
+    "seeds": 5
+   },
+   "P4": {
+    "override": {
+     "dwind": true
+    },
+    "seeds": 5
+   },
+   "P5": {
+    "override": {},
+    "seeds": 10
+   }
+  },
+  "tune": {
+   "base": {
+    "n_days": 61,
+    "loss_mean": 41.842,
+    "gain_vs_base": 0.0
+   },
+   "P1": {
+    "n_days": 61,
+    "loss_mean": 41.346,
+    "gain_vs_base": 0.0119,
+    "gw_two_sided_p": 0.1679,
+    "gw_holm_p": 0.6715
+   },
+   "P2": {
+    "n_days": 61,
+    "loss_mean": 42.081,
+    "gain_vs_base": -0.0057,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "P3": {
+    "n_days": 61,
+    "loss_mean": 42.726,
+    "gain_vs_base": -0.0211,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "P4": {
+    "n_days": 61,
+    "loss_mean": 37.479,
+    "gain_vs_base": 0.1043,
+    "gw_two_sided_p": 0.0041,
+    "gw_holm_p": 0.0204
+   },
+   "P5": {
+    "n_days": 61,
+    "loss_mean": 41.61,
+    "gain_vs_base": 0.0055,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   }
+  },
+  "check": {
+   "base": {
+    "n_days": 30,
+    "loss_mean": 41.33,
+    "gain_vs_base": 0.0
+   },
+   "P1": {
+    "n_days": 30,
+    "loss_mean": 41.209,
+    "gain_vs_base": 0.0029,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "P2": {
+    "n_days": 30,
+    "loss_mean": 42.461,
+    "gain_vs_base": -0.0274,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "P3": {
+    "n_days": 30,
+    "loss_mean": 42.884,
+    "gain_vs_base": -0.0376,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "P4": {
+    "n_days": 30,
+    "loss_mean": 39.651,
+    "gain_vs_base": 0.0406,
+    "gw_two_sided_p": 0.5164,
+    "gw_holm_p": 1.0
+   },
+   "P5": {
+    "n_days": 30,
+    "loss_mean": 40.526,
+    "gain_vs_base": 0.0195,
+    "gw_two_sided_p": 0.3186,
+    "gw_holm_p": 1.0
+   }
+  },
+  "eligible": {
+   "P4": 0.1043
+  },
+  "live_choice": "P4"
+ },
+ "quantile": {
+  "base_config": {
+   "target": "level",
+   "holdout": "last",
+   "half_life": null,
+   "weight_decay": 0.001,
+   "conformal": true,
+   "trend": true,
+   "gas": "level",
+   "level": "exaa"
+  },
+  "base_run": "results/nn_backtest/D-2/variants/V2",
+  "variants": {
+   "Q1": {
+    "override": {
+     "conformal": false
+    },
+    "seeds": 5
+   },
+   "Q2": {
+    "override": {
+     "half_life": 60
+    },
+    "seeds": 5
+   },
+   "Q3": {
+    "override": {
+     "dwind": true
+    },
+    "seeds": 5
+   },
+   "Q4": {
+    "override": {},
+    "seeds": 10
+   }
+  },
+  "tune": {
+   "base": {
+    "n_days": 61,
+    "loss_mean": 8.708,
+    "gain_vs_base": 0.0,
+    "coverage_50": 0.454,
+    "coverage_95": 0.949,
+    "width_50": 48.1,
+    "width_95": 157.71
+   },
+   "Q1": {
+    "n_days": 61,
+    "loss_mean": 8.93,
+    "gain_vs_base": -0.0254,
+    "coverage_50": 0.335,
+    "coverage_95": 0.865,
+    "width_50": 35.13,
+    "width_95": 130.15,
+    "gw_two_sided_p": 0.0273,
+    "gw_holm_p": 0.109
+   },
+   "Q2": {
+    "n_days": 61,
+    "loss_mean": 9.345,
+    "gain_vs_base": -0.0731,
+    "coverage_50": 0.438,
+    "coverage_95": 0.935,
+    "width_50": 48.85,
+    "width_95": 158.95,
+    "gw_two_sided_p": 0.0465,
+    "gw_holm_p": 0.1395
+   },
+   "Q3": {
+    "n_days": 61,
+    "loss_mean": 8.198,
+    "gain_vs_base": 0.0586,
+    "coverage_50": 0.483,
+    "coverage_95": 0.949,
+    "width_50": 44.81,
+    "width_95": 151.46,
+    "gw_two_sided_p": 0.0725,
+    "gw_holm_p": 0.1451
+   },
+   "Q4": {
+    "n_days": 61,
+    "loss_mean": 8.662,
+    "gain_vs_base": 0.0053,
+    "coverage_50": 0.458,
+    "coverage_95": 0.947,
+    "width_50": 47.59,
+    "width_95": 157.51,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   }
+  },
+  "check": {
+   "base": {
+    "n_days": 30,
+    "loss_mean": 9.479,
+    "gain_vs_base": 0.0,
+    "coverage_50": 0.509,
+    "coverage_95": 0.907,
+    "width_50": 45.89,
+    "width_95": 155.82
+   },
+   "Q1": {
+    "n_days": 30,
+    "loss_mean": 9.703,
+    "gain_vs_base": -0.0236,
+    "coverage_50": 0.378,
+    "coverage_95": 0.844,
+    "width_50": 32.44,
+    "width_95": 114.18,
+    "gw_two_sided_p": 0.6084,
+    "gw_holm_p": 1.0
+   },
+   "Q2": {
+    "n_days": 30,
+    "loss_mean": 10.287,
+    "gain_vs_base": -0.0853,
+    "coverage_50": 0.452,
+    "coverage_95": 0.901,
+    "width_50": 45.94,
+    "width_95": 166.21,
+    "gw_two_sided_p": 0.1419,
+    "gw_holm_p": 0.5677
+   },
+   "Q3": {
+    "n_days": 30,
+    "loss_mean": 9.011,
+    "gain_vs_base": 0.0493,
+    "coverage_50": 0.458,
+    "coverage_95": 0.909,
+    "width_50": 39.98,
+    "width_95": 138.63,
+    "gw_two_sided_p": 0.8548,
+    "gw_holm_p": 1.0
+   },
+   "Q4": {
+    "n_days": 30,
+    "loss_mean": 9.508,
+    "gain_vs_base": -0.0031,
+    "coverage_50": 0.498,
+    "coverage_95": 0.914,
+    "width_50": 45.41,
+    "width_95": 157.05,
+    "gw_two_sided_p": 0.4934,
+    "gw_holm_p": 1.0
+   }
+  },
+  "eligible": {
+   "Q3": 0.0586
+  },
+  "live_choice": "Q3"
+ }
+}
