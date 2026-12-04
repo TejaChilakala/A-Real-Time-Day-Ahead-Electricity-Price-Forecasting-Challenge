@@ -257,6 +257,16 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   Ablation ohne EXAA (V1), Herbst: Punkt RMSE 41,67 -> 45,23 (GW p = 0,050, Holm 0,15), Quantil 9,33 -> 9,72 (p = 0,52).
   D-2 V0 vs. D-3 gleiche Konfiguration (beschreibend, 3 Informationen verschieden), Herbst: Punkt RMSE 41,67 vs 48,31
   (−13,7 %, GW p = 0,013), Quantil Pinball 9,33 vs 11,17 (−16,5 %, p = 0,005).
+- November (beschreibend, `scripts/analysis/plot_november_quantiles.py` -> `reports/nn_tuning/d2_variants/november_*`):
+  D-2 Quantil-NN V2 vs D-3 Quantil-NN, 95-%-Breite 155,8 vs 209,8 (−25,7 %), Überdeckung 50/95 % 0,509/0,907 vs 0,428/0,921.
+- Runde 2 (Teja 04.12.: Tuning auf Herbst 01.09.–31.10., n = 61, Kontrolle November, n = 30; Live-Test einziger
+  unabhängiger Test, Backtest-Zahlen ab jetzt In-Sample; `scripts/analysis/nn_d2_round2.py` -> `reports/nn_tuning/D-2_round2.json`).
+  Diagnose vorab: 63 % des Punkt-MSE ist Tagesniveau-Fehler, korreliert mit der Wind-Änderung zum Ankertag D-1 (r = −0,38).
+  Übernommen: `Config(dwind=True)` (Δ Wind Land/Offshore ggü. Vortag): Punkt P4 RMSE 41,84 -> 37,48 (+10,4 %, Holm p = 0,020),
+  November +4,1 %; Quantil Q3 Pinball 8,71 -> 8,20 (+5,9 %), November +4,9 %. Ohne Effekt bzw. schlechter: ohne Bias-Shift,
+  weniger Regularisierung, half_life 60, 10 Seeds, ohne CQR (Überdeckung 95 % 0,84–0,87). Live-Rückfall: Δ Wind fehlt -> ohne dwind.
+- LEAR D-2 bekommt Δ Wind ebenfalls (Fairness, Teja 04.12.): `cutoff_backtest.LEAR_DWIND = {"D-2"}`, 2 Tagesspalten, 1 186 Spalten;
+  Backtest `results/cutoff_backtest/D-2/v3` (Cloud), live liest D-2 v3 (`LEAR_BACKTEST_TAG`), D-2 v2 bleibt als Referenz.
 
 ## Auswertung
 
