@@ -162,9 +162,22 @@ def lear_history(cutoff: str) -> dict[int, pd.DataFrame]:
 
 
 def _lear_job(args):
+    """One (window, day) LEAR fit; sklearn ConvergenceWarnings (collinear regressors, early stop of the LARS path
+    at tiny alpha) are counted instead of printed, so the VM log stays readable (decision 04.12.2026)."""
+    import warnings
+    from sklearn.exceptions import ConvergenceWarning
     X, Y, days, w, lead = args
-    fc, *_ = cb._run_chunk((X, Y, days, w, lead))
-    return w, fc
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", ConvergenceWarning)
+        fc, *_ = cb._run_chunk((X, Y, days, w, lead))
+    n = sum(issubclass(c.category, ConvergenceWarning) for c in caught)
+    for c in caught:  # anything else is shown as usual
+        if not issubclass(c.category, ConvergenceWarning):
+            warnings.showwarning(c.message, c.category, c.filename, c.lineno)
+    return w, fc, n
+
+
+LEAR_WARNINGS = {"n": 0}
 
 
 def run_lear_days(X, Y, days: list, lead: int, jobs: int) -> dict[int, pd.DataFrame]:
@@ -172,8 +185,9 @@ def run_lear_days(X, Y, days: list, lead: int, jobs: int) -> dict[int, pd.DataFr
     tasks = [(X, Y, [d], w, lead) for w in cb.MEMBERS for d in days]
     res: dict[int, list] = {w: [] for w in cb.MEMBERS}
     with ProcessPoolExecutor(max(1, min(jobs, len(tasks)))) as ex:
-        for w, fc in ex.map(_lear_job, tasks):
+        for w, fc, n in ex.map(_lear_job, tasks):
             res[w].append(fc)
+            LEAR_WARNINGS["n"] += n
     return {w: pd.concat(v).sort_index() for w, v in res.items() if v}
 
 
@@ -236,14 +250,14 @@ def main(argv=None) -> None:
         log.step("history", calib_days=len(calib), missing=len(missing))
         if missing:
             append_live(a.cutoff, run_lear_days(X, Y, missing, lead, a.jobs))
-            log.step("backfill done", days=len(missing))
+            log.step("backfill done", days=len(missing), sklearn_convergence_warnings=LEAR_WARNINGS["n"])
         if a.backfill_only:
             (out / "run_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1))
             return
 
         fc = run_lear_days(X, Y, [tz_target], lead, a.jobs)
         append_live(a.cutoff, fc)
-        log.step("LEAR target", windows=sorted(fc))
+        log.step("LEAR target", windows=sorted(fc), sklearn_convergence_warnings=LEAR_WARNINGS["n"])
 
         # Members with y_true refreshed from current prices; target y_true is NaN.
         hist = lear_history(a.cutoff)
