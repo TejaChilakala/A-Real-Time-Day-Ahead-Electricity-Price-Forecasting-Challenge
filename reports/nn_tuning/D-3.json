@@ -358,7 +358,9 @@
   "half_life": null,
   "weight_decay": 0.001,
   "conformal": true,
-  "trend": true
+  "trend": true,
+  "gas": "level"
  },
- "live_config_decision": "Teja 04.12.2026: quantile MLP goes live with trend=True (V3). Exploratory test-day run (reports/nn_tuning/D-3_level_test_explore.json): pinball 13.48 -> 12.24 (-9.2 %, paired t-test p = 0.0009), tuning days -0.2 %; rules fixed before the run. Test days were seen, judged only on the live test."
+ "live_config_decision": "Teja 04.12.2026: quantile MLP goes live with trend=True (V3). Exploratory test-day run (reports/nn_tuning/D-3_level_test_explore.json): pinball 13.48 -> 12.24 (-9.2 %, paired t-test p = 0.0009), tuning days -0.2 %; rules fixed before the run. Test days were seen, judged only on the live test.",
+ "live_config_decision_gas": "04.12.2026 night run, pre-specified rule (scripts/analysis/nn_gas_tuning.py): G1 gas='level' adopted for live: pinball tuning days 6.9916 -> 6.9619 (+0.4%), test days 12.2869 -> 11.1707 (+9.1%, t-test p 0.0116, GW p 0.0808). Delegated by Teja (go 04.12.); judged only on the live test."
 }

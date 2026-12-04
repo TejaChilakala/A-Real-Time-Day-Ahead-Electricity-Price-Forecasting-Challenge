@@ -61,7 +61,7 @@ PER_MTU = ["hdd", "rad_c5_00", "rad_c5_01", "rad_c5_02", "rad_c5_03", "rad_c5_04
 DAILY: list[str] = []
 # Gas (variable 18, THE gas day index of the run date - 1) enters as one daily column if enabled.
 # Default follows the NN decision (04.12.2026); --gas / --no-gas override it.
-LEAR_GAS = False
+LEAR_GAS = True  # 04.12.2026: quantile MLP adopted gas (reports/nn_tuning/D-3_gas.json) -> LEAR gets it too
 
 
 def _rename(col: str) -> str:
