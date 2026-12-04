@@ -93,14 +93,21 @@ if ($RunCode -eq 0 -and $Healthy) { git tag -f live-ok HEAD | Out-Null }
 # 4. publish outputs
 Stop-Transcript | Out-Null
 if (-not $NoGit) {
-    Commit-Outputs "VM live $Cutoff $Stamp (code $Head, Remove-Item $Lock -ErrorAction SilentlyContinue
-exit $RunCode)"
+    Commit-Outputs "VM live $Cutoff $Stamp$(if ($Prefit) { ' prefit' }) (code $Head, exit $RunCode)"
+    $Pushed = $false
     for ($i = 1; $i -le 3; $i++) {
         git pull --rebase -q origin main
         git push -q origin HEAD:main
-        if ($LASTEXITCODE -eq 0) { break }
+        if ($LASTEXITCODE -eq 0) { $Pushed = $true; break }
         Start-Sleep -Seconds (15 * $i)
     }
-}
+} else { $Pushed = $null }
+
+# 5. e-mail summary (SMTP settings in .env; a failure here never affects the run)
+$NotifyArgs = @("scripts\live\notify.py", "--cutoff", $Cutoff, "--exit-code", $RunCode, "--log", $Log,
+                "--code", $Head, "--pushed", "$Pushed")
+if ($Prefit) { $NotifyArgs += "--prefit" }
+if (-not $Healthy) { $NotifyArgs += "--tests-failed" }
+& $Py @NotifyArgs
 Remove-Item $Lock -ErrorAction SilentlyContinue
 exit $RunCode
