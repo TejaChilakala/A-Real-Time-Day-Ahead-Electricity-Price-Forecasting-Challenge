@@ -64,6 +64,7 @@ class Config:
     half_life: float | None = None
     conformal: bool = False
     loss: str = "pinball"        # "pinball" (5 quantiles) | "mse" (conditional mean)
+    dwind: bool = False          # extra inputs dwind_land/off: daily wind change vs the previous day (D-2 round 2)
     bias_shift: bool = False     # add the mean hold-out residual (point: prediction, quantile: median)
 
     def as_dict(self) -> dict:

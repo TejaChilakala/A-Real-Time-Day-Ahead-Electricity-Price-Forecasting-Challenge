@@ -104,7 +104,7 @@ def main(argv=None):
     ap.add_argument("--cutoff", required=True, choices=sorted(fb.CUTOFFS))
     ap.add_argument("--days", default="2026-09-01:2026-11-30")  # test period; tuning days run via scripts/analysis/nn_*tuning.py
     ap.add_argument("--jobs", type=int, default=4)
-    ap.add_argument("--seeds", type=int, default=len(SEEDS))
+    ap.add_argument("--seeds", type=int, default=len(SEEDS), help="seeds 0..n-1 (live uses SEEDS)")
     ap.add_argument("--config", default="{}", help='JSON overrides of model.Config, e.g. \'{"target": "level"}\'')
     ap.add_argument("--out-tag", default="", help="write into results/nn_backtest/<cutoff>/<tag>")
     ap.add_argument("--exaa", choices=("full", "none", "mtu"), default="full",
@@ -128,7 +128,7 @@ def main(argv=None):
     days = [d for d in pd.date_range(start, end, freq="D") if d in have]
     t0 = time.perf_counter()
     with ProcessPoolExecutor(a.jobs) as ex:
-        res = list(ex.map(forecast_day, [(f, cols, d, lead, SEEDS[:a.seeds], cfg) for d in days]))
+        res = list(ex.map(forecast_day, [(f, cols, d, lead, tuple(range(a.seeds)), cfg) for d in days]))
     default = "point" if cfg.loss == "mse" else ""
     tag = a.out_tag or default
     out = OUT / a.cutoff / tag if tag else OUT / a.cutoff
@@ -139,7 +139,7 @@ def main(argv=None):
     fits = pd.DataFrame([x for r in res for x in r[2]])
     fits.to_csv(out / "fits.csv", index=False)
     meta = {"cutoff": a.cutoff, "days": [start, end], "n_days": len(days), "n_features": len(cols),
-            "features": cols, "seeds": list(SEEDS[:a.seeds]), "window": WINDOW,
+            "features": cols, "seeds": list(tuple(range(a.seeds))), "window": WINDOW,
             "wall_s": round(time.perf_counter() - t0, 1),
             "fit_s_median": float(fits.runtime_s.median()), "best_epoch_median": float(fits.best_epoch.median()),
             "config": cfg.as_dict(), "exaa": a.exaa, "feature_commit": fb._git_commit()}

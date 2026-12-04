@@ -1,0 +1,36 @@
+"""Config.dwind (D-2 round 2): wind change vs the previous delivery day; default configs unchanged."""
+
+import pandas as pd
+import pytest
+
+pytest.importorskip("torch")
+pytest.importorskip("holidays")
+from pipeline.features import build as fb  # noqa: E402
+from pipeline.nn.features import apply_config, compact_frame  # noqa: E402
+from pipeline.nn.live import tuned_config  # noqa: E402
+from pipeline.nn.model import Config  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def frame():
+    try:
+        return compact_frame("D-2", frame=fb.load_cache("D-2", check_inputs=False))
+    except FileNotFoundError:
+        pytest.skip("no D-2 feature cache")
+
+
+def test_dwind_is_daily_wind_change(frame):
+    d = pd.Timestamp("2026-11-15")
+    day = lambda x: frame.xs(x, level="delivery_date")  # noqa: E731
+    for c in ("land", "off"):
+        want = day(d)[f"ws_{c}_daymean"].iloc[0] - day(d - pd.Timedelta(days=1))[f"ws_{c}_daymean"].iloc[0]
+        assert day(d)[f"dwind_{c}"].tolist() == pytest.approx([want] * 96)
+
+
+def test_dwind_only_with_config(frame):
+    for cut in ("D-3", "D-2"):
+        for kind in ("point", "quantile"):
+            cfg, _ = tuned_config(cut, kind)
+            assert not any(c.startswith("dwind_") for c in apply_config(frame, cfg)[1])
+    _, cols = apply_config(frame, Config(dwind=True))
+    assert {"dwind_land", "dwind_off"} <= set(cols)

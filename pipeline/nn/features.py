@@ -16,6 +16,9 @@ Optional columns (level tuning 03.12.2026, only used when the Config asks for th
 - gas, gas_chg7 (variable 18, 04.12.2026): THE gas day index of the run date - 1 and its 7-day change;
   only used when Config.gas is "level" (gas) or "level+chg" (both); gas_rel28 = gas / its 28-day mean
   when Config.gas is "rel" (variant P2)
+- dwind_land, dwind_off (D-2 round 2, 04.12.2026): daily mean wind (land c5 / offshore) of the delivery day minus that
+  of the previous delivery day (= the day the EXAA/price level anchor comes from); only used when Config.dwind.
+  The D-1 row carries the weather forecast of its own (older) cut-off run, so no information after the cut-off.
 Same information as LEAR (fairness rule: same inputs), different representation.
 """
 
@@ -45,6 +48,11 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
     out["ws_off_daymean"] = f[["ws_N1", "ws_N2", "ws_N3", "ws_O"]].mean(axis=1).groupby(level="delivery_date").transform("mean")
     for c in ENS:
         out[c] = day[c].transform("mean")
+    days0 = pd.DatetimeIndex(out.index.get_level_values("delivery_date"))
+    for c in ("ws_land_daymean", "ws_off_daymean"):
+        dmw = out[c].groupby(level="delivery_date").first()
+        dmw.index = pd.DatetimeIndex(dmw.index)
+        out[f"dwind_{c[3:-8]}"] = out[c].to_numpy() - dmw.reindex(days0 - pd.Timedelta(days=1)).to_numpy()
     for d in range(7):
         out[f"dow_{d}"] = (f["dow"] == d).astype(float)
     out["holiday"] = f["holiday"].astype(float)
@@ -74,7 +82,7 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
     return out.loc[days >= TRAIN_START]
 
 
-OPTIONAL = ("level_week", "trend_", "gas")
+OPTIONAL = ("level_week", "trend_", "gas", "dwind_")
 
 
 def feature_columns(frame: pd.DataFrame, cfg=None) -> list[str]:
@@ -82,6 +90,8 @@ def feature_columns(frame: pd.DataFrame, cfg=None) -> list[str]:
     cols = [c for c in frame.columns if c != "price" and not c.startswith(OPTIONAL)]
     if cfg is not None and getattr(cfg, "trend", False):
         cols += [c for c in frame.columns if c.startswith("trend_")]
+    if cfg is not None and getattr(cfg, "dwind", False):
+        cols += ["dwind_land", "dwind_off"]
     gas = getattr(cfg, "gas", "") if cfg is not None else ""
     if gas:
         cols += {"level": ["gas"], "level+chg": ["gas", "gas_chg7"], "rel": ["gas_rel28"]}[gas]
