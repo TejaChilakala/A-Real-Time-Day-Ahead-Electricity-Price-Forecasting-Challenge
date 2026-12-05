@@ -66,6 +66,14 @@ class Config:
     loss: str = "pinball"        # "pinball" (5 quantiles) | "mse" (conditional mean)
     dwind: bool = False          # extra inputs dwind_land/off: daily wind change vs the previous day (D-2 round 2)
     bias_shift: bool = False     # add the mean hold-out residual (point: prediction, quantile: median)
+    # round 4 (D-2, 05.12.2026; all off by default, scripts/analysis/nn_d2_round4.py)
+    cq_blocks: str = ""          # "" (one CQR correction) | "hour4": CQR per hour block night/morning/midday/evening
+    cq_asym: bool = False        # CQR lower and upper bound calibrated separately (each at level 1 - alpha/2)
+    evening: bool = False        # extra inputs eve_*: wind land/offshore 17-21 h and change vs previous day
+    peak: bool = False           # extra inputs *_daymax: daily maximum of the latest price lag and of EXAA D-1
+    amp_scale: bool = False      # point: rescale the intraday profile around the daily mean (factor from hold-out)
+    level_shrink: bool = False   # point: shrink the daily mean towards the level anchor (factor from hold-out)
+    peak_weight: float = 0.0     # training weight 1 + peak_weight for slots at or above their day's 90th percentile
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -165,6 +173,25 @@ def mse(pred, y, w=None):
     return (loss * w).sum() / w.sum() if w is not None else loss.mean()
 
 
+HOUR_BLOCKS = np.array([0] * 6 + [1] * 5 + [2] * 5 + [3] * 6 + [0] * 2)  # night 22-6, morning 6-11, midday 11-16, evening 16-22
+
+
+def _blocks(X: pd.DataFrame, mode: str) -> np.ndarray:
+    if not mode:
+        return np.zeros(len(X), dtype=int)
+    mtu = np.asarray(X.index.get_level_values(1), dtype=int)
+    return HOUR_BLOCKS[np.clip((mtu - 1) // 4, 0, 23)]
+
+
+def _day_codes(X: pd.DataFrame) -> np.ndarray:
+    return pd.factorize(X.index.get_level_values(0))[0]
+
+
+def _cq(s: np.ndarray, alpha: float) -> float:
+    n = len(s)
+    return float(np.quantile(s, min(1.0, np.ceil((n + 1) * (1 - alpha)) / n)))
+
+
 class QuantileMLP:
     def __init__(self, seed: int = 0, config: Config = Config()):
         self.seed, self.cfg = seed, config
@@ -173,11 +200,28 @@ class QuantileMLP:
     def _loss(self, pred, y, w=None):
         return mse(pred, y, w) if self.cfg.loss == "mse" else pinball(pred, y, self.taus, w)
 
-    def _weights(self, days: pd.DatetimeIndex) -> np.ndarray | None:
-        if self.cfg.half_life is None:
-            return None
-        age = (days.max() - days).days.to_numpy(float)
-        return (0.5 ** (age / self.cfg.half_life)).astype(np.float32)
+    def _weights(self, days: pd.DatetimeIndex, y: np.ndarray | None = None) -> np.ndarray | None:
+        w = None
+        if self.cfg.half_life is not None:
+            age = (days.max() - days).days.to_numpy(float)
+            w = 0.5 ** (age / self.cfg.half_life)
+        if self.cfg.peak_weight and y is not None:
+            p90 = pd.Series(y).groupby(np.asarray(days)).transform(lambda v: v.quantile(0.9)).to_numpy()
+            pw = 1.0 + self.cfg.peak_weight * (y >= p90)
+            w = pw if w is None else w * pw
+        return None if w is None else np.asarray(w, dtype=np.float32)
+
+    def _post(self, p: np.ndarray, X: pd.DataFrame) -> np.ndarray:
+        """Point post-calibration (round 4): amplitude around the daily mean, then daily mean towards the anchor."""
+        amp, lev = getattr(self, "amp", 1.0), getattr(self, "lev", 1.0)  # models pickled before round 4
+        if self.cfg.loss != "mse" or (amp == 1.0 and lev == 1.0):
+            return p
+        g = _day_codes(X)
+        v = p[:, 0]
+        m = pd.Series(v).groupby(g).transform("mean").to_numpy()
+        L = X["level"].to_numpy(float)
+        v = m + amp * (v - m) + (lev - 1.0) * (m - L)
+        return v[:, None]
 
     def _train(self, Xt, yt, wt, Xv=None, yv=None, epochs=MAX_EPOCHS):
         torch.manual_seed(self.seed)
@@ -223,6 +267,7 @@ class QuantileMLP:
         rel = {"abs": "abs", "level": "level", "ratio": "ratio"}[cfg.target]
         asinh_y = cfg.loss != "mse"
         self.best_epoch, self.val_loss, self.cq, self.shift = cfg.epochs, float("nan"), None, 0.0
+        self.amp, self.lev = 1.0, 1.0
         if cfg.holdout != "none":
             uniq = days.unique().sort_values()
             if cfg.holdout == "last":
@@ -233,30 +278,55 @@ class QuantileMLP:
             tr = ~va
             sc = Scaler(rel, asinh_y).fit(X.loc[tr], y[tr])
             net, self.best_epoch, self.val_loss = self._train(
-                sc.transform_X(X.loc[tr]), sc.transform_y(y[tr], X.loc[tr]), self._weights(days[tr]),
+                sc.transform_X(X.loc[tr]), sc.transform_y(y[tr], X.loc[tr]), self._weights(days[tr], y[tr]),
                 sc.transform_X(X.loc[va]), sc.transform_y(y[va], X.loc[va]))
+            Xv, yv = X.loc[va], y[va]
+            if cfg.loss == "mse" and (cfg.amp_scale or cfg.level_shrink):
+                p = self._predict(net, sc, Xv)[:, 0]
+                g = _day_codes(Xv)
+                m = pd.Series(p).groupby(g).transform("mean").to_numpy()
+                if cfg.amp_scale:
+                    my = pd.Series(yv).groupby(g).transform("mean").to_numpy()
+                    d = p - m
+                    self.amp = float(np.clip(np.sum((yv - my) * d) / max(np.sum(d * d), 1e-9), 0.5, 2.0))
+                if cfg.level_shrink:
+                    L = Xv["level"].to_numpy(float)
+                    dm = pd.DataFrame({"g": g, "y": yv, "m": m, "L": L}).groupby("g").mean()
+                    x = (dm["m"] - dm["L"]).to_numpy()
+                    self.lev = float(np.clip(np.sum((dm["y"] - dm["L"]).to_numpy() * x) / max(np.sum(x * x), 1e-9),
+                                             0.0, 1.5))
             if cfg.bias_shift:
-                pv = self._predict(net, sc, X.loc[va])
-                self.shift = float(np.mean(y[va] - pv[:, 0 if cfg.loss == "mse" else 2]))
+                pv = self._post(self._predict(net, sc, Xv), Xv)
+                self.shift = float(np.mean(yv - pv[:, 0 if cfg.loss == "mse" else 2]))
             if cfg.conformal and cfg.loss != "mse":
-                q = self._predict(net, sc, X.loc[va]) + self.shift
-                yv = y[va]
+                q = self._predict(net, sc, Xv) + self.shift
+                b = _blocks(Xv, cfg.cq_blocks)
                 self.cq = {}
                 for lo, hi, alpha in ((1, 3, 0.5), (0, 4, 0.05)):
-                    s = np.maximum(q[:, lo] - yv, yv - q[:, hi])
-                    n = len(s)
-                    k = min(1.0, np.ceil((n + 1) * (1 - alpha)) / n)
-                    self.cq[(lo, hi)] = float(np.quantile(s, k))
+                    c = np.zeros((2, 4))
+                    for k in np.unique(b):
+                        sel = b == k
+                        if cfg.cq_asym:
+                            c[0, k] = _cq(q[sel, lo] - yv[sel], alpha / 2)
+                            c[1, k] = _cq(yv[sel] - q[sel, hi], alpha / 2)
+                        else:
+                            c[:, k] = _cq(np.maximum(q[sel, lo] - yv[sel], yv[sel] - q[sel, hi]), alpha)
+                    if not cfg.cq_blocks:
+                        c[:, :] = c[:, :1]
+                    self.cq[(lo, hi)] = c
         self.scaler = Scaler(rel, asinh_y).fit(X, y)
         self.net, *_ = self._train(self.scaler.transform_X(X), self.scaler.transform_y(y, X),
-                                   self._weights(days), epochs=self.best_epoch)
+                                   self._weights(days, y), epochs=self.best_epoch)
         return self
 
     def predict_quantiles(self, X: pd.DataFrame) -> np.ndarray:
-        q = self._predict(self.net, self.scaler, X) + self.shift
+        q = self._post(self._predict(self.net, self.scaler, X), X) + self.shift
         if self.cq:
+            b = _blocks(X, getattr(self.cfg, "cq_blocks", ""))
             for (lo, hi), c in self.cq.items():
-                q[:, lo] -= c
-                q[:, hi] += c
+                c = np.broadcast_to(np.asarray(c, dtype=float).reshape(-1, 4) if np.ndim(c) else np.full((2, 4), c),
+                                    (2, 4))
+                q[:, lo] -= c[0, b]
+                q[:, hi] += c[1, b]
             q = np.sort(q, axis=1)
         return q

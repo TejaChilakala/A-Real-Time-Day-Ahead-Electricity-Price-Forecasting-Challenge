@@ -19,6 +19,12 @@ Optional columns (level tuning 03.12.2026, only used when the Config asks for th
 - dwind_land, dwind_off (D-2 round 2, 04.12.2026): daily mean wind (land c5 / offshore) of the delivery day minus that
   of the previous delivery day (= the day the EXAA/price level anchor comes from); only used when Config.dwind.
   The D-1 row carries the weather forecast of its own (older) cut-off run, so no information after the cut-off.
+- round 4 (D-2, 05.12.2026, only used when the Config asks for them):
+  eve_ws_land, eve_ws_off: mean wind land (c5 mean) / offshore over 17:00-21:00 (MTU 69-84) of the delivery day;
+  eve_dws_land, eve_dws_off: their change vs the previous delivery day (Config.evening);
+  price_lag<lead>_daymax, exaa_lag1_daymax: daily maximum of the most recent price lag / EXAA D-1 (Config.peak);
+  level_workday: for Mon-Fri non-holiday targets, the daily mean price of the most recent published Mon-Fri
+  non-holiday day (D-lead or earlier), else the default level (Config.level="workday", point NN, problem P5).
 Same information as LEAR (fairness rule: same inputs), different representation.
 """
 
@@ -53,6 +59,14 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
         dmw = out[c].groupby(level="delivery_date").first()
         dmw.index = pd.DatetimeIndex(dmw.index)
         out[f"dwind_{c[3:-8]}"] = out[c].to_numpy() - dmw.reindex(days0 - pd.Timedelta(days=1)).to_numpy()
+    eve = (out.index.get_level_values(1) >= 69) & (out.index.get_level_values(1) <= 84)
+    land = f[[c for c in SLOT if c.startswith("ws_c5")]].mean(axis=1)
+    off = f[["ws_N1", "ws_N2", "ws_N3", "ws_O"]].mean(axis=1)
+    for name, v in (("land", land), ("off", off)):
+        e = v[eve].groupby(level="delivery_date").mean()
+        e.index = pd.DatetimeIndex(e.index)
+        out[f"eve_ws_{name}"] = e.reindex(days0).to_numpy()
+        out[f"eve_dws_{name}"] = out[f"eve_ws_{name}"].to_numpy() - e.reindex(days0 - pd.Timedelta(days=1)).to_numpy()
     for d in range(7):
         out[f"dow_{d}"] = (f["dow"] == d).astype(float)
     out["holiday"] = f["holiday"].astype(float)
@@ -60,6 +74,8 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
     # Price level of the last published day (smallest lag = D-lead), used by target="level".
     out["level"] = out[f"price_lag{min(int(c[9:]) for c in lags)}_daymean"]
     lead = min(int(c[9:]) for c in lags)
+    for c in [f"price_lag{lead}"] + exaa:
+        out[f"{c}_daymax"] = day[c].transform("max")
     days = pd.DatetimeIndex(out.index.get_level_values("delivery_date"))
     dm = f["price"].groupby(level="delivery_date").mean()
     dm.index = pd.DatetimeIndex(dm.index)
@@ -71,6 +87,18 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
     out["level_week"] = week.mean(axis=1, skipna=True).where(week.notna().sum(axis=1) >= 5).to_numpy()  # >= 5 of 7 days
     for k in range(lead + 1, lead + 4):
         out[f"trend_dm{k}"] = daymean_lag(k)
+    # most recent published working day (Mon-Fri, no holiday) for working-day targets (problem P5)
+    hol = f["holiday"].groupby(level="delivery_date").first().astype(bool)
+    hol.index = pd.DatetimeIndex(hol.index)
+    work_target = (days.dayofweek < 5) & ~hol.reindex(days).fillna(False).astype(bool).to_numpy()
+    lw = np.full(len(days), np.nan)
+    todo = work_target.copy()
+    for k in range(lead, lead + 7):
+        prev = days - pd.Timedelta(days=k)
+        ok = todo & (prev.dayofweek < 5) & ~hol.reindex(prev).fillna(False).astype(bool).to_numpy() & ~np.isnan(daymean_lag(k))
+        lw[ok] = daymean_lag(k)[ok]
+        todo &= ~ok
+    out["level_workday"] = np.where(work_target, lw, out["level"].to_numpy())
     px = f["price"].copy()
     px.index = pd.MultiIndex.from_arrays([pd.DatetimeIndex(px.index.get_level_values(0)), px.index.get_level_values(1)])
     out["trend_lag14"] = px.reindex(pd.MultiIndex.from_arrays([days - pd.Timedelta(days=14),
@@ -82,16 +110,20 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
     return out.loc[days >= TRAIN_START]
 
 
-OPTIONAL = ("level_week", "trend_", "gas", "dwind_")
+OPTIONAL = ("level_week", "level_workday", "trend_", "gas", "dwind_", "eve_")
 
 
 def feature_columns(frame: pd.DataFrame, cfg=None) -> list[str]:
     """Model inputs; optional columns only if the Config asks for them (default = the 35 D-3 inputs)."""
-    cols = [c for c in frame.columns if c != "price" and not c.startswith(OPTIONAL)]
+    cols = [c for c in frame.columns if c != "price" and not c.startswith(OPTIONAL) and not c.endswith("_daymax")]
     if cfg is not None and getattr(cfg, "trend", False):
         cols += [c for c in frame.columns if c.startswith("trend_")]
     if cfg is not None and getattr(cfg, "dwind", False):
         cols += ["dwind_land", "dwind_off"]
+    if cfg is not None and getattr(cfg, "evening", False):
+        cols += ["eve_ws_land", "eve_ws_off", "eve_dws_land", "eve_dws_off"]
+    if cfg is not None and getattr(cfg, "peak", False):
+        cols += [c for c in frame.columns if c.endswith("_daymax")]
     gas = getattr(cfg, "gas", "") if cfg is not None else ""
     if gas:
         cols += {"level": ["gas"], "level+chg": ["gas", "gas_chg7"], "rel": ["gas_rel28"]}[gas]
@@ -101,7 +133,10 @@ def feature_columns(frame: pd.DataFrame, cfg=None) -> list[str]:
 def apply_config(frame: pd.DataFrame, cfg) -> tuple[pd.DataFrame, list[str]]:
     """Frame and input columns for a Config: level='week' replaces `level` by the 7-day level,
     level='exaa' by the daily mean EXAA price of D-1 (D-2 only)."""
-    if getattr(cfg, "level", "d") == "week":
+    if getattr(cfg, "level", "d") == "workday":
+        frame = frame.copy()
+        frame["level"] = frame["level_workday"]
+    elif getattr(cfg, "level", "d") == "week":
         frame = frame.copy()
         frame["level"] = frame["level_week"]
     elif getattr(cfg, "level", "d") == "exaa":
