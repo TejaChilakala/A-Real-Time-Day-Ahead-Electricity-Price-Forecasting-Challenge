@@ -66,7 +66,8 @@ def forecast_day(args):
         per_seed.append(pd.DataFrame(q, index=f.index[te], columns=qcols).assign(seed=s))
         fits.append({"delivery_date": target.date(), "seed": s, "best_epoch": m.best_epoch,
                      "holdout_pinball_scaled": round(m.val_loss, 5), "runtime_s": round(time.perf_counter() - t0, 2),
-                     "n_train_rows": int(tr.sum()), "shift": round(float(m.shift), 4)})
+                     "n_train_rows": int(tr.sum()), "shift": round(float(m.shift), 4),
+                     "amp": round(float(getattr(m, "amp", 1.0)), 4), "lev": round(float(getattr(m, "lev", 1.0)), 4)})
     seeds_df = pd.concat(per_seed)
     mean = seeds_df.groupby(level=["delivery_date", "mtu"])[qcols].mean()
     mean[qcols] = np.sort(mean[qcols].to_numpy(), axis=1)
