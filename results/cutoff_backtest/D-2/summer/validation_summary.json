@@ -1,0 +1,30 @@
+{
+ "days": [
+  "2026-08-04",
+  "2026-08-31"
+ ],
+ "lear_d56": {
+  "n_days": 28,
+  "MAE": 26.12,
+  "RMSE": 38.09
+ },
+ "lear_d112": {
+  "n_days": 28,
+  "MAE": 22.4,
+  "RMSE": 32.26
+ },
+ "lear_d364": {
+  "n_days": 28,
+  "MAE": 20.26,
+  "RMSE": 27.6
+ },
+ "sqra": {
+  "n_days": 27,
+  "pinball_mean": 6.102,
+  "MAE_median": 19.66,
+  "coverage_50": 0.456,
+  "coverage_95": 0.931,
+  "width_50": 25.96,
+  "width_95": 115.09
+ }
+}
