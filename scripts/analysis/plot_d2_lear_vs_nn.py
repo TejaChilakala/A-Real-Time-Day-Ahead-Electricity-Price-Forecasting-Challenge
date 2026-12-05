@@ -7,6 +7,8 @@ evaluated here (the D-2 SQRA needs 60 LEAR calibration days before each day); "N
 Figures (reports/nn_tuning/d2_lear_vs_nn/):
 - weekly.png   weekly mean of the daily RMSE and of the daily bias (true - forecast) per model
 - scatter.png  daily RMSE NN vs LEAR 364 and NN + LEAR 364 vs LEAR 364 (diagonal = equal)
+- prices_daily.png  daily mean of the actual SDAC price and of the forecasts
+- prices_15min.png  15-min actual price and forecasts, one panel per calendar week (edge weeks < 3 days merged)
 Numbers: summary.json (RMSE per day, bias, GW two-sided p on daily MSE, share of days won).
 
 Usage (repository root): python scripts/analysis/plot_d2_lear_vs_nn.py
@@ -104,6 +106,50 @@ def main() -> None:
     fig.tight_layout()
     for ext in ("png", "svg"):
         fig.savefig(OUT / f"scatter.{ext}", dpi=200, bbox_inches="tight")
+    plt.close(fig)
+
+    # actual prices vs forecasts
+    show = (nn, l3, en)
+    fig, ax = plt.subplots(figsize=(10, 4.2))
+    x = pd.DatetimeIndex(days)
+    ax.plot(x, y[idx].groupby(level=0).mean().to_numpy(), color=INK, lw=2.0, marker="o", ms=3, label="Ist-Preis SDAC")
+    for k in show:
+        ax.plot(x, p[k].reindex(idx).groupby(level=0).mean().to_numpy(), color=COL[k], lw=1.6 if k != en else 2.0,
+                marker="o", ms=2.5, label=f"{k} (RMSE {rmse[k].mean():.1f})")
+    ax.set_title(f"D-2: Tagesmittel Ist-Preis und Prognosen, {days[0]:%d.%m.}–{days[-1]:%d.%m.%Y}, n = {len(days)}",
+                 loc="left")
+    ax.set_ylabel("€/MWh")
+    ax.legend(loc="upper left", fontsize=8)
+    ax.xaxis.set_major_formatter(plt.matplotlib.dates.DateFormatter("%d.%m."))
+    fig.tight_layout()
+    for ext in ("png", "svg"):
+        fig.savefig(OUT / f"prices_daily.{ext}", dpi=200, bbox_inches="tight")
+    plt.close(fig)
+
+    weeks = pd.Series(x, index=x).groupby(x.to_period("W-SUN"))
+    weeks = [list(g) for _, g in weeks]
+    if len(weeks[-1]) < 3:  # merge short edge weeks into the neighbouring week
+        weeks[-2] += weeks.pop()
+    if len(weeks[0]) < 3:
+        weeks[1] = weeks.pop(0) + weeks[0]
+    fig, axes = plt.subplots(len(weeks), 1, figsize=(10, 2.3 * len(weeks) + 0.6), sharey=True)
+    for ax, wd in zip(axes, weeks):
+        sel = idx[idx.get_level_values(0).isin(wd)]
+        t = pd.DatetimeIndex(sel.get_level_values(0)) + pd.to_timedelta((sel.get_level_values(1) - 1) * 15, "min")
+        ax.plot(t, y[sel].to_numpy(), color=INK, lw=1.3, label="Ist-Preis SDAC")
+        for k in show:
+            ax.plot(t, p[k].reindex(sel).to_numpy(), color=COL[k], lw=1.5 if k == en else 1.0, label=k)
+        r = {k: rmse[k].loc[wd].mean() for k in show}
+        ax.set_title(f"{wd[0]:%d.%m.}–{wd[-1]:%d.%m.}: RMSE NN {r[nn]:.0f}, LEAR 364 {r[l3]:.0f}, Mittel {r[en]:.0f}",
+                     loc="left")
+        ax.set_ylabel("€/MWh")
+        ax.xaxis.set_major_locator(plt.matplotlib.dates.DayLocator())
+        ax.xaxis.set_major_formatter(plt.matplotlib.dates.DateFormatter("%d.%m."))
+    fig.tight_layout(rect=(0, 0, 1, 1 - 0.5 / fig.get_figheight()))
+    h, lab = axes[0].get_legend_handles_labels()
+    fig.legend(h, lab, ncol=4, loc="upper left", bbox_to_anchor=(0.01, 1.0))
+    for ext in ("png", "svg"):
+        fig.savefig(OUT / f"prices_15min.{ext}", dpi=150, bbox_inches="tight")
     plt.close(fig)
 
 
