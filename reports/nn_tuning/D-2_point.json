@@ -14,7 +14,9 @@
   "loss": "mse",
   "bias_shift": true,
   "dropout": 0.1,
-  "dwind": true
+  "dwind": true,
+  "gas": "level"
  },
- "live_config_round2": "04.12.2026: P4 (dwind) chosen by the pre-registered rule of scripts/analysis/nn_d2_round2.py (tune 01.09.-31.10., check November; reports/nn_tuning/D-2_round2.json). Fallback live: dwind of the target day missing -> model without dwind (pipeline.nn.live.without_dwind)."
+ "live_config_round2": "04.12.2026: P4 (dwind) chosen by the pre-registered rule of scripts/analysis/nn_d2_round2.py (tune 01.09.-31.10., check November; reports/nn_tuning/D-2_round2.json). Fallback live: dwind of the target day missing -> model without dwind (pipeline.nn.live.without_dwind).",
+ "live_config_gas": "05.12.2026: gas variants on top of round-2 P4 (scripts/analysis/nn_d2_gas_point.py, list and rule fixed before the runs in f5407ef, reports/nn_tuning/D-2_point_gas.json). G1 gas='level': RMSE/day tune 01.09.-31.10. 37.48 -> 35.53 (+5.2 %, n = 61), November 39.65 -> 39.32 (+0.8 %, n = 30); G2 gas='level+chg' +2.2 % / +0.5 %. Both eligible, G1 has the larger tune gain -> live. Not significant (GW two-sided p = 1.0, paired t on daily MSE p = 0.25 tune / 0.68 November); selection days are the days of the diagnosis that motivated gas (not independent). Gas missing live: features fall back to the latest earlier gas day (max. 3 days), as for the quantile NN."
 }
