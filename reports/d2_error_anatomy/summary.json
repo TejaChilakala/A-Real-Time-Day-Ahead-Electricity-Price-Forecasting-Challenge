@@ -1,0 +1,1136 @@
+{
+ "Herbst": {
+  "NN live (P4, Δ Wind)": {
+   "n_days": 55,
+   "RMSE_daily_mean": 38.71,
+   "bias": 1.35,
+   "sse_share": {
+    "level": 0.649,
+    "amplitude": 0.173,
+    "shape": 0.178
+   },
+   "rho_daily_median": 0.905,
+   "std_ratio_median": 0.855,
+   "peak": {
+    "sse_share_top10pct_slots": 0.199,
+    "mean_err_top10pct_slots": 22.3,
+    "amp_ratio_median": 0.784,
+    "share_days_peak_underforecast": 0.655
+   },
+   "reaction_slope_vs_exaa_anchor": 0.591,
+   "corr_actual_change_level_err": {
+    "r": 0.632,
+    "p": 2.3e-07,
+    "n": 55
+   },
+   "sse_share_worst_10pct_days": 0.315,
+   "drivers_level_err": {
+    "Δ Wind Land": {
+     "r": -0.173,
+     "p": 0.21,
+     "n": 55
+    },
+    "Δ Wind Offshore": {
+     "r": -0.215,
+     "p": 0.11,
+     "n": 55
+    },
+    "Wind Land": {
+     "r": 0.07,
+     "p": 0.61,
+     "n": 55
+    },
+    "Wind Offshore": {
+     "r": 0.054,
+     "p": 0.69,
+     "n": 55
+    },
+    "Δ Strahlung": {
+     "r": -0.137,
+     "p": 0.32,
+     "n": 55
+    },
+    "Δ Temperatur": {
+     "r": 0.019,
+     "p": 0.89,
+     "n": 55
+    },
+    "Δ Gas 7 T": {
+     "r": 0.273,
+     "p": 0.044,
+     "n": 55
+    },
+    "ENS-Streuung Wind": {
+     "r": 0.048,
+     "p": 0.73,
+     "n": 55
+    },
+    "Montag": {
+     "r": 0.044,
+     "p": 0.75,
+     "n": 55
+    },
+    "Wochenende": {
+     "r": -0.205,
+     "p": 0.13,
+     "n": 55
+    },
+    "Feiertag": {
+     "r": null,
+     "p": null,
+     "n": 55
+    },
+    "Δ Wochenlast (ungenutzt)": {
+     "r": 0.204,
+     "p": 0.14,
+     "n": 55
+    },
+    "Wochenlast (ungenutzt)": {
+     "r": 0.151,
+     "p": 0.27,
+     "n": 55
+    }
+   },
+   "drivers_abs_level_err": {
+    "Δ Wind Land": {
+     "r": 0.014,
+     "p": 0.92,
+     "n": 55
+    },
+    "Δ Wind Offshore": {
+     "r": 0.091,
+     "p": 0.51,
+     "n": 55
+    },
+    "Wind Land": {
+     "r": -0.053,
+     "p": 0.7,
+     "n": 55
+    },
+    "Wind Offshore": {
+     "r": 0.019,
+     "p": 0.89,
+     "n": 55
+    },
+    "Δ Strahlung": {
+     "r": -0.142,
+     "p": 0.3,
+     "n": 55
+    },
+    "Δ Temperatur": {
+     "r": 0.017,
+     "p": 0.9,
+     "n": 55
+    },
+    "Δ Gas 7 T": {
+     "r": -0.156,
+     "p": 0.26,
+     "n": 55
+    },
+    "ENS-Streuung Wind": {
+     "r": -0.076,
+     "p": 0.58,
+     "n": 55
+    },
+    "Montag": {
+     "r": -0.125,
+     "p": 0.36,
+     "n": 55
+    },
+    "Wochenende": {
+     "r": -0.191,
+     "p": 0.16,
+     "n": 55
+    },
+    "Feiertag": {
+     "r": null,
+     "p": null,
+     "n": 55
+    },
+    "Δ Wochenlast (ungenutzt)": {
+     "r": -0.121,
+     "p": 0.38,
+     "n": 55
+    },
+    "Wochenlast (ungenutzt)": {
+     "r": 0.196,
+     "p": 0.15,
+     "n": 55
+    }
+   },
+   "drivers_peak_err": {
+    "Δ Wind Land": {
+     "r": -0.117,
+     "p": 0.4,
+     "n": 55
+    },
+    "Δ Wind Offshore": {
+     "r": -0.208,
+     "p": 0.13,
+     "n": 55
+    },
+    "Wind Land": {
+     "r": 0.005,
+     "p": 0.97,
+     "n": 55
+    },
+    "Wind Offshore": {
+     "r": 0.021,
+     "p": 0.88,
+     "n": 55
+    },
+    "Δ Strahlung": {
+     "r": -0.06,
+     "p": 0.67,
+     "n": 55
+    },
+    "Δ Temperatur": {
+     "r": 0.045,
+     "p": 0.74,
+     "n": 55
+    },
+    "Δ Gas 7 T": {
+     "r": 0.103,
+     "p": 0.46,
+     "n": 55
+    },
+    "ENS-Streuung Wind": {
+     "r": -0.013,
+     "p": 0.93,
+     "n": 55
+    },
+    "Montag": {
+     "r": 0.119,
+     "p": 0.39,
+     "n": 55
+    },
+    "Wochenende": {
+     "r": -0.223,
+     "p": 0.1,
+     "n": 55
+    },
+    "Feiertag": {
+     "r": null,
+     "p": null,
+     "n": 55
+    },
+    "Δ Wochenlast (ungenutzt)": {
+     "r": 0.355,
+     "p": 0.0078,
+     "n": 55
+    },
+    "Wochenlast (ungenutzt)": {
+     "r": 0.167,
+     "p": 0.22,
+     "n": 55
+    }
+   }
+  },
+  "NN alt (V0)": {
+   "n_days": 55,
+   "RMSE_daily_mean": 42.22,
+   "bias": 2.57,
+   "sse_share": {
+    "level": 0.707,
+    "amplitude": 0.145,
+    "shape": 0.148
+   },
+   "rho_daily_median": 0.914,
+   "std_ratio_median": 0.812,
+   "peak": {
+    "sse_share_top10pct_slots": 0.181,
+    "mean_err_top10pct_slots": 23.8,
+    "amp_ratio_median": 0.767,
+    "share_days_peak_underforecast": 0.673
+   },
+   "reaction_slope_vs_exaa_anchor": 0.509,
+   "corr_actual_change_level_err": {
+    "r": 0.663,
+    "p": 3.5e-08,
+    "n": 55
+   },
+   "sse_share_worst_10pct_days": 0.322,
+   "drivers_level_err": {
+    "Δ Wind Land": {
+     "r": -0.377,
+     "p": 0.0046,
+     "n": 55
+    },
+    "Δ Wind Offshore": {
+     "r": -0.382,
+     "p": 0.004,
+     "n": 55
+    },
+    "Wind Land": {
+     "r": 0.089,
+     "p": 0.52,
+     "n": 55
+    },
+    "Wind Offshore": {
+     "r": 0.114,
+     "p": 0.41,
+     "n": 55
+    },
+    "Δ Strahlung": {
+     "r": -0.026,
+     "p": 0.85,
+     "n": 55
+    },
+    "Δ Temperatur": {
+     "r": -0.007,
+     "p": 0.96,
+     "n": 55
+    },
+    "Δ Gas 7 T": {
+     "r": 0.322,
+     "p": 0.016,
+     "n": 55
+    },
+    "ENS-Streuung Wind": {
+     "r": 0.05,
+     "p": 0.72,
+     "n": 55
+    },
+    "Montag": {
+     "r": 0.056,
+     "p": 0.69,
+     "n": 55
+    },
+    "Wochenende": {
+     "r": -0.159,
+     "p": 0.25,
+     "n": 55
+    },
+    "Feiertag": {
+     "r": null,
+     "p": null,
+     "n": 55
+    },
+    "Δ Wochenlast (ungenutzt)": {
+     "r": 0.155,
+     "p": 0.26,
+     "n": 55
+    },
+    "Wochenlast (ungenutzt)": {
+     "r": 0.137,
+     "p": 0.32,
+     "n": 55
+    }
+   },
+   "drivers_abs_level_err": {
+    "Δ Wind Land": {
+     "r": 0.055,
+     "p": 0.69,
+     "n": 55
+    },
+    "Δ Wind Offshore": {
+     "r": 0.163,
+     "p": 0.23,
+     "n": 55
+    },
+    "Wind Land": {
+     "r": -0.078,
+     "p": 0.57,
+     "n": 55
+    },
+    "Wind Offshore": {
+     "r": 0.066,
+     "p": 0.63,
+     "n": 55
+    },
+    "Δ Strahlung": {
+     "r": -0.067,
+     "p": 0.62,
+     "n": 55
+    },
+    "Δ Temperatur": {
+     "r": 0.044,
+     "p": 0.75,
+     "n": 55
+    },
+    "Δ Gas 7 T": {
+     "r": -0.124,
+     "p": 0.37,
+     "n": 55
+    },
+    "ENS-Streuung Wind": {
+     "r": -0.122,
+     "p": 0.37,
+     "n": 55
+    },
+    "Montag": {
+     "r": -0.048,
+     "p": 0.73,
+     "n": 55
+    },
+    "Wochenende": {
+     "r": -0.196,
+     "p": 0.15,
+     "n": 55
+    },
+    "Feiertag": {
+     "r": null,
+     "p": null,
+     "n": 55
+    },
+    "Δ Wochenlast (ungenutzt)": {
+     "r": -0.121,
+     "p": 0.38,
+     "n": 55
+    },
+    "Wochenlast (ungenutzt)": {
+     "r": 0.175,
+     "p": 0.2,
+     "n": 55
+    }
+   },
+   "drivers_peak_err": {
+    "Δ Wind Land": {
+     "r": -0.272,
+     "p": 0.045,
+     "n": 55
+    },
+    "Δ Wind Offshore": {
+     "r": -0.33,
+     "p": 0.014,
+     "n": 55
+    },
+    "Wind Land": {
+     "r": 0.068,
+     "p": 0.62,
+     "n": 55
+    },
+    "Wind Offshore": {
+     "r": 0.096,
+     "p": 0.49,
+     "n": 55
+    },
+    "Δ Strahlung": {
+     "r": 0.002,
+     "p": 0.99,
+     "n": 55
+    },
+    "Δ Temperatur": {
+     "r": 0.04,
+     "p": 0.77,
+     "n": 55
+    },
+    "Δ Gas 7 T": {
+     "r": 0.182,
+     "p": 0.18,
+     "n": 55
+    },
+    "ENS-Streuung Wind": {
+     "r": 0.039,
+     "p": 0.78,
+     "n": 55
+    },
+    "Montag": {
+     "r": 0.117,
+     "p": 0.4,
+     "n": 55
+    },
+    "Wochenende": {
+     "r": -0.193,
+     "p": 0.16,
+     "n": 55
+    },
+    "Feiertag": {
+     "r": null,
+     "p": null,
+     "n": 55
+    },
+    "Δ Wochenlast (ungenutzt)": {
+     "r": 0.298,
+     "p": 0.027,
+     "n": 55
+    },
+    "Wochenlast (ungenutzt)": {
+     "r": 0.164,
+     "p": 0.23,
+     "n": 55
+    }
+   }
+  },
+  "LEAR 364": {
+   "n_days": 55,
+   "RMSE_daily_mean": 36.96,
+   "bias": 15.05,
+   "sse_share": {
+    "level": 0.597,
+    "amplitude": 0.141,
+    "shape": 0.262
+   },
+   "rho_daily_median": 0.903,
+   "std_ratio_median": 1.06,
+   "peak": {
+    "sse_share_top10pct_slots": 0.197,
+    "mean_err_top10pct_slots": 12.7,
+    "amp_ratio_median": 1.191,
+    "share_days_peak_underforecast": 0.582
+   },
+   "reaction_slope_vs_exaa_anchor": 0.695,
+   "corr_actual_change_level_err": {
+    "r": 0.574,
+    "p": 4.6e-06,
+    "n": 55
+   },
+   "sse_share_worst_10pct_days": 0.407,
+   "drivers_level_err": {
+    "Δ Wind Land": {
+     "r": -0.179,
+     "p": 0.19,
+     "n": 55
+    },
+    "Δ Wind Offshore": {
+     "r": -0.225,
+     "p": 0.098,
+     "n": 55
+    },
+    "Wind Land": {
+     "r": -0.049,
+     "p": 0.72,
+     "n": 55
+    },
+    "Wind Offshore": {
+     "r": 0.065,
+     "p": 0.64,
+     "n": 55
+    },
+    "Δ Strahlung": {
+     "r": -0.057,
+     "p": 0.68,
+     "n": 55
+    },
+    "Δ Temperatur": {
+     "r": -0.019,
+     "p": 0.89,
+     "n": 55
+    },
+    "Δ Gas 7 T": {
+     "r": 0.284,
+     "p": 0.035,
+     "n": 55
+    },
+    "ENS-Streuung Wind": {
+     "r": -0.202,
+     "p": 0.14,
+     "n": 55
+    },
+    "Montag": {
+     "r": 0.127,
+     "p": 0.35,
+     "n": 55
+    },
+    "Wochenende": {
+     "r": -0.037,
+     "p": 0.79,
+     "n": 55
+    },
+    "Feiertag": {
+     "r": null,
+     "p": null,
+     "n": 55
+    },
+    "Δ Wochenlast (ungenutzt)": {
+     "r": 0.089,
+     "p": 0.52,
+     "n": 55
+    },
+    "Wochenlast (ungenutzt)": {
+     "r": 0.073,
+     "p": 0.6,
+     "n": 55
+    }
+   },
+   "drivers_abs_level_err": {
+    "Δ Wind Land": {
+     "r": 0.015,
+     "p": 0.91,
+     "n": 55
+    },
+    "Δ Wind Offshore": {
+     "r": -0.003,
+     "p": 0.98,
+     "n": 55
+    },
+    "Wind Land": {
+     "r": 0.017,
+     "p": 0.9,
+     "n": 55
+    },
+    "Wind Offshore": {
+     "r": -0.01,
+     "p": 0.94,
+     "n": 55
+    },
+    "Δ Strahlung": {
+     "r": -0.097,
+     "p": 0.48,
+     "n": 55
+    },
+    "Δ Temperatur": {
+     "r": -0.022,
+     "p": 0.87,
+     "n": 55
+    },
+    "Δ Gas 7 T": {
+     "r": 0.046,
+     "p": 0.74,
+     "n": 55
+    },
+    "ENS-Streuung Wind": {
+     "r": 0.012,
+     "p": 0.93,
+     "n": 55
+    },
+    "Montag": {
+     "r": 0.126,
+     "p": 0.36,
+     "n": 55
+    },
+    "Wochenende": {
+     "r": -0.249,
+     "p": 0.067,
+     "n": 55
+    },
+    "Feiertag": {
+     "r": null,
+     "p": null,
+     "n": 55
+    },
+    "Δ Wochenlast (ungenutzt)": {
+     "r": -0.064,
+     "p": 0.64,
+     "n": 55
+    },
+    "Wochenlast (ungenutzt)": {
+     "r": 0.28,
+     "p": 0.038,
+     "n": 55
+    }
+   },
+   "drivers_peak_err": {
+    "Δ Wind Land": {
+     "r": -0.089,
+     "p": 0.52,
+     "n": 55
+    },
+    "Δ Wind Offshore": {
+     "r": -0.157,
+     "p": 0.25,
+     "n": 55
+    },
+    "Wind Land": {
+     "r": 0.188,
+     "p": 0.17,
+     "n": 55
+    },
+    "Wind Offshore": {
+     "r": 0.315,
+     "p": 0.019,
+     "n": 55
+    },
+    "Δ Strahlung": {
+     "r": -0.033,
+     "p": 0.81,
+     "n": 55
+    },
+    "Δ Temperatur": {
+     "r": 0.033,
+     "p": 0.81,
+     "n": 55
+    },
+    "Δ Gas 7 T": {
+     "r": 0.263,
+     "p": 0.052,
+     "n": 55
+    },
+    "ENS-Streuung Wind": {
+     "r": 0.032,
+     "p": 0.82,
+     "n": 55
+    },
+    "Montag": {
+     "r": 0.143,
+     "p": 0.3,
+     "n": 55
+    },
+    "Wochenende": {
+     "r": 0.036,
+     "p": 0.79,
+     "n": 55
+    },
+    "Feiertag": {
+     "r": null,
+     "p": null,
+     "n": 55
+    },
+    "Δ Wochenlast (ungenutzt)": {
+     "r": 0.156,
+     "p": 0.25,
+     "n": 55
+    },
+    "Wochenlast (ungenutzt)": {
+     "r": 0.03,
+     "p": 0.83,
+     "n": 55
+    }
+   }
+  },
+  "NN + LEAR 364": {
+   "n_days": 55,
+   "RMSE_daily_mean": 33.37,
+   "bias": 8.2,
+   "sse_share": {
+    "level": 0.649,
+    "amplitude": 0.144,
+    "shape": 0.207
+   },
+   "rho_daily_median": 0.929,
+   "std_ratio_median": 0.907,
+   "peak": {
+    "sse_share_top10pct_slots": 0.193,
+    "mean_err_top10pct_slots": 17.5,
+    "amp_ratio_median": 0.961,
+    "share_days_peak_underforecast": 0.636
+   },
+   "reaction_slope_vs_exaa_anchor": 0.643,
+   "corr_actual_change_level_err": {
+    "r": 0.666,
+    "p": 2.9e-08,
+    "n": 55
+   },
+   "sse_share_worst_10pct_days": 0.333,
+   "drivers_level_err": {
+    "Δ Wind Land": {
+     "r": -0.193,
+     "p": 0.16,
+     "n": 55
+    },
+    "Δ Wind Offshore": {
+     "r": -0.242,
+     "p": 0.076,
+     "n": 55
+    },
+    "Wind Land": {
+     "r": 0.018,
+     "p": 0.89,
+     "n": 55
+    },
+    "Wind Offshore": {
+     "r": 0.065,
+     "p": 0.64,
+     "n": 55
+    },
+    "Δ Strahlung": {
+     "r": -0.111,
+     "p": 0.42,
+     "n": 55
+    },
+    "Δ Temperatur": {
+     "r": 0.002,
+     "p": 0.99,
+     "n": 55
+    },
+    "Δ Gas 7 T": {
+     "r": 0.306,
+     "p": 0.023,
+     "n": 55
+    },
+    "ENS-Streuung Wind": {
+     "r": -0.071,
+     "p": 0.61,
+     "n": 55
+    },
+    "Montag": {
+     "r": 0.089,
+     "p": 0.52,
+     "n": 55
+    },
+    "Wochenende": {
+     "r": -0.142,
+     "p": 0.3,
+     "n": 55
+    },
+    "Feiertag": {
+     "r": null,
+     "p": null,
+     "n": 55
+    },
+    "Δ Wochenlast (ungenutzt)": {
+     "r": 0.167,
+     "p": 0.22,
+     "n": 55
+    },
+    "Wochenlast (ungenutzt)": {
+     "r": 0.127,
+     "p": 0.35,
+     "n": 55
+    }
+   },
+   "drivers_abs_level_err": {
+    "Δ Wind Land": {
+     "r": 0.074,
+     "p": 0.59,
+     "n": 55
+    },
+    "Δ Wind Offshore": {
+     "r": 0.114,
+     "p": 0.41,
+     "n": 55
+    },
+    "Wind Land": {
+     "r": 0.048,
+     "p": 0.73,
+     "n": 55
+    },
+    "Wind Offshore": {
+     "r": 0.099,
+     "p": 0.47,
+     "n": 55
+    },
+    "Δ Strahlung": {
+     "r": -0.125,
+     "p": 0.36,
+     "n": 55
+    },
+    "Δ Temperatur": {
+     "r": 0.075,
+     "p": 0.59,
+     "n": 55
+    },
+    "Δ Gas 7 T": {
+     "r": -0.13,
+     "p": 0.34,
+     "n": 55
+    },
+    "ENS-Streuung Wind": {
+     "r": 0.033,
+     "p": 0.81,
+     "n": 55
+    },
+    "Montag": {
+     "r": 0.044,
+     "p": 0.75,
+     "n": 55
+    },
+    "Wochenende": {
+     "r": -0.38,
+     "p": 0.0043,
+     "n": 55
+    },
+    "Feiertag": {
+     "r": null,
+     "p": null,
+     "n": 55
+    },
+    "Δ Wochenlast (ungenutzt)": {
+     "r": -0.146,
+     "p": 0.29,
+     "n": 55
+    },
+    "Wochenlast (ungenutzt)": {
+     "r": 0.37,
+     "p": 0.0054,
+     "n": 55
+    }
+   },
+   "drivers_peak_err": {
+    "Δ Wind Land": {
+     "r": -0.12,
+     "p": 0.38,
+     "n": 55
+    },
+    "Δ Wind Offshore": {
+     "r": -0.213,
+     "p": 0.12,
+     "n": 55
+    },
+    "Wind Land": {
+     "r": 0.106,
+     "p": 0.44,
+     "n": 55
+    },
+    "Wind Offshore": {
+     "r": 0.186,
+     "p": 0.17,
+     "n": 55
+    },
+    "Δ Strahlung": {
+     "r": -0.055,
+     "p": 0.69,
+     "n": 55
+    },
+    "Δ Temperatur": {
+     "r": 0.046,
+     "p": 0.74,
+     "n": 55
+    },
+    "Δ Gas 7 T": {
+     "r": 0.207,
+     "p": 0.13,
+     "n": 55
+    },
+    "ENS-Streuung Wind": {
+     "r": 0.01,
+     "p": 0.94,
+     "n": 55
+    },
+    "Montag": {
+     "r": 0.151,
+     "p": 0.27,
+     "n": 55
+    },
+    "Wochenende": {
+     "r": -0.116,
+     "p": 0.4,
+     "n": 55
+    },
+    "Feiertag": {
+     "r": null,
+     "p": null,
+     "n": 55
+    },
+    "Δ Wochenlast (ungenutzt)": {
+     "r": 0.302,
+     "p": 0.025,
+     "n": 55
+    },
+    "Wochenlast (ungenutzt)": {
+     "r": 0.118,
+     "p": 0.39,
+     "n": 55
+    }
+   }
+  }
+ },
+ "Sommer": {
+  "NN alt (V0)": {
+   "n_days": 88,
+   "RMSE_daily_mean": 26.53,
+   "bias": 1.92,
+   "sse_share": {
+    "level": 0.241,
+    "amplitude": 0.435,
+    "shape": 0.324
+   },
+   "rho_daily_median": 0.961,
+   "std_ratio_median": 0.931,
+   "peak": {
+    "sse_share_top10pct_slots": 0.453,
+    "mean_err_top10pct_slots": 15.3,
+    "amp_ratio_median": 0.93,
+    "share_days_peak_underforecast": 0.58
+   },
+   "reaction_slope_vs_exaa_anchor": 0.811,
+   "corr_actual_change_level_err": {
+    "r": 0.383,
+    "p": 0.00023,
+    "n": 88
+   },
+   "sse_share_worst_10pct_days": 0.501,
+   "drivers_level_err": {
+    "Δ Wind Land": {
+     "r": -0.089,
+     "p": 0.41,
+     "n": 88
+    },
+    "Δ Wind Offshore": {
+     "r": -0.076,
+     "p": 0.48,
+     "n": 88
+    },
+    "Wind Land": {
+     "r": -0.078,
+     "p": 0.47,
+     "n": 88
+    },
+    "Wind Offshore": {
+     "r": -0.028,
+     "p": 0.79,
+     "n": 88
+    },
+    "Δ Strahlung": {
+     "r": -0.164,
+     "p": 0.13,
+     "n": 88
+    },
+    "Δ Temperatur": {
+     "r": 0.044,
+     "p": 0.68,
+     "n": 88
+    },
+    "Δ Gas 7 T": {
+     "r": 0.085,
+     "p": 0.43,
+     "n": 88
+    },
+    "ENS-Streuung Wind": {
+     "r": -0.082,
+     "p": 0.45,
+     "n": 88
+    },
+    "Montag": {
+     "r": -0.047,
+     "p": 0.66,
+     "n": 88
+    },
+    "Wochenende": {
+     "r": -0.12,
+     "p": 0.27,
+     "n": 88
+    },
+    "Feiertag": {
+     "r": null,
+     "p": null,
+     "n": 88
+    },
+    "Δ Wochenlast (ungenutzt)": {
+     "r": 0.038,
+     "p": 0.73,
+     "n": 88
+    },
+    "Wochenlast (ungenutzt)": {
+     "r": 0.07,
+     "p": 0.52,
+     "n": 88
+    }
+   },
+   "drivers_abs_level_err": {
+    "Δ Wind Land": {
+     "r": 0.012,
+     "p": 0.92,
+     "n": 88
+    },
+    "Δ Wind Offshore": {
+     "r": 0.009,
+     "p": 0.93,
+     "n": 88
+    },
+    "Wind Land": {
+     "r": -0.012,
+     "p": 0.91,
+     "n": 88
+    },
+    "Wind Offshore": {
+     "r": 0.04,
+     "p": 0.71,
+     "n": 88
+    },
+    "Δ Strahlung": {
+     "r": -0.027,
+     "p": 0.8,
+     "n": 88
+    },
+    "Δ Temperatur": {
+     "r": 0.089,
+     "p": 0.41,
+     "n": 88
+    },
+    "Δ Gas 7 T": {
+     "r": -0.0,
+     "p": 1.0,
+     "n": 88
+    },
+    "ENS-Streuung Wind": {
+     "r": 0.084,
+     "p": 0.44,
+     "n": 88
+    },
+    "Montag": {
+     "r": 0.002,
+     "p": 0.99,
+     "n": 88
+    },
+    "Wochenende": {
+     "r": -0.129,
+     "p": 0.23,
+     "n": 88
+    },
+    "Feiertag": {
+     "r": null,
+     "p": null,
+     "n": 88
+    },
+    "Δ Wochenlast (ungenutzt)": {
+     "r": -0.139,
+     "p": 0.2,
+     "n": 88
+    },
+    "Wochenlast (ungenutzt)": {
+     "r": 0.086,
+     "p": 0.43,
+     "n": 88
+    }
+   },
+   "drivers_peak_err": {
+    "Δ Wind Land": {
+     "r": -0.006,
+     "p": 0.95,
+     "n": 88
+    },
+    "Δ Wind Offshore": {
+     "r": -0.014,
+     "p": 0.9,
+     "n": 88
+    },
+    "Wind Land": {
+     "r": -0.136,
+     "p": 0.21,
+     "n": 88
+    },
+    "Wind Offshore": {
+     "r": -0.093,
+     "p": 0.39,
+     "n": 88
+    },
+    "Δ Strahlung": {
+     "r": 0.056,
+     "p": 0.6,
+     "n": 88
+    },
+    "Δ Temperatur": {
+     "r": 0.122,
+     "p": 0.26,
+     "n": 88
+    },
+    "Δ Gas 7 T": {
+     "r": -0.187,
+     "p": 0.081,
+     "n": 88
+    },
+    "ENS-Streuung Wind": {
+     "r": -0.132,
+     "p": 0.22,
+     "n": 88
+    },
+    "Montag": {
+     "r": 0.014,
+     "p": 0.9,
+     "n": 88
+    },
+    "Wochenende": {
+     "r": -0.092,
+     "p": 0.39,
+     "n": 88
+    },
+    "Feiertag": {
+     "r": null,
+     "p": null,
+     "n": 88
+    },
+    "Δ Wochenlast (ungenutzt)": {
+     "r": 0.084,
+     "p": 0.44,
+     "n": 88
+    },
+    "Wochenlast (ungenutzt)": {
+     "r": 0.081,
+     "p": 0.45,
+     "n": 88
+    }
+   }
+  }
+ }
+}
