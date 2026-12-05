@@ -1,0 +1,52 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261204173003
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\Documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-2 -Prefit
+Process ID: 11256
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-05 02:30, cutoff D-2, submit=False, prefit=True, jobs=2
+code version 1469292
+..........................                                                                                       [100%]
+26 passed in 37.60s
+[sdac] lade 2026-11-25_2026-11-30
+[sdac] lade 2026-12-01_2026-12-05
+[sdac] 41644 Werte → data\training\entsoe\day_ahead_prices_DE_LU_sdac.csv; fehlende Tage 0, unvollständige Tage 0
+Manifest: data\training\entsoe\manifest_prices.json
+[exaa] lade 2026-11-25_2026-11-30
+[exaa] lade 2026-12-01_2026-12-05
+[exaa] 42436 Werte → data\training\entsoe\day_ahead_prices_DE_LU_exaa.csv; fehlende Tage 0, unvollständige Tage 0
+Manifest: data\training\entsoe\manifest_prices.json
+wrote C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\the_gas_day_index.csv: 429 gas days 2025-10-01..2026-12-04
+, missing 1
+appended 22 preliminary rows to C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\preliminary_log.csv
+[   40.4s] fetch (prefit) {'prices': 0, 'gas_final': 0, 'gas_preliminary': 0}
+[  399.0s] features {'n_days': 425}
+[  399.3s] history {'calib_days': 60, 'missing': 2}
+  2026-12-05  LARS  69.2s
+  2026-12-04  LARS  69.4s
+  2026-12-05  LARS  109.3s
+  2026-12-04  LARS  110.7s
+  2026-12-04  LARS  889.3s
+  2026-12-05  LARS  890.9s
+[ 1473.3s] backfill done {'days': 2, 'sklearn_convergence_warnings': 355}
+[ 2396.0s] prefit LEAR {'windows': [56, 112, 364], 'seconds': 920.4}
+[ 2437.8s] prefit NN point {'seconds': 41.8, 'best_epochs': [11, 7, 22, 9, 16], 'n_train_rows': 34944}
+[ 2452.8s] prefit NN quantile {'seconds': 15.0, 'best_epochs': [4, 7, 7, 6, 7], 'n_train_rows': 34944}
+FLAGS: none
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261204181139
+**********************
