@@ -20,6 +20,9 @@ Note: the NN was tuned on Sep-Oct (round 2), so autumn numbers are in-sample for
    inputs the models have (wind change, wind level, radiation change, temperature change, gas change, ENS spread,
    weekday) and the week-ahead load change (in the cache, used by neither model because its publication time is
    unverified). Descriptive, no multiple-testing correction; not a causal claim.
+5. Per period: pairwise GW two-sided p (daily MSE) and share of days won for NN live / LEAR 364 / mean, RMSE by
+   hour of day (top 5) with the mean error per hour, and the 5 days with the largest SSE (RMSE, actual and forecast
+   amplitude max - mean).
 Output: reports/d2_error_anatomy/summary.json, decomposition.png, reaction.png, hourly.png, peaks.png, drivers.png
 
 Usage (repository root, D-2 feature cache present): python scripts/analysis/d2_error_anatomy.py
@@ -39,7 +42,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "scripts" / "analysis"))
 from plot_d2_variants import INK, INK2, plt  # noqa: E402
-from nn_d2_variants import _read  # noqa: E402
+from nn_d2_variants import _gw, _read  # noqa: E402
 from pipeline.features import build as fb  # noqa: E402
 from pipeline.nn.features import compact_frame  # noqa: E402
 
@@ -189,12 +192,37 @@ def main() -> None:
                 "drivers_peak_err": {DRIVER_LABEL[c]: corr(dv[c].reindex(d.index), d["peak_err"])
                                      for c in DRIVER_LABEL if c in dv},
             }
+    for per, (lo, hi) in PERIODS.items():
+        trio = [k for k in ("NN live (P4, Δ Wind)", "LEAR 364", "NN + LEAR 364") if (per, k) in days_by]
+        r = {k: np.sqrt(days_by[(per, k)]["mse"]) for k in trio}
+        tests = {}
+        for i, a in enumerate(trio):
+            for b in trio[i + 1:]:
+                c = sorted(set(r[a].index) & set(r[b].index))
+                tests[f"{a} vs {b}"] = {"n": len(c), "rmse": [round(float(r[a][c].mean()), 2), round(float(r[b][c].mean()), 2)],
+                                        "gw_two_sided_p": round(_gw(r[a][c], r[b][c], "point"), 3),
+                                        "share_days_first_better": round(float((r[a][c] < r[b][c]).mean()), 3)}
+        res.setdefault("_tests", {})[per] = tests
+        for k in trio:
+            d = pd.DataFrame({"y": y, "p": preds[k].reindex(y.index)}).dropna()
+            dd = pd.DatetimeIndex(d.index.get_level_values(0))
+            d = d[(dd >= lo) & (dd <= hi)]
+            h = np.minimum((d.index.get_level_values(1).to_numpy() - 1) // 4, 23)
+            e = d["y"] - d["p"]
+            rh, bh = (e ** 2).groupby(h).mean() ** 0.5, e.groupby(h).mean()
+            top = rh.sort_values(ascending=False).head(5)
+            w = days_by[(per, k)].sort_values("sse", ascending=False).head(5)
+            res[per][k]["hourly_rmse_top5"] = {int(hh): [round(float(top[hh]), 1), round(float(bh[hh]), 1)] for hh in top.index}
+            res[per][k]["worst_days"] = [{"day": str(i.date()), "rmse": round(float(np.sqrt(x.mse)), 1),
+                                          "amp_true": round(float(x.amp_y), 0), "amp_pred": round(float(x.amp_p), 0)}
+                                         for i, x in w.iterrows()]
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "summary.json").write_text(json.dumps(res, indent=1, ensure_ascii=False))
     print(json.dumps({p: {k: {kk: v[kk] for kk in ("n_days", "RMSE_daily_mean", "bias", "sse_share", "peak",
                                                    "reaction_slope_vs_exaa_anchor", "mz_level", "mz_intraday_shape_slope", "std_ratio_median",
                                                    "sse_share_worst_10pct_days")}
-                          for k, v in r.items()} for p, r in res.items()}, indent=1, ensure_ascii=False))
+                          for k, v in r.items()} for p, r in res.items() if p != "_tests"}, indent=1, ensure_ascii=False))
+    print(json.dumps(res["_tests"], indent=1, ensure_ascii=False))
 
     def save(fig, name):
         fig.tight_layout()
