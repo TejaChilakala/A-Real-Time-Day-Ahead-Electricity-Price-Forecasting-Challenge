@@ -1,0 +1,52 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261205021503
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\Documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-2 -Submit
+Process ID: 11508
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-05 11:15, cutoff D-2, submit=True, prefit=False, jobs=2
+code version 132fae6
+..........................                                                                                       [100%]
+26 passed in 41.66s
+wrote C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\the_gas_day_index.csv: 430 gas days 2025-10-01..2026-12-04
+, missing 0
+appended 7 preliminary rows to C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\preliminary_log.csv
+[   54.4s] fetch gas {'rc_final': 0, 'rc_preliminary': 0}
+[   54.4s] inputs ok {'ifs_run': '2026-12-05'}
+[   56.7s] features {'n_days': 426}
+[   56.7s] EXAA check {'target_complete': True}
+[   57.0s] history {'calib_days': 60, 'missing': 0}
+[  199.1s] LEAR source {'prefit': [56, 112, 364], 'fitted_now': []}
+[  199.2s] LEAR target {'windows': [56, 112, 364], 'sklearn_convergence_warnings': 0}
+2026-12-07
+[  204.5s] SQRA {'q_mean': 302.35, 'width95': 268.47}
+[  206.9s] NN point {'mean': 331.64, 'source': 'prefit', 'config_from': 'D-2', 'best_epochs': [11, 7, 22, 9, 16], 'n_tra
+in_rows': 34944, 'seed_sd_mean': 16.29}
+[  207.1s] NN {'q_mean': 289.2, 'width95': 266.69, 'source': 'prefit', 'config_from': 'D-2', 'best_epochs': [4, 7, 7, 6,
+ 7], 'n_train_rows': 34944, 'seed_sd_mean': 9.66}
+[  207.7s] payloads {'deadline_point': '2026-12-05 12:00:00+01:00', 'deadline_quantile': '2026-12-05 12:00:00+01:00', 'q
+uantiles': [0.025, 0.25, 0.5, 0.75, 0.975]}
+[  207.7s] skip ensemble point: already submitted for this target
+[  207.7s] skip ensemble quantile: already submitted for this target
+[  207.7s] skip sqra point: already submitted for this target
+[  207.7s] skip sqra quantile: already submitted for this target
+[  207.7s] skip nn point: already submitted for this target
+[  207.7s] skip nn quantile: already submitted for this target
+FLAGS: none
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261205021918
+**********************
