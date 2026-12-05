@@ -271,6 +271,16 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   weniger Regularisierung, half_life 60, 10 Seeds, ohne CQR (Überdeckung 95 % 0,84–0,87). Live-Rückfall: Δ Wind fehlt -> ohne dwind.
 - LEAR D-2 bekommt Δ Wind ebenfalls (Fairness, Teja 04.12.): `cutoff_backtest.LEAR_DWIND = {"D-2"}`, 2 Tagesspalten, 1 186 Spalten;
   Backtest `results/cutoff_backtest/D-2/v3` (Cloud), live liest D-2 v3 (`LEAR_BACKTEST_TAG`), D-2 v2 bleibt als Referenz.
+- Fehleranalyse D-2 (05.12., `scripts/analysis/d2_error_anatomy.py` -> `reports/d2_error_anatomy/`, Herbst 07.10.–30.11., n = 55):
+  Niveau 60–65 % des MSE, Amplitude 14–17 %, Form 18–26 % (Sommer, NN V0: 24/44/32 %). Mincer-Zarnowitz-Steigung Niveau ≈ 1
+  (NN 0,98, LEAR 1,03) -> keine systematische Unterreaktion, Restfehler kaum aus vorhandenen Merkmalen erklärbar.
+  NN dämpft Spitzen (Amplitude 0,78), LEAR übertreibt (1,19, Tagesform-MZ 0,80), Ensemble trifft die Form (0,99).
+  Sommerläufe P4/Q3/LEAR: `scripts/analysis/run_d2_summer.sh` (Mac, offen).
+- Gas im Punkt-NN D-2 (05.12., Liste/Regel vorab `f5407ef`, `scripts/analysis/nn_d2_gas_point.py` -> `reports/nn_tuning/D-2_point_gas.json`):
+  G1 `gas="level"` Tuning +5,2 %, November +0,8 % (n. s., GW p = 1,0, t p = 0,25) -> live (`live_config` in `D-2_point.json`).
+- Wochenlast-Logger (05.12., `scripts/data/log_week_load.py`, VM alle 30 min über `scripts/live/register_logger.ps1`):
+  misst Erstveröffentlichung und Revisionen der Wochenlast (VO 543/2013 Art. 6.1.c: freitags, Revision bei wesentlicher Änderung).
+  Erst nach >= 1 Woche Log entscheiden, ob die Wochenlast in die Modelle darf.
 
 ## Auswertung
 

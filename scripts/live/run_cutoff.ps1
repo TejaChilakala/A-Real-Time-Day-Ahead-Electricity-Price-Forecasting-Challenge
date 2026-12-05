@@ -7,11 +7,16 @@ Live run of one cut-off on the Windows VM (Task Scheduler entry point, decided 0
   3. forecast: pipeline.operational.live_cutoff (LEAR/SQRA, NN, ensemble; point + quantiles);
      with -Submit each model goes to its own Arena account (keys in .env / user environment)
   4. tag live-ok on success; commit results/live and data/training only, push to main (3 attempts)
+-Retry (retry task, decision Teja 05.12.2026): runs only if the main run failed. It waits while the main run of
+  this cut-off is still active (lock file), then asks live_cutoff --check-done; if every submission marker for
+  the target exists it exits at once (no git, no log, no mail), otherwise it does a full run (which submits only
+  the missing model/kind pairs, never after the cut-off).
 
 Usage (from the repository root):
   powershell -ExecutionPolicy Bypass -File scripts\live\run_cutoff.ps1 -Cutoff D-3            # probe, no submission
   powershell -ExecutionPolicy Bypass -File scripts\live\run_cutoff.ps1 -Cutoff D-3 -Submit    # live
   powershell -ExecutionPolicy Bypass -File scripts\live\run_cutoff.ps1 -Cutoff D-3 -Prefit    # night: fit models
+  powershell -ExecutionPolicy Bypass -File scripts\live\run_cutoff.ps1 -Cutoff D-3 -Submit -Retry  # retry task
 Log: results\live\vm_logs\<cutoff>_<Berlin time>.log (committed with the outputs)
 #>
 param(
@@ -19,6 +24,7 @@ param(
     [int]$Jobs = 2,  # the VM is shared: at most 2 of its 4 cores (each process runs single-threaded BLAS/torch)
     [switch]$Submit,
     [switch]$Prefit,  # night run: fit and store the models only (no forecast, no submission)
+    [switch]$Retry,   # retry task: run only if the main run did not submit everything
     [switch]$NoGit
 )
 $ErrorActionPreference = "Continue"
@@ -31,6 +37,20 @@ $Stamp = $Berlin.ToString("yyyy-MM-dd_HHmm")
 
 # 0. one run at a time: the retry task must not start while the main run is still busy (git, submission markers)
 $Lock = Join-Path $env:TEMP "dayahead_$Cutoff.lock"
+if ($Retry) {
+    # wait for a still active main run (at most until the cut-off 12:00 Berlin), then skip if it submitted everything
+    while ((Test-Path $Lock) -and ([TimeZoneInfo]::ConvertTimeBySystemTimeZoneId((Get-Date), "W. Europe Standard Time").Hour -lt 12)) {
+        $other = Get-Content $Lock -ErrorAction SilentlyContinue
+        if (-not ($other -and (Get-Process -Id ([int]$other) -ErrorAction SilentlyContinue))) { break }
+        Start-Sleep -Seconds 20
+    }
+    & $Py -m pipeline.operational.live_cutoff --cutoff $Cutoff --check-done
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "retry: main run of $Cutoff already submitted everything; nothing to do"
+        exit 0
+    }
+    Write-Host "retry: main run of $Cutoff incomplete; starting a full run"
+}
 if (Test-Path $Lock) {
     $other = Get-Content $Lock -ErrorAction SilentlyContinue
     if ($other -and (Get-Process -Id ([int]$other) -ErrorAction SilentlyContinue)) {
@@ -51,7 +71,7 @@ function Commit-Outputs([string]$Message) {
 $GitNotes = @()
 if (-not $NoGit) {
     Commit-Outputs "VM: outputs of an earlier run"
-    $GitNotes += (git pull --rebase -q origin main 2>&1 | Out-String)
+    $GitNotes += (git pull --rebase --autostash -q origin main 2>&1 | Out-String)
     if ($LASTEXITCODE -ne 0) {
         $GitNotes += "WARNING: git pull failed; running with the current code"
         git rebase --abort 2>$null
@@ -96,7 +116,7 @@ if (-not $NoGit) {
     Commit-Outputs "VM live $Cutoff $Stamp$(if ($Prefit) { ' prefit' }) (code $Head, exit $RunCode)"
     $Pushed = $false
     for ($i = 1; $i -le 3; $i++) {
-        git pull --rebase -q origin main
+        git pull --rebase --autostash -q origin main
         git push -q origin HEAD:main
         if ($LASTEXITCODE -eq 0) { $Pushed = $true; break }
         Start-Sleep -Seconds (15 * $i)

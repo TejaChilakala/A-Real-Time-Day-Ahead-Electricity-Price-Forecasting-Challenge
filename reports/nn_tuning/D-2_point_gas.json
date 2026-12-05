@@ -1,0 +1,67 @@
+{
+ "rules": "D-2 point MLP: gas variants on top of the live point configuration (list and rule fixed 05.12.2026 before any run,\nTeja OK 05.12.2026).\n\nMotivation (scripts/analysis/d2_error_anatomy.py, autumn 07.10.-30.11.2026, n = 55): the daily level error of every\nmodel correlates with the 7-day gas change (NN P4 r = +0.27, p = 0.044; LEAR 364 r = +0.28, p = 0.035); the live\npoint MLP has no gas input. Caveat: this diagnosis used the same autumn days as the tuning and check sets below,\nso the selection is not independent; the live test 10.12.2026-10.01.2027 is the only independent test.\n\nBase: live point configuration (reports/nn_tuning/D-2_point.json live_config = round-2 P4),\n      run results/nn_backtest/D-2/point/round2/P4 (reused).\nVariants (one change each):  G1 gas = \"level\" (gas index of run date - 1)\n                             G2 gas = \"level+chg\" (gas index and its 7-day change)\nRule (as round 2, scripts/analysis/nn_d2_round2.py): tune 01.09.-31.10.2026 (n = 61), check 01.11.-30.11.2026\n(n = 30); criterion RMSE per day; eligible: tune gain >= 2 % and check gain >= -2 %; the eligible variant with the\nlargest tune gain goes live; GW two-sided on daily MSE vs base, Holm over the 2 variants per set.\nRuns: results/nn_backtest/D-2/point/gas/<V>/. Output: reports/nn_tuning/D-2_point_gas.json",
+ "base_config": {
+  "target": "level",
+  "weight_decay": 0.001,
+  "loss": "mse",
+  "bias_shift": true,
+  "dropout": 0.1,
+  "dwind": true
+ },
+ "base_run": "results/nn_backtest/D-2/point/round2/P4",
+ "variants": {
+  "G1": {
+   "gas": "level"
+  },
+  "G2": {
+   "gas": "level+chg"
+  }
+ },
+ "tune": {
+  "base": {
+   "n_days": 61,
+   "rmse_daily_mean": 37.479,
+   "gain_vs_base": 0.0
+  },
+  "G1": {
+   "n_days": 61,
+   "rmse_daily_mean": 35.525,
+   "gain_vs_base": 0.0521,
+   "gw_two_sided_p": 1.0,
+   "gw_holm_p": 1.0
+  },
+  "G2": {
+   "n_days": 61,
+   "rmse_daily_mean": 36.638,
+   "gain_vs_base": 0.0224,
+   "gw_two_sided_p": 1.0,
+   "gw_holm_p": 1.0
+  }
+ },
+ "check": {
+  "base": {
+   "n_days": 30,
+   "rmse_daily_mean": 39.651,
+   "gain_vs_base": 0.0
+  },
+  "G1": {
+   "n_days": 30,
+   "rmse_daily_mean": 39.321,
+   "gain_vs_base": 0.0083,
+   "gw_two_sided_p": 0.5545,
+   "gw_holm_p": 1.0
+  },
+  "G2": {
+   "n_days": 30,
+   "rmse_daily_mean": 39.445,
+   "gain_vs_base": 0.0052,
+   "gw_two_sided_p": 1.0,
+   "gw_holm_p": 1.0
+  }
+ },
+ "eligible": {
+  "G1": 0.0521,
+  "G2": 0.0224
+ },
+ "live_choice": "G1"
+}
