@@ -17,7 +17,27 @@
    "wall_s": 5368.2,
    "cpu_s_per_day_median": 357.33,
    "median_nonzero_coef": 58.0
+  },
+  "56": {
+   "X_shape": [
+    421,
+    1186
+   ],
+   "n_days": 58,
+   "wall_s": 504.4,
+   "cpu_s_per_day_median": 33.6,
+   "median_nonzero_coef": 20.0
+  },
+  "112": {
+   "X_shape": [
+    421,
+    1186
+   ],
+   "n_days": 58,
+   "wall_s": 904.8,
+   "cpu_s_per_day_median": 60.5,
+   "median_nonzero_coef": 36.0
   }
  },
- "feature_commit": "796442e079341db3e8053f591f895947c89c1e2e"
+ "feature_commit": "338e3b59678af29a5d67d3f29f53aaedb2e1f9ca"
 }
