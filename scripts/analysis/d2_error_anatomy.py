@@ -12,8 +12,10 @@ Note: the NN was tuned on Sep-Oct (round 2), so autumn numbers are in-sample for
    Shares of the summed SSE over all days.
 2. Peaks: per day the 10 % slots with the highest actual price; their share of the SSE, the mean signed error there,
    and the amplitude ratio (max(p) - mean(p)) / (max(y) - mean(y)).
-3. Under-reaction of the level: the change of the daily mean vs the anchor (EXAA of D-1, known at D-2 12:00);
-   OLS slope of forecast change on actual change (1 = full reaction, < 1 = damped).
+3. Reaction of the level: the change of the daily mean vs the anchor (EXAA of D-1, known at D-2 12:00).
+   Slope forecast-on-actual is < 1 for any MSE-optimal forecast (it shrinks towards the conditional mean), so the
+   test for under-reaction is the Mincer-Zarnowitz slope actual-on-forecast (1 = calibrated, > 1 = forecast changes
+   too small, < 1 = too large), with p-value for slope = 1. Same for the intraday shape (day-demeaned prices).
 4. Candidate drivers of the daily level error mean(e) and of the peak error: Pearson r with p-value (n days) for
    inputs the models have (wind change, wind level, radiation change, temperature change, gas change, ENS spread,
    weekday) and the week-ahead load change (in the cache, used by neither model because its publication time is
@@ -154,6 +156,11 @@ def main() -> None:
             ok = dy.notna() & dp.notna()
             slope = np.polyfit(dy[ok], dp[ok], 1)[0]
             worst = d["sse"].sort_values(ascending=False)
+            mz = stats.linregress(dp[ok], dy[ok])
+            sub = pd.DataFrame({"y": y, "p": p.reindex(y.index)}).dropna()
+            sub = sub[sub.index.get_level_values(0).isin(d.index)]
+            yc = sub["y"] - sub["y"].groupby(level=0).transform("mean")
+            pc = sub["p"] - sub["p"].groupby(level=0).transform("mean")
             res[per][k] = {
                 "n_days": len(d), "RMSE_daily_mean": round(float(np.sqrt(d["mse"]).mean()), 2),
                 "bias": round(float(d["level_err"].mean()), 2),
@@ -167,6 +174,10 @@ def main() -> None:
                          "amp_ratio_median": round(float((d["amp_p"] / d["amp_y"]).median()), 3),
                          "share_days_peak_underforecast": round(float((d["peak_err"] > 0).mean()), 3)},
                 "reaction_slope_vs_exaa_anchor": round(float(slope), 3),
+                "mz_level": {"slope": round(float(mz.slope), 3), "se": round(float(mz.stderr), 3),
+                             "p_slope_eq_1": round(float(2 * stats.t.sf(abs((mz.slope - 1) / mz.stderr), ok.sum() - 2)), 3),
+                             "r2": round(float(mz.rvalue ** 2), 3)},
+                "mz_intraday_shape_slope": round(float((yc * pc).sum() / (pc ** 2).sum()), 3),
                 "corr_actual_change_level_err": corr(dy, d["level_err"]),
                 "sse_share_worst_10pct_days": round(float(worst.iloc[:max(1, len(d) // 10)].sum() / tot), 3),
                 "drivers_level_err": {DRIVER_LABEL[c]: corr(dv[c].reindex(d.index), d["level_err"])
@@ -181,7 +192,7 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "summary.json").write_text(json.dumps(res, indent=1, ensure_ascii=False))
     print(json.dumps({p: {k: {kk: v[kk] for kk in ("n_days", "RMSE_daily_mean", "bias", "sse_share", "peak",
-                                                   "reaction_slope_vs_exaa_anchor", "std_ratio_median",
+                                                   "reaction_slope_vs_exaa_anchor", "mz_level", "mz_intraday_shape_slope", "std_ratio_median",
                                                    "sse_share_worst_10pct_days")}
                           for k, v in r.items()} for p, r in res.items()}, indent=1, ensure_ascii=False))
 
@@ -222,10 +233,12 @@ def main() -> None:
         ax.plot([-lim, lim], [-lim, lim], color=INK2, lw=0.8)
         ax.scatter(dy, dp, s=14, color=COL[k], alpha=0.8, lw=0)
         b = res["Herbst"][k]["reaction_slope_vs_exaa_anchor"]
+        mzk = res["Herbst"][k]["mz_level"]
         xs = np.array([-lim, lim])
         ok = dy.notna() & dp.notna()
         ax.plot(xs, np.polyval(np.polyfit(dy[ok], dp[ok], 1), xs), color=INK, lw=1.2)
-        ax.set_title(f"{k}\nSteigung {b:.2f} (1 = volle Reaktion)", loc="left", fontsize=9)
+        ax.set_title(f"{k}\nSteigung Prognose~Ist {b:.2f}; Ist~Prognose (MZ) {mzk['slope']:.2f} "
+                     f"(p(=1) {mzk['p_slope_eq_1']:.2f})", loc="left", fontsize=8.5)
         ax.set_xlabel("Ist: Tagesmittel D − EXAA D-1, €/MWh")
     np.atleast_1d(axes)[0].set_ylabel("Prognose: Tagesmittel D − EXAA D-1")
     save(fig, "reaction")

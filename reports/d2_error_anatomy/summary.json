@@ -18,6 +18,13 @@
     "share_days_peak_underforecast": 0.655
    },
    "reaction_slope_vs_exaa_anchor": 0.591,
+   "mz_level": {
+    "slope": 0.984,
+    "se": 0.115,
+    "p_slope_eq_1": 0.889,
+    "r2": 0.582
+   },
+   "mz_intraday_shape_slope": 1.07,
    "corr_actual_change_level_err": {
     "r": 0.632,
     "p": 2.3e-07,
@@ -244,6 +251,13 @@
     "share_days_peak_underforecast": 0.673
    },
    "reaction_slope_vs_exaa_anchor": 0.509,
+   "mz_level": {
+    "slope": 0.897,
+    "se": 0.134,
+    "p_slope_eq_1": 0.448,
+    "r2": 0.456
+   },
+   "mz_intraday_shape_slope": 1.053,
    "corr_actual_change_level_err": {
     "r": 0.663,
     "p": 3.5e-08,
@@ -470,6 +484,13 @@
     "share_days_peak_underforecast": 0.582
    },
    "reaction_slope_vs_exaa_anchor": 0.695,
+   "mz_level": {
+    "slope": 1.034,
+    "se": 0.089,
+    "p_slope_eq_1": 0.699,
+    "r2": 0.719
+   },
+   "mz_intraday_shape_slope": 0.797,
    "corr_actual_change_level_err": {
     "r": 0.574,
     "p": 4.6e-06,
@@ -696,6 +717,13 @@
     "share_days_peak_underforecast": 0.636
    },
    "reaction_slope_vs_exaa_anchor": 0.643,
+   "mz_level": {
+    "slope": 1.121,
+    "se": 0.096,
+    "p_slope_eq_1": 0.211,
+    "r2": 0.721
+   },
+   "mz_intraday_shape_slope": 0.987,
    "corr_actual_change_level_err": {
     "r": 0.666,
     "p": 2.9e-08,
@@ -924,6 +952,13 @@
     "share_days_peak_underforecast": 0.58
    },
    "reaction_slope_vs_exaa_anchor": 0.811,
+   "mz_level": {
+    "slope": 0.937,
+    "se": 0.057,
+    "p_slope_eq_1": 0.269,
+    "r2": 0.76
+   },
+   "mz_intraday_shape_slope": 1.028,
    "corr_actual_change_level_err": {
     "r": 0.383,
     "p": 0.00023,
