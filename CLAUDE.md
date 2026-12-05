@@ -111,7 +111,7 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 | ENTSO-E Lastprognosen DE-LU/FR/NL/AT, Wochenlast | 2–4 | 01.10.2025–02.12.2026 (Wochenlast fehlt 23.–29.03.2026) | `fetch_entsoe_load.py` (lokal, Key) |
 | JAO Core: MaxBex, min/max Nettoposition (stündlich) | 6 | 01.10.2025–29.11.2026 | `fetch_jao_maxbex.py` |
 | Open-Meteo ICON-D2 Wind 120 m, 29 Punkte | 7 | 02.04.–30.11.2026, 8 leere Läufe | `fetch_openmeteo_icond2.py` (lokal, Tageslimit) |
-| LSDF ICON-D2 / -EPS (Wind 10 m, Strahlung, Schnee, Temperatur, Böen, Streuung) | 8–13 | ab 19.06.2026 vollständig | noch offen (Skript für die KIT-VM) |
+| LSDF ICON-D2 / -EPS (Wind 10 m, Strahlung, Temperatur, Böen, Streuung; Schnee gestrichen 05.12.) | 8, 9, 11–13 | ab 19.06.2026 vollständig | `extract_lsdf_icon_d2.py` (KIT-VM, Regionsmittel je Lauf), Gewichte `icon_d2_regions.py` |
 | ECMWF IFS 0,25° (Google-Spiegel), Regionsmittel IFS-ENS | 14–16d | 01.10.2025–30.11.2026 | `fetch_ifs_google.py`, `fetch_ifs_ens_google.py` |
 | Kalender, Feiertage | 17 | – | Paket `holidays` |
 | THE Gastagesindex (final + Logger vorläufig) | 18 | 01.10.2025–02.12.2026 | `fetch_the_gas.py` (`--log-preliminary`) |
