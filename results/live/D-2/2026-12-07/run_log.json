@@ -1,0 +1,157 @@
+{
+ "steps": [
+  {
+   "step": "start",
+   "t_s": 0.0,
+   "cutoff": "D-2",
+   "run_date": "2026-12-05",
+   "target": "2026-12-07",
+   "jobs": 2
+  },
+  {
+   "step": "fetch prices",
+   "t_s": 28.3,
+   "returncode": 0
+  },
+  {
+   "step": "fetch EXAA",
+   "t_s": 43.8,
+   "returncode": 0,
+   "fetched_at": "2026-12-05T11:16:33+01:00",
+   "delivery_day": "2026-12-06",
+   "complete": true
+  },
+  {
+   "step": "fetch IFS",
+   "t_s": 46.7,
+   "start": "2026-12-05",
+   "end": "2026-12-05",
+   "rc_oper": 0,
+   "rc_ens": 0
+  },
+  {
+   "step": "fetch gas",
+   "t_s": 54.4,
+   "rc_final": 0,
+   "rc_preliminary": 0
+  },
+  {
+   "step": "inputs ok",
+   "t_s": 54.4,
+   "ifs_run": "2026-12-05"
+  },
+  {
+   "step": "features",
+   "t_s": 56.7,
+   "n_days": 426
+  },
+  {
+   "step": "EXAA check",
+   "t_s": 56.7,
+   "target_complete": true
+  },
+  {
+   "step": "history",
+   "t_s": 57.0,
+   "calib_days": 60,
+   "missing": 0
+  },
+  {
+   "step": "LEAR source",
+   "t_s": 199.1,
+   "prefit": [
+    56,
+    112,
+    364
+   ],
+   "fitted_now": []
+  },
+  {
+   "step": "LEAR target",
+   "t_s": 199.2,
+   "windows": [
+    56,
+    112,
+    364
+   ],
+   "sklearn_convergence_warnings": 0
+  },
+  {
+   "step": "SQRA",
+   "t_s": 204.5,
+   "q_mean": 302.35,
+   "width95": 268.47
+  },
+  {
+   "step": "NN point",
+   "t_s": 206.9,
+   "mean": 331.64,
+   "source": "prefit",
+   "config_from": "D-2",
+   "best_epochs": [
+    11,
+    7,
+    22,
+    9,
+    16
+   ],
+   "n_train_rows": 34944,
+   "seed_sd_mean": 16.29
+  },
+  {
+   "step": "NN",
+   "t_s": 207.1,
+   "q_mean": 289.2,
+   "width95": 266.69,
+   "source": "prefit",
+   "config_from": "D-2",
+   "best_epochs": [
+    4,
+    7,
+    7,
+    6,
+    7
+   ],
+   "n_train_rows": 34944,
+   "seed_sd_mean": 9.66
+  },
+  {
+   "step": "payloads",
+   "t_s": 207.7,
+   "deadline_point": "2026-12-05 12:00:00+01:00",
+   "deadline_quantile": "2026-12-05 12:00:00+01:00",
+   "quantiles": [
+    0.025,
+    0.25,
+    0.5,
+    0.75,
+    0.975
+   ]
+  },
+  {
+   "step": "skip ensemble point: already submitted for this target",
+   "t_s": 207.7
+  },
+  {
+   "step": "skip ensemble quantile: already submitted for this target",
+   "t_s": 207.7
+  },
+  {
+   "step": "skip sqra point: already submitted for this target",
+   "t_s": 207.7
+  },
+  {
+   "step": "skip sqra quantile: already submitted for this target",
+   "t_s": 207.7
+  },
+  {
+   "step": "skip nn point: already submitted for this target",
+   "t_s": 207.7
+  },
+  {
+   "step": "skip nn quantile: already submitted for this target",
+   "t_s": 207.7
+  }
+ ],
+ "flags": []
+}

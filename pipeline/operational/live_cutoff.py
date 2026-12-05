@@ -23,6 +23,8 @@ Steps (each timed and logged to results/live/<cutoff>/<D>/run_log.json):
             ENERGY_ARENA_API_KEY_SQRA, nn -> ENERGY_ARENA_API_KEY_NN; keys from the environment or .env).
             A model/kind already submitted for this target (marker submitted_<model>_<kind>.json) is
             skipped, so a retry run never submits twice. Exit code 1 if any requested submission failed.
+--check-done (retry task, decision Teja 05.12.2026): exit 0 if every requested model/kind already has its marker
+            for the target of this run date (the main run succeeded), else exit 1; nothing is fetched or written.
 
 Usage:
     python -m pipeline.operational.live_cutoff --cutoff D-3                 # today, no submission
@@ -317,6 +319,12 @@ def nn_target(cutoff: str, frame: pd.DataFrame, target: pd.Timestamp, lead: int,
     return q, {"source": "fitted now", **info}
 
 
+def submissions_missing(out: Path, models: str) -> list[str]:
+    """Model/kind pairs of this target without a submission marker (submitted_<model>_<kind>.json)."""
+    return [f"{m} {k}" for m in models.split(",") for k in ("point", "quantile")
+            if not (out / f"submitted_{m}_{k}.json").exists()]
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--cutoff", required=True, choices=sorted(fb.CUTOFFS))
@@ -332,6 +340,8 @@ def main(argv=None) -> None:
     ap.add_argument("--submit", action="store_true", help="really submit to the Energy Arena")
     ap.add_argument("--models", default="ensemble,sqra,nn",
                     help="models to submit, each to its own account (ACCOUNT_KEYS)")
+    ap.add_argument("--check-done", action="store_true",
+                    help="exit 0 if all requested submissions for this target exist (retry skips), else 1")
     a = ap.parse_args(argv)
 
     lead = fb.CUTOFFS[a.cutoff].lead_days
@@ -339,6 +349,10 @@ def main(argv=None) -> None:
     run = pd.Timestamp(a.run_date) if a.run_date else pd.Timestamp(now.date())
     target = run + pd.Timedelta(days=lead)
     out = LIVE / a.cutoff / str(target.date())
+    if a.check_done:
+        missing = submissions_missing(out, a.models)
+        print(f"{a.cutoff} target {target.date()}: " + (f"missing {missing}" if missing else "all submitted"))
+        raise SystemExit(1 if missing else 0)
     out.mkdir(parents=True, exist_ok=True)
     log = Log()
     log.step("start", cutoff=a.cutoff, run_date=str(run.date()), target=str(target.date()), jobs=a.jobs)

@@ -4,7 +4,7 @@ Register the daily Task Scheduler entries for the live run of one cut-off (curre
 The VM clock is not in Berlin time; the Berlin times are converted to local time when registering.
 Re-run this script after a daylight-saving change in only one of the two zones (March, Oct/Nov).
   night training 02:00 Berlin (-Prefit: fit LEAR + NN, store the models)
-  main run 11:30 Berlin (predict with the stored models), retry 11:45 Berlin (skips what is already submitted)
+  main run 11:30 Berlin (predict with the stored models), retry 11:45 Berlin (-Retry: only if the main run did not submit everything, decision 05.12.2026)
   (decision 04.12.2026: train at night, predict at the cut-off)
 D-2 (04.12.2026): training 02:30, main 11:00, retry 11:15 Berlin, so that D-2 and D-3 never run at the same time
 (each uses 2 of the 4 shared cores; the lock file is per cut-off).
@@ -32,7 +32,7 @@ $T = $Times[$Cutoff]
 $tasks = @(
     @{Name = "DayAhead $Cutoff train"; H = $T[0][0]; M = $T[0][1]; Arg = "$base -Prefit"},
     @{Name = "DayAhead $Cutoff main";  H = $T[1][0]; M = $T[1][1]; Arg = $base + $(if ($Submit) { " -Submit" } else { "" })},
-    @{Name = "DayAhead $Cutoff retry"; H = $T[2][0]; M = $T[2][1]; Arg = $base + $(if ($Submit) { " -Submit" } else { "" })}
+    @{Name = "DayAhead $Cutoff retry"; H = $T[2][0]; M = $T[2][1]; Arg = $base + " -Retry" + $(if ($Submit) { " -Submit" } else { "" })}
 )
 foreach ($t in $tasks) {
     $at = Local-At $t.H $t.M
