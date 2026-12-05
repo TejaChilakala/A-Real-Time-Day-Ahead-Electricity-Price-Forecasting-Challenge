@@ -51,7 +51,7 @@ function Commit-Outputs([string]$Message) {
 $GitNotes = @()
 if (-not $NoGit) {
     Commit-Outputs "VM: outputs of an earlier run"
-    $GitNotes += (git pull --rebase -q origin main 2>&1 | Out-String)
+    $GitNotes += (git pull --rebase --autostash -q origin main 2>&1 | Out-String)
     if ($LASTEXITCODE -ne 0) {
         $GitNotes += "WARNING: git pull failed; running with the current code"
         git rebase --abort 2>$null
@@ -96,7 +96,7 @@ if (-not $NoGit) {
     Commit-Outputs "VM live $Cutoff $Stamp$(if ($Prefit) { ' prefit' }) (code $Head, exit $RunCode)"
     $Pushed = $false
     for ($i = 1; $i -le 3; $i++) {
-        git pull --rebase -q origin main
+        git pull --rebase --autostash -q origin main
         git push -q origin HEAD:main
         if ($LASTEXITCODE -eq 0) { $Pushed = $true; break }
         Start-Sleep -Seconds (15 * $i)
