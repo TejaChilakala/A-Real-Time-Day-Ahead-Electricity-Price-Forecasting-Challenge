@@ -1,0 +1,225 @@
+{
+ "runs": [
+  "results/nn_backtest/D-2/point/round4/base/autumn/mlp_point.csv",
+  "results/nn_backtest/D-2/round4/base/autumn/mlp.csv"
+ ],
+ "2026-10": {
+  "n_days": 31,
+  "rmse_daily_mean": 33.55,
+  "pinball_daily_mean": 8.037,
+  "bias": 6.54,
+  "cov50": 0.485,
+  "cov95": 0.96
+ },
+ "2026-11": {
+  "n_days": 30,
+  "rmse_daily_mean": 39.32,
+  "pinball_daily_mean": 9.027,
+  "bias": 0.59,
+  "cov50": 0.456,
+  "cov95": 0.91
+ },
+ "days_point": {
+  "beste_2026-11-20": {
+   "rmse": 11.78,
+   "bias": -2.802,
+   "pinball": 3.561,
+   "cov50": 0.979,
+   "cov95": 1.0,
+   "mean_true": 214.507,
+   "max_true": 259.55,
+   "max_pred": 275.151
+  },
+  "beste_2026-11-04": {
+   "rmse": 14.898,
+   "bias": 0.168,
+   "pinball": 2.894,
+   "cov50": 0.885,
+   "cov95": 1.0,
+   "mean_true": 248.986,
+   "max_true": 321.45,
+   "max_pred": 317.461
+  },
+  "beste_2026-10-04": {
+   "rmse": 15.935,
+   "bias": -6.438,
+   "pinball": 4.596,
+   "cov50": 0.708,
+   "cov95": 1.0,
+   "mean_true": 168.285,
+   "max_true": 244.9,
+   "max_pred": 241.889
+  },
+  "schlechteste_2026-11-09": {
+   "rmse": 88.601,
+   "bias": 44.027,
+   "pinball": 25.659,
+   "cov50": 0.031,
+   "cov95": 0.51,
+   "mean_true": 345.636,
+   "max_true": 653.38,
+   "max_pred": 393.683
+  },
+  "schlechteste_2026-11-12": {
+   "rmse": 83.27,
+   "bias": -82.122,
+   "pinball": 24.736,
+   "cov50": 0.0,
+   "cov95": 0.458,
+   "mean_true": 199.045,
+   "max_true": 250.25,
+   "max_pred": 346.79
+  },
+  "schlechteste_2026-10-28": {
+   "rmse": 72.657,
+   "bias": 67.074,
+   "pinball": 16.654,
+   "cov50": 0.042,
+   "cov95": 0.76,
+   "mean_true": 249.207,
+   "max_true": 346.63,
+   "max_pred": 244.364
+  }
+ },
+ "days_quantile": {
+  "beste_2026-11-04": {
+   "rmse": 14.898,
+   "bias": 0.168,
+   "pinball": 2.894,
+   "cov50": 0.885,
+   "cov95": 1.0,
+   "mean_true": 248.986,
+   "max_true": 321.45,
+   "max_pred": 317.461
+  },
+  "beste_2026-11-20": {
+   "rmse": 11.78,
+   "bias": -2.802,
+   "pinball": 3.561,
+   "cov50": 0.979,
+   "cov95": 1.0,
+   "mean_true": 214.507,
+   "max_true": 259.55,
+   "max_pred": 275.151
+  },
+  "beste_2026-10-20": {
+   "rmse": 25.334,
+   "bias": 21.684,
+   "pinball": 3.735,
+   "cov50": 0.802,
+   "cov95": 1.0,
+   "mean_true": 195.658,
+   "max_true": 262.25,
+   "max_pred": 237.591
+  },
+  "schlechteste_2026-11-09": {
+   "rmse": 88.601,
+   "bias": 44.027,
+   "pinball": 25.659,
+   "cov50": 0.031,
+   "cov95": 0.51,
+   "mean_true": 345.636,
+   "max_true": 653.38,
+   "max_pred": 393.683
+  },
+  "schlechteste_2026-11-12": {
+   "rmse": 83.27,
+   "bias": -82.122,
+   "pinball": 24.736,
+   "cov50": 0.0,
+   "cov95": 0.458,
+   "mean_true": 199.045,
+   "max_true": 250.25,
+   "max_pred": 346.79
+  },
+  "schlechteste_2026-11-26": {
+   "rmse": 50.117,
+   "bias": 45.617,
+   "pinball": 17.207,
+   "cov50": 0.052,
+   "cov95": 0.635,
+   "mean_true": 291.765,
+   "max_true": 388.02,
+   "max_pred": 330.041
+  }
+ },
+ "weeks_selected": {
+  "beste Woche (Punkt und Quantil)": "2026-11-02",
+  "schlechteste Woche (Punkt und Quantil)": "2026-11-09"
+ },
+ "weeks": {
+  "2026-10-05": {
+   "rmse": 36.066,
+   "pinball": 8.763,
+   "cov50": 0.382,
+   "cov95": 0.954,
+   "bias": 6.213,
+   "mean_true": 134.524,
+   "n": 7.0
+  },
+  "2026-10-12": {
+   "rmse": 26.48,
+   "pinball": 5.796,
+   "cov50": 0.621,
+   "cov95": 0.999,
+   "bias": 16.561,
+   "mean_true": 182.558,
+   "n": 7.0
+  },
+  "2026-10-19": {
+   "rmse": 28.58,
+   "pinball": 7.984,
+   "cov50": 0.543,
+   "cov95": 0.979,
+   "bias": 3.627,
+   "mean_true": 135.146,
+   "n": 7.0
+  },
+  "2026-10-26": {
+   "rmse": 46.929,
+   "pinball": 10.237,
+   "cov50": 0.381,
+   "cov95": 0.902,
+   "bias": -4.382,
+   "mean_true": 230.24,
+   "n": 7.0
+  },
+  "2026-11-02": {
+   "rmse": 24.14,
+   "pinball": 5.088,
+   "cov50": 0.542,
+   "cov95": 0.946,
+   "bias": -8.613,
+   "mean_true": 256.587,
+   "n": 7.0
+  },
+  "2026-11-09": {
+   "rmse": 58.942,
+   "pinball": 14.285,
+   "cov50": 0.268,
+   "cov95": 0.79,
+   "bias": -0.068,
+   "mean_true": 244.566,
+   "n": 7.0
+  },
+  "2026-11-16": {
+   "rmse": 37.353,
+   "pinball": 8.936,
+   "cov50": 0.461,
+   "cov95": 0.952,
+   "bias": 18.226,
+   "mean_true": 197.659,
+   "n": 7.0
+  },
+  "2026-11-23": {
+   "rmse": 36.467,
+   "pinball": 8.968,
+   "cov50": 0.473,
+   "cov95": 0.926,
+   "bias": 3.955,
+   "mean_true": 245.177,
+   "n": 7.0
+  }
+ },
+ "corr_daily_rmse_pinball": 0.836
+}
