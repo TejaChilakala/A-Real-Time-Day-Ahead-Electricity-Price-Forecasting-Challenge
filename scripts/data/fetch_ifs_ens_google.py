@@ -56,17 +56,19 @@ def _base(mirror: str, run: pd.Timestamp, step: int) -> str:
 
 
 def _crop(msg: bytes):
-    h = eccodes.codes_new_from_message(msg)
-    try:
-        ni, nj = eccodes.codes_get(h, "Ni"), eccodes.codes_get(h, "Nj")
-        vals = eccodes.codes_get_values(h).reshape(nj, ni)
-        la = np.linspace(eccodes.codes_get(h, "latitudeOfFirstGridPointInDegrees"),
-                         eccodes.codes_get(h, "latitudeOfLastGridPointInDegrees"), nj)
-        lo = (np.arange(ni) * eccodes.codes_get(h, "iDirectionIncrementInDegrees")
-              + eccodes.codes_get(h, "longitudeOfFirstGridPointInDegrees"))
-        number = eccodes.codes_get(h, "number")
-    finally:
-        eccodes.codes_release(h)
+    # eccodes is not thread-safe: decode one message at a time (lock shared with fetch_ifs_google), download stays parallel
+    with oper.ECCODES_LOCK:
+        h = eccodes.codes_new_from_message(msg)
+        try:
+            ni, nj = eccodes.codes_get(h, "Ni"), eccodes.codes_get(h, "Nj")
+            vals = eccodes.codes_get_values(h).reshape(nj, ni)
+            la = np.linspace(eccodes.codes_get(h, "latitudeOfFirstGridPointInDegrees"),
+                             eccodes.codes_get(h, "latitudeOfLastGridPointInDegrees"), nj)
+            lo = (np.arange(ni) * eccodes.codes_get(h, "iDirectionIncrementInDegrees")
+                  + eccodes.codes_get(h, "longitudeOfFirstGridPointInDegrees"))
+            number = eccodes.codes_get(h, "number")
+        finally:
+            eccodes.codes_release(h)
     lo = np.where(lo >= 180, lo - 360, lo)
     mi = (la >= oper.BOX["lat_min"]) & (la <= oper.BOX["lat_max"])
     mj = (lo >= oper.BOX["lon_min"]) & (lo <= oper.BOX["lon_max"])

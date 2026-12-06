@@ -34,6 +34,7 @@ import os
 import shutil
 import sys
 import tempfile
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
@@ -56,6 +57,12 @@ PARAMS = {"100u": "u100", "100v": "v100", "ssrd": "ssrd", "sd": "sd", "2t": "t2m
 STEPS = list(range(45, 97, 3))
 BOX = {"lat_min": 46.0, "lat_max": 57.0, "lon_min": 3.0, "lon_max": 17.0}
 _session = requests.Session()
+
+
+# eccodes (GRIB decoding, C library) is not thread-safe by default: on the Windows VM the ENS fetch with 12 threads
+# died with 0xC0000409 (STATUS_STACK_BUFFER_OVERRUN) in 2 of 3 runs on 06.12.2026, the serial run did not.
+# All eccodes calls of this script and of fetch_ifs_ens_google.py go through this lock; HTTP stays parallel.
+ECCODES_LOCK = threading.Lock()
 
 
 def _get(url: str, **kw) -> requests.Response:
@@ -91,19 +98,20 @@ def fetch_step(run: pd.Timestamp, step: int):
             g = _get(url, headers={"Range": f"bytes={off}-{off + length - 1}"})
             if g.status_code == 404 or len(g.content) != length:
                 raise RuntimeError(f"{url}: Byte-Bereich unvollständig")
-            h = eccodes.codes_new_from_message(g.content)
-            try:
-                ni, nj = eccodes.codes_get(h, "Ni"), eccodes.codes_get(h, "Nj")
-                vals = eccodes.codes_get_values(h).reshape(nj, ni)
-                la = np.linspace(eccodes.codes_get(h, "latitudeOfFirstGridPointInDegrees"),
-                                 eccodes.codes_get(h, "latitudeOfLastGridPointInDegrees"), nj)
-                lo = (np.arange(ni) * eccodes.codes_get(h, "iDirectionIncrementInDegrees")
-                      + eccodes.codes_get(h, "longitudeOfFirstGridPointInDegrees"))
-                lo = np.where(lo >= 180, lo - 360, lo)
-                units = eccodes.codes_get(h, "units")
-                step_range = eccodes.codes_get(h, "stepRange")
-            finally:
-                eccodes.codes_release(h)
+            with ECCODES_LOCK:
+                h = eccodes.codes_new_from_message(g.content)
+                try:
+                    ni, nj = eccodes.codes_get(h, "Ni"), eccodes.codes_get(h, "Nj")
+                    vals = eccodes.codes_get_values(h).reshape(nj, ni)
+                    la = np.linspace(eccodes.codes_get(h, "latitudeOfFirstGridPointInDegrees"),
+                                     eccodes.codes_get(h, "latitudeOfLastGridPointInDegrees"), nj)
+                    lo = (np.arange(ni) * eccodes.codes_get(h, "iDirectionIncrementInDegrees")
+                          + eccodes.codes_get(h, "longitudeOfFirstGridPointInDegrees"))
+                    units = eccodes.codes_get(h, "units")
+                    step_range = eccodes.codes_get(h, "stepRange")
+                finally:
+                    eccodes.codes_release(h)
+            lo = np.where(lo >= 180, lo - 360, lo)
             mi = (la >= BOX["lat_min"]) & (la <= BOX["lat_max"])
             mj = (lo >= BOX["lon_min"]) & (lo <= BOX["lon_max"])
             order = np.argsort(lo[mj])

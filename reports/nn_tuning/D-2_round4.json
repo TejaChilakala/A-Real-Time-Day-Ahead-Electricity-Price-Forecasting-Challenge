@@ -1,0 +1,430 @@
+{
+ "rules": "D-2 NNs, round 4: fixes for the weaknesses found in scripts/analysis/plot_d2_live_nn.py\n(list and rule fixed 05.12.2026 before any run; Teja: \"Mache alle 4\").\n\nBases (frozen) = live configurations of 05.12.2026:\n  point     reports/nn_tuning/D-2_point.json live_config (round-2 P4 + gas, run point/gas/G1)\n  quantile  reports/nn_tuning/D-2.json live_config        (round-2 Q3, runs round2/Q3 and summer/Q3)\n\nVariants (one change each vs the base; options of pipeline.nn.model.Config, all off by default):\n  package 1, quantile interval (problems Q1/Q2: upper bound too low at peaks, width misplaced over the day)\n    QC1  cq_blocks=\"hour4\"                    CQR per hour block (night 22-6, morning 6-11, midday 11-16, evening 16-22)\n    QC2  cq_blocks=\"hour4\", cq_asym=True      same, lower and upper bound calibrated separately\n  package 2, evening inputs (problem P3/Q2: errors largest 17-21 h)\n    PE1 / QE1  evening=True                   wind land/offshore 17-21 h of the delivery day and change vs previous day\n    PE2 / QE2  evening=True, peak=True        plus daily maximum of the latest SDAC lag and of EXAA D-1\n  package 3, point post-calibration (problems P2/P4: profile too flat, daily mean over-reacts, MZ slope 0.90)\n    PA1  amp_scale=True                       intraday profile scaled around the daily mean, factor from the hold-out\n    PL1  level_shrink=True                    daily mean shrunk towards the anchor, factor from the hold-out\n  package 4, peaks and Monday (problems P1/P5)\n    PW1 / QW1  peak_weight=2                  training weight 3 for slots at or above their day's 90th percentile\n    PM1  level=\"workday\"                      point anchor = latest published Mon-Fri non-holiday day for working-day\n                                              targets (Monday/Tuesday no longer anchored on the weekend)\n  Deviation from the proposal: a separate spike model (P1 b) is not built; only 13 of 431 days since 20.09.2025 have\n  a daily maximum > 500 EUR/MWh, too few to train a second model; sample weighting (PW1/QW1) is the pre-specified\n  substitute.\n\nSets: tune 01.09.-31.10.2026 (n = 61), check November (n = 30), summer 05.06.-31.08.2026 (n = 88). All three were\nalready used for earlier D-2 decisions (round 1 summer, rounds 2/3 autumn): every number is in-sample; the live test\nfrom 10.12.2026 is the only independent test.\nCriterion: point RMSE per day, quantile pinball per day (mean over days).\nRule: eligible if tune gain >= 2 %, check gain >= -2 % and summer gain >= -2 %;\n      quantile additionally 95 % coverage >= 0.90 in all three sets.\nCombination: from each package at most one variant (the eligible one with the larger tune gain); if two or more\npackages have an eligible variant, step \"combo\" runs them together; the combination is chosen if it is eligible\nand its tune gain >= that of the best single variant, otherwise the best single variant; none eligible -> base.\nTests vs base on daily losses (point: daily MSE): GW two-sided, Holm over the variants per model and set.\nBases are re-run on the same feature cache as the variants (round4/base, point/round4/base).\nRuns: results/nn_backtest/D-2/round4/<V>/{autumn,summer} and results/nn_backtest/D-2/point/round4/<V>/{autumn,summer}.\nOutput: reports/nn_tuning/D-2_round4.json",
+ "base_config": {
+  "point": {
+   "target": "level",
+   "weight_decay": 0.001,
+   "loss": "mse",
+   "bias_shift": true,
+   "dropout": 0.1,
+   "dwind": true,
+   "gas": "level"
+  },
+  "quantile": {
+   "target": "level",
+   "holdout": "last",
+   "half_life": null,
+   "weight_decay": 0.001,
+   "conformal": true,
+   "trend": true,
+   "gas": "level",
+   "level": "exaa",
+   "dwind": true
+  }
+ },
+ "variants": {
+  "point": {
+   "PE1": {
+    "evening": true
+   },
+   "PE2": {
+    "evening": true,
+    "peak": true
+   },
+   "PA1": {
+    "amp_scale": true
+   },
+   "PL1": {
+    "level_shrink": true
+   },
+   "PW1": {
+    "peak_weight": 2.0
+   },
+   "PM1": {
+    "level": "workday"
+   }
+  },
+  "quantile": {
+   "QC1": {
+    "cq_blocks": "hour4"
+   },
+   "QC2": {
+    "cq_blocks": "hour4",
+    "cq_asym": true
+   },
+   "QE1": {
+    "evening": true
+   },
+   "QE2": {
+    "evening": true,
+    "peak": true
+   },
+   "QW1": {
+    "peak_weight": 2.0
+   }
+  }
+ },
+ "point": {
+  "tune": {
+   "base": {
+    "n_days": 61,
+    "rmse_daily_mean": 35.525,
+    "gain_vs_base": 0.0
+   },
+   "PE1": {
+    "n_days": 61,
+    "rmse_daily_mean": 36.229,
+    "gain_vs_base": -0.0198,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "PE2": {
+    "n_days": 61,
+    "rmse_daily_mean": 36.488,
+    "gain_vs_base": -0.0271,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "PA1": {
+    "n_days": 61,
+    "rmse_daily_mean": 35.953,
+    "gain_vs_base": -0.012,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "PL1": {
+    "n_days": 61,
+    "rmse_daily_mean": 36.189,
+    "gain_vs_base": -0.0187,
+    "gw_two_sided_p": 0.2838,
+    "gw_holm_p": 1.0
+   },
+   "PW1": {
+    "n_days": 61,
+    "rmse_daily_mean": 36.265,
+    "gain_vs_base": -0.0208,
+    "gw_two_sided_p": 0.905,
+    "gw_holm_p": 1.0
+   },
+   "PM1": {
+    "n_days": 61,
+    "rmse_daily_mean": 35.595,
+    "gain_vs_base": -0.002,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   }
+  },
+  "check": {
+   "base": {
+    "n_days": 30,
+    "rmse_daily_mean": 39.321,
+    "gain_vs_base": 0.0
+   },
+   "PE1": {
+    "n_days": 30,
+    "rmse_daily_mean": 38.059,
+    "gain_vs_base": 0.0321,
+    "gw_two_sided_p": 0.6548,
+    "gw_holm_p": 1.0
+   },
+   "PE2": {
+    "n_days": 30,
+    "rmse_daily_mean": 38.738,
+    "gain_vs_base": 0.0148,
+    "gw_two_sided_p": 0.3828,
+    "gw_holm_p": 1.0
+   },
+   "PA1": {
+    "n_days": 30,
+    "rmse_daily_mean": 39.707,
+    "gain_vs_base": -0.0098,
+    "gw_two_sided_p": 0.416,
+    "gw_holm_p": 1.0
+   },
+   "PL1": {
+    "n_days": 30,
+    "rmse_daily_mean": 40.078,
+    "gain_vs_base": -0.0193,
+    "gw_two_sided_p": 0.9556,
+    "gw_holm_p": 1.0
+   },
+   "PW1": {
+    "n_days": 30,
+    "rmse_daily_mean": 40.334,
+    "gain_vs_base": -0.0258,
+    "gw_two_sided_p": 0.4428,
+    "gw_holm_p": 1.0
+   },
+   "PM1": {
+    "n_days": 30,
+    "rmse_daily_mean": 40.179,
+    "gain_vs_base": -0.0218,
+    "gw_two_sided_p": 0.9935,
+    "gw_holm_p": 1.0
+   }
+  },
+  "summer": {
+   "base": {
+    "n_days": 88,
+    "rmse_daily_mean": 25.08,
+    "gain_vs_base": 0.0
+   },
+   "PE1": {
+    "n_days": 88,
+    "rmse_daily_mean": 25.004,
+    "gain_vs_base": 0.003,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "PE2": {
+    "n_days": 88,
+    "rmse_daily_mean": 25.517,
+    "gain_vs_base": -0.0174,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "PA1": {
+    "n_days": 88,
+    "rmse_daily_mean": 25.442,
+    "gain_vs_base": -0.0144,
+    "gw_two_sided_p": 0.1066,
+    "gw_holm_p": 0.6395
+   },
+   "PL1": {
+    "n_days": 88,
+    "rmse_daily_mean": 25.008,
+    "gain_vs_base": 0.0029,
+    "gw_two_sided_p": 0.2879,
+    "gw_holm_p": 1.0
+   },
+   "PW1": {
+    "n_days": 88,
+    "rmse_daily_mean": 25.108,
+    "gain_vs_base": -0.0011,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "PM1": {
+    "n_days": 88,
+    "rmse_daily_mean": 25.457,
+    "gain_vs_base": -0.015,
+    "gw_two_sided_p": 0.2931,
+    "gw_holm_p": 1.0
+   }
+  },
+  "decision": {
+   "eligible": [],
+   "per_package": [],
+   "best_single": "base",
+   "combo_needed": false,
+   "live_choice": "base"
+  }
+ },
+ "quantile": {
+  "tune": {
+   "base": {
+    "n_days": 61,
+    "pinball_daily_mean": 8.214,
+    "gain_vs_base": 0.0,
+    "coverage_50": 0.483,
+    "coverage_95": 0.948,
+    "width_50": 44.77,
+    "width_95": 151.4
+   },
+   "QC1": {
+    "n_days": 61,
+    "pinball_daily_mean": 8.247,
+    "gain_vs_base": -0.0041,
+    "coverage_50": 0.485,
+    "coverage_95": 0.942,
+    "width_50": 45.18,
+    "width_95": 150.27,
+    "gw_two_sided_p": 0.1595,
+    "gw_holm_p": 0.6382
+   },
+   "QC2": {
+    "n_days": 61,
+    "pinball_daily_mean": 8.574,
+    "gain_vs_base": -0.0438,
+    "coverage_50": 0.455,
+    "coverage_95": 0.899,
+    "width_50": 43.51,
+    "width_95": 145.73,
+    "gw_two_sided_p": 0.0248,
+    "gw_holm_p": 0.1241
+   },
+   "QE1": {
+    "n_days": 61,
+    "pinball_daily_mean": 8.249,
+    "gain_vs_base": -0.0043,
+    "coverage_50": 0.473,
+    "coverage_95": 0.943,
+    "width_50": 44.18,
+    "width_95": 149.71,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "QE2": {
+    "n_days": 61,
+    "pinball_daily_mean": 8.187,
+    "gain_vs_base": 0.0033,
+    "coverage_50": 0.471,
+    "coverage_95": 0.947,
+    "width_50": 44.11,
+    "width_95": 148.97,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "QW1": {
+    "n_days": 61,
+    "pinball_daily_mean": 8.21,
+    "gain_vs_base": 0.0004,
+    "coverage_50": 0.482,
+    "coverage_95": 0.951,
+    "width_50": 44.11,
+    "width_95": 155.91,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   }
+  },
+  "check": {
+   "base": {
+    "n_days": 30,
+    "pinball_daily_mean": 9.027,
+    "gain_vs_base": 0.0,
+    "coverage_50": 0.456,
+    "coverage_95": 0.91,
+    "width_50": 40.11,
+    "width_95": 138.54
+   },
+   "QC1": {
+    "n_days": 30,
+    "pinball_daily_mean": 9.015,
+    "gain_vs_base": 0.0013,
+    "coverage_50": 0.455,
+    "coverage_95": 0.91,
+    "width_50": 41.26,
+    "width_95": 138.12,
+    "gw_two_sided_p": 0.5247,
+    "gw_holm_p": 1.0
+   },
+   "QC2": {
+    "n_days": 30,
+    "pinball_daily_mean": 9.178,
+    "gain_vs_base": -0.0168,
+    "coverage_50": 0.449,
+    "coverage_95": 0.886,
+    "width_50": 41.13,
+    "width_95": 138.41,
+    "gw_two_sided_p": 0.7419,
+    "gw_holm_p": 1.0
+   },
+   "QE1": {
+    "n_days": 30,
+    "pinball_daily_mean": 8.695,
+    "gain_vs_base": 0.0368,
+    "coverage_50": 0.472,
+    "coverage_95": 0.922,
+    "width_50": 40.48,
+    "width_95": 135.98,
+    "gw_two_sided_p": 0.2012,
+    "gw_holm_p": 1.0
+   },
+   "QE2": {
+    "n_days": 30,
+    "pinball_daily_mean": 8.798,
+    "gain_vs_base": 0.0254,
+    "coverage_50": 0.482,
+    "coverage_95": 0.921,
+    "width_50": 43.53,
+    "width_95": 136.74,
+    "gw_two_sided_p": 0.6448,
+    "gw_holm_p": 1.0
+   },
+   "QW1": {
+    "n_days": 30,
+    "pinball_daily_mean": 9.034,
+    "gain_vs_base": -0.0008,
+    "coverage_50": 0.471,
+    "coverage_95": 0.913,
+    "width_50": 41.28,
+    "width_95": 138.43,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   }
+  },
+  "summer": {
+   "base": {
+    "n_days": 88,
+    "pinball_daily_mean": 5.941,
+    "gain_vs_base": 0.0,
+    "coverage_50": 0.496,
+    "coverage_95": 0.942,
+    "width_50": 28.22,
+    "width_95": 104.19
+   },
+   "QC1": {
+    "n_days": 88,
+    "pinball_daily_mean": 5.991,
+    "gain_vs_base": -0.0083,
+    "coverage_50": 0.501,
+    "coverage_95": 0.94,
+    "width_50": 28.86,
+    "width_95": 116.13,
+    "gw_two_sided_p": 0.0036,
+    "gw_holm_p": 0.0182
+   },
+   "QC2": {
+    "n_days": 88,
+    "pinball_daily_mean": 5.918,
+    "gain_vs_base": 0.0039,
+    "coverage_50": 0.486,
+    "coverage_95": 0.933,
+    "width_50": 26.52,
+    "width_95": 117.94,
+    "gw_two_sided_p": 0.3745,
+    "gw_holm_p": 0.6795
+   },
+   "QE1": {
+    "n_days": 88,
+    "pinball_daily_mean": 6.086,
+    "gain_vs_base": -0.0244,
+    "coverage_50": 0.482,
+    "coverage_95": 0.94,
+    "width_50": 29.15,
+    "width_95": 108.19,
+    "gw_two_sided_p": 0.1463,
+    "gw_holm_p": 0.5851
+   },
+   "QE2": {
+    "n_days": 88,
+    "pinball_daily_mean": 6.168,
+    "gain_vs_base": -0.0382,
+    "coverage_50": 0.46,
+    "coverage_95": 0.942,
+    "width_50": 29.09,
+    "width_95": 110.06,
+    "gw_two_sided_p": 0.3397,
+    "gw_holm_p": 0.6795
+   },
+   "QW1": {
+    "n_days": 88,
+    "pinball_daily_mean": 6.024,
+    "gain_vs_base": -0.0139,
+    "coverage_50": 0.496,
+    "coverage_95": 0.943,
+    "width_50": 28.61,
+    "width_95": 105.47,
+    "gw_two_sided_p": 0.2154,
+    "gw_holm_p": 0.6461
+   }
+  },
+  "decision": {
+   "eligible": [],
+   "per_package": [],
+   "best_single": "base",
+   "combo_needed": false,
+   "live_choice": "base"
+  }
+ }
+}

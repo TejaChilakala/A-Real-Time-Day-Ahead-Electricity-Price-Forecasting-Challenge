@@ -236,6 +236,9 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 - Datenverfügbarkeit (gemessen, n = 60): IFS HRES 00 UTC ab ca. 08:35 Berlin, IFS-ENS ab ca. 09:00 (max. 09:10); Ausreißer 01.12. HRES erst 12:23.
 - Behoben 04.12.: Preisabruf überschrieb die SDAC-Historie (jetzt Zusammenführen), Wetter-Cache je IFS-Lauf (`data/features/weather_lead<L>.parquet`,
   Merkmalsbau 90 s -> 2 s), Gesundheitscheck-Tests ohne Frischeprüfung, Sperrdatei gegen überlappende Läufe.
+- 06.12.: IFS-ENS-Download auf der VM nativ abgestürzt (0xC0000409, eccodes in 12 Threads; 2 von 3 Läufen, seriell ok, 728 s).
+  Fix: eccodes hinter einer Sperre (`fetch_ifs_google.ECCODES_LOCK`), HTTP parallel; `live_cutoff.fetch_weather` wiederholt
+  einen abgestürzten Wetterabruf einmal mit 1 Thread und setzt ein Flag. Nachweis auf der VM mit Sperre steht aus.
 - Maschinenabhängigkeit: LEAR Cloud vs. VM für 07.12. bis 12 €/MWh in einzelnen Slots (2 von 96 > 1 €/MWh), SQRA-Median max. 1,6 €/MWh;
   Ursache numerisch (kollineare Merkmale, LARS-Pfad). Live zählt nur die VM.
 
@@ -278,6 +281,10 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   Sommerläufe P4/Q3/LEAR: `scripts/analysis/run_d2_summer.sh` (Mac, offen).
 - Gas im Punkt-NN D-2 (05.12., Liste/Regel vorab `f5407ef`, `scripts/analysis/nn_d2_gas_point.py` -> `reports/nn_tuning/D-2_point_gas.json`):
   G1 `gas="level"` Tuning +5,2 %, November +0,8 % (n. s., GW p = 1,0, t p = 0,25) -> live (`live_config` in `D-2_point.json`).
+- Runde 4 D-2 (05.12., Liste/Regel vorab `771df67`, `scripts/analysis/nn_d2_round4.py` -> `reports/nn_tuning/D-2_round4.json`):
+  4 Pakete gegen die Schwächen (`reports/d2_live_nn/`): Spitzengewicht, Abendwind/Tagesmaxima, Punkt-Nachkalibrierung
+  (Amplitude, Niveau, Werktags-Anker), CQR je Stundenblock. Regel Tuning >= +2 %, November und Sommer >= −2 %, Quantil cov95 >= 0,90:
+  keine Variante zulässig -> beide D-2-NNs unverändert; Optionen im Code, Standard aus (Notion 10.3l).
 - Wochenlast-Logger (05.12., `scripts/data/log_week_load.py`, VM alle 30 min über `scripts/live/register_logger.ps1`):
   misst Erstveröffentlichung und Revisionen der Wochenlast (VO 543/2013 Art. 6.1.c: freitags, Revision bei wesentlicher Änderung).
   Erst nach >= 1 Woche Log entscheiden, ob die Wochenlast in die Modelle darf.
