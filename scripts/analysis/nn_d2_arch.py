@@ -22,11 +22,14 @@ Teja's explicit decision (deviates from the decision of 02.12.2026: MLP, LSTM on
 Tests vs base on daily MSE: GW two-sided, Holm over the 2 variants per set.
 Diagnostics (descriptive, d2_error_anatomy.day_frame): MSE shares level / amplitude / shape, median ratio of the
 intraday standard deviation forecast / actual (amplitude, 1 = right), median daily correlation (shape).
-The base is re-run here on the same feature cache as the variants.
-Runs: results/nn_backtest/D-2/point/arch/<V>/{autumn,summer}. Output: reports/nn_tuning/D-2_point_arch.json
+Base runs are reused from round 4 (results/nn_backtest/D-2/point/round4/base, identical config and 42 inputs;
+the slot-MLP code path is unchanged). evaluate checks that base and variants have identical actual prices and warns
+otherwise (a changed feature cache would not be detected beyond that).
+Variant runs: results/nn_backtest/D-2/point/arch/<V>/{autumn,summer}. Output: reports/nn_tuning/D-2_point_arch.json
+The decision needs both periods; with autumn only (tune + check) it is reported as pending.
 
 Usage (repository root, D-2 feature cache present):
-    python scripts/analysis/nn_d2_arch.py run [--jobs 8] [--only base,DM,BL]
+    python scripts/analysis/nn_d2_arch.py run [--jobs 8] [--only DM,BL] [--periods autumn,summer]
     python scripts/analysis/nn_d2_arch.py evaluate
 """
 
@@ -55,15 +58,19 @@ MIN_GAIN, MAX_LOSS = 0.02, -0.02
 BASE_CFG = {"target": "level", "weight_decay": 0.001, "loss": "mse", "bias_shift": True, "dropout": 0.1,
             "dwind": True, "gas": "level"}
 VARIANTS = {"base": {}, "DM": {"arch": "day"}, "BL": {"arch": "bilstm"}}
+PERIOD_SETS = {"autumn": ("tune", "check"), "summer": ("summer",)}
 
 
 def run_dir(v: str, period: str) -> Path:
+    if v == "base":
+        return NB / "point" / "round4" / "base" / period
     return NB / "point" / "arch" / v / period
 
 
-def run(jobs: int, only: list[str]) -> None:
+def run(jobs: int, only: list[str], periods: list[str]) -> None:
     for v in only:
-        for period, days in PERIOD_DAYS.items():
+        for period in periods:
+            days = PERIOD_DAYS[period]
             out = run_dir(v, period)
             if (out / "meta.json").exists():
                 print(f"skip {v} {period} (done)", flush=True)
@@ -75,8 +82,8 @@ def run(jobs: int, only: list[str]) -> None:
                                    "--out-tag", str(out.relative_to(NB))], cwd=REPO)
 
 
-def _data(v: str) -> pd.DataFrame:
-    return pd.concat([_read(run_dir(v, p) / "mlp_point.csv") for p in PERIOD_DAYS]).sort_index()
+def _data(v: str, periods: list[str]) -> pd.DataFrame:
+    return pd.concat([_read(run_dir(v, p) / "mlp_point.csv") for p in periods]).sort_index()
 
 
 def _period(d: pd.DataFrame, s: str) -> pd.DataFrame:
@@ -95,16 +102,26 @@ def _profile(d: pd.DataFrame) -> dict:
 
 
 def evaluate() -> dict:
-    names = [v for v in VARIANTS if all((run_dir(v, p) / "meta.json").exists() for p in PERIOD_DAYS)]
-    if "base" not in names:
-        sys.exit("base runs missing: python scripts/analysis/nn_d2_arch.py run --only base")
-    data = {v: _data(v) for v in names}
+    periods = [p for p in PERIOD_DAYS if all((run_dir(v, p) / "meta.json").exists() for v in ("base", "DM", "BL"))]
+    if not periods:
+        sys.exit("no period with base, DM and BL runs: python scripts/analysis/nn_d2_arch.py run --periods autumn")
+    names = list(VARIANTS)
+    data = {v: _data(v, periods) for v in names}
+    for v in names[1:]:
+        common = data["base"].index.intersection(data[v].index)
+        dy = (data["base"].loc[common, "y_true"] - data[v].loc[common, "y_true"]).abs().max()
+        if dy > 1e-6:
+            print(f"WARNING: actual prices of base and {v} differ (max {dy:.3f} EUR/MWh): feature cache changed")
     res = {"rules": __doc__.split("Usage")[0].strip(), "base_config": BASE_CFG, "variants": VARIANTS,
-           "fit_s_median": {v: json.loads((run_dir(v, "autumn") / "meta.json").read_text())["fit_s_median"]
+           "fit_s_median": {v: json.loads((run_dir(v, periods[0]) / "meta.json").read_text())["fit_s_median"]
                             for v in names}}
-    for s in SETS:
+    sets = [s for p in periods for s in PERIOD_SETS[p]]
+    res["periods"] = periods
+    for s in sets:
         loss = {v: _daily("point", _period(d, s)) for v, d in data.items()}
         common = sorted(set.intersection(*(set(x.index) for x in loss.values())))
+        if not common:
+            sys.exit(f"set {s}: no day with forecasts of all models")
         loss = {v: x.loc[common] for v, x in loss.items()}
         base = float(loss["base"].mean())
         rows, pv = {}, {}
@@ -122,6 +139,13 @@ def evaluate() -> dict:
     def ok(v):
         return res["tune"][v]["gain_vs_base"] >= MIN_GAIN and all(res[s][v]["gain_vs_base"] >= MAX_LOSS
                                                                    for s in ("check", "summer"))
+    if len(sets) < len(SETS):
+        res["decision"] = {"status": "pending: rule needs tune, check and summer", "sets_done": sets}
+        OUT.write_text(json.dumps(res, indent=1, default=str))
+        for s in sets:
+            print(s, {v: (r["rmse_daily_mean"], r["gain_vs_base"], r.get("gw_holm_p")) for v, r in res[s].items()})
+        print("->", res["decision"])
+        return res
     eligible = [v for v in names if v != "base" and ok(v)]
     res["decision"] = {"eligible": eligible,
                        "best": max(eligible, key=lambda v: res["tune"][v]["gain_vs_base"]) if eligible else "base",
@@ -137,6 +161,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("step", choices=["run", "evaluate"])
     ap.add_argument("--jobs", type=int, default=4)
-    ap.add_argument("--only", default="base,DM,BL")
+    ap.add_argument("--only", default="DM,BL")
+    ap.add_argument("--periods", default="autumn", help="autumn and/or summer, comma-separated")
     a = ap.parse_args()
-    run(a.jobs, a.only.split(",")) if a.step == "run" else evaluate()
+    run(a.jobs, a.only.split(","), a.periods.split(",")) if a.step == "run" else evaluate()
