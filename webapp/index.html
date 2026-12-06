@@ -21,8 +21,11 @@ h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;margin:0;line-height
 button,select,input{font:inherit;color:inherit}
 button{background:none;border:0;cursor:pointer}
 :focus-visible{outline:2px solid var(--ok);outline-offset:2px;border-radius:8px}
-.app{max-width:980px;margin:0 auto;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
-header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);
+/* fixed-height shell: only <main> scrolls, so the tab bar stays visible even when the viewer frame grows with its content */
+html,body{height:100%;overflow:hidden}
+.app{max-width:980px;margin:0 auto;height:100vh;height:100dvh;display:flex;flex-direction:column}
+main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:12px}
+header{flex:none;position:relative;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);
 padding:calc(env(safe-area-inset-top) + 10px) var(--pad) 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
 header b{font:800 17px "Red Hat Display"}header small{color:var(--mute);font-size:13px;white-space:nowrap;margin-left:auto}
 .icon{width:44px;height:44px;display:grid;place-items:center;border-radius:12px}
@@ -110,7 +113,7 @@ th:first-child,td:first-child{text-align:left}
 .sw{appearance:none;flex:none;width:50px;height:30px;border-radius:999px;background:#2a3876;position:relative;cursor:pointer;transition:.2s}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}
 .sw:checked{background:var(--ok)}.sw:checked::after{left:23px}
-nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#0a1230;border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+nav{flex:none;position:relative;z-index:6;background:#0a1230;border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
 nav button{flex:1;max-width:130px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--mute);min-height:52px;padding-top:6px;position:relative}
 nav button[aria-current=page]{color:var(--ink);font-weight:700}
 nav .badge{position:absolute;top:3px;left:calc(50% + 8px);background:var(--bad);color:#fff;font-size:11px;border-radius:999px;padding:0 5px}
@@ -436,7 +439,7 @@ function logView(){
 }
 
 function go(v){document.querySelectorAll('nav button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
- document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));window.scrollTo(0,0);}
+ document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$('main').scrollTo(0,0);}
 
 function settings(){
  $('#sheetIn').innerHTML=`<div class="grab"></div><h2>Benachrichtigungen</h2><div class="set">
