@@ -34,6 +34,7 @@ import numpy as np
 import pandas as pd
 
 from pipeline.features import build as fb
+from pipeline.features import icon_d1  # registers the D-1 cut-offs (ICON-D2, run mix)
 from pipeline.lear.lear_model import rolling_point_forecast
 
 REPO = Path(__file__).resolve().parents[2]
@@ -65,7 +66,7 @@ LEAR_GAS = True  # 04.12.2026: quantile MLP adopted gas (reports/nn_tuning/D-3_g
 # Wind change vs the previous delivery day (daily mean land c5 / offshore, as Config.dwind of the NN) for the
 # cut-offs listed here (04.12.2026, Teja: the D-2 NN adopted dwind in round 2 -> LEAR gets the same information,
 # fairness rule "same inputs"). Two daily columns; D-3 unchanged.
-LEAR_DWIND = {"D-2"}
+LEAR_DWIND = {"D-2", *icon_d1.D1}  # D-1 (06.12.2026): the D-1 NN takes the D-2 live config incl. dwind (E3)
 
 
 def _rename(col: str) -> str:
@@ -82,13 +83,14 @@ def _rename(col: str) -> str:
 
 
 def daily_matrix(cutoff: str, use_week_load: bool = False, keep_days=(),
-                 frame: pd.DataFrame | None = None, use_gas: bool | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+                 frame: pd.DataFrame | None = None, use_gas: bool | None = None,
+                 live: bool = False) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Wide daily design matrix X and price matrix Y (96 columns).
 
     Days with incomplete inputs or prices are dropped, except `keep_days` (live target days,
     whose prices are unknown): they are kept if X is complete, with Y = NaN.
     """
-    f = (fb.load_cache(cutoff) if frame is None else frame).copy()
+    f = (icon_d1.load_cache(cutoff, live=live) if frame is None else frame).copy()
     f["hdd"] = np.clip(15.0 - f["t2m"], 0.0, None)
     lags = [c for c in f.columns if c.startswith(("price_lag", "exaa_lag"))]  # exaa_lag only in D-2 caches
     per_mtu = PER_MTU + lags + (["load_week_min", "load_week_max"] if use_week_load else [])
@@ -156,13 +158,18 @@ def clip_forecast(fc: pd.DataFrame, lo: float, hi: float) -> tuple[pd.DataFrame,
 
 
 def _run_chunk(args):
-    X, Y, days, window, lead = args
+    X, Y, days, window, lead, *rest = args
+    X_live = rest[0] if rest else None  # D-1 run mix: forecast-day row from the cut-off's own weather run
     out = []
     for day in days:
         # Drop the unpublished days and widen the window, so that exactly `window` days
         # ending at D-lead are used (rolling_point_forecast itself trains up to D-1).
         keep = ~X.index.isin(unknown_days(day, lead))
-        res = list(rolling_point_forecast(X.loc[keep], Y.loc[keep], [day], train_days=window + lead - 1,
+        Xd = X.loc[keep]
+        if X_live is not None:
+            Xd = Xd.copy()
+            Xd.loc[day] = X_live.loc[day, Xd.columns]
+        res = list(rolling_point_forecast(Xd, Y.loc[keep], [day], train_days=window + lead - 1,
                                           lars_start_date=pd.Timestamp(LARS_START.get(window, "2200-01-01"), tz=TZ),
                                           use_vst=True, progress=True))
         res[0], n = clip_forecast(res[0], *train_range(Y, day, window, lead))
@@ -180,11 +187,12 @@ def _run_chunk(args):
 def run_lear(cutoff: str, days: pd.DatetimeIndex, window: int, jobs: int, use_week_load: bool,
              use_gas: bool | None = None):
     X, Y = daily_matrix(cutoff, use_week_load, use_gas=use_gas)
-    days = pd.DatetimeIndex([d for d in days if d in X.index])
+    X_live = daily_matrix(cutoff, use_week_load, use_gas=use_gas, live=True)[0] if icon_d1.is_d1(cutoff) else None
+    days = pd.DatetimeIndex([d for d in days if d in X.index and (X_live is None or d in X_live.index)])
     chunks = [days[i::jobs] for i in range(jobs)]
     with ProcessPoolExecutor(jobs) as ex:
         lead = fb.CUTOFFS[cutoff].lead_days
-        parts = list(ex.map(_run_chunk, [(X, Y, c, window, lead) for c in chunks if len(c)]))
+        parts = list(ex.map(_run_chunk, [(X, Y, c, window, lead, X_live) for c in chunks if len(c)]))
     fc = pd.concat([p[0] for p in parts]).sort_index()
     rt = pd.concat([p[1] for p in parts])
     coef = pd.concat([p[2] for p in parts])
@@ -304,6 +312,7 @@ def main(argv=None):
     out = OUT / a.cutoff / a.out_tag if a.out_tag else OUT / a.cutoff
     out.mkdir(parents=True, exist_ok=True)
     gas = LEAR_GAS if a.gas is None else a.gas
+    a.week_load = a.week_load or a.cutoff in icon_d1.WEEK_LOAD  # D-1_08/09 (E2, 06.12.2026)
     meta = {"cutoff": a.cutoff, "days": [start, end], "week_load": a.week_load, "gas": gas,
             "dwind": a.cutoff in LEAR_DWIND, "members": {}}
     if (out / "meta.json").exists():  # partial rerun (e.g. --members 364): keep the other members' info

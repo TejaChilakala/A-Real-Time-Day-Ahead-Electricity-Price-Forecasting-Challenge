@@ -43,7 +43,9 @@ TRAIN_START = pd.Timestamp("2025-10-04")
 
 def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFrame:
     """Long frame indexed (delivery_date, mtu) with feature columns and target `price` (NaN if unknown)."""
-    f = fb.load_cache(cutoff) if frame is None else frame
+    from pipeline.features import icon_d1
+
+    f = icon_d1.load_cache(cutoff) if frame is None else frame
     lags = [c for c in f.columns if c.startswith("price_lag")]
     exaa = [c for c in f.columns if c.startswith("exaa_lag")]  # D-2 only
     out = f[SLOT + lags + exaa].copy()
@@ -53,7 +55,10 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
     out["ws_land_daymean"] = f[[c for c in SLOT if c.startswith("ws_c5")]].mean(axis=1).groupby(level="delivery_date").transform("mean")
     out["ws_off_daymean"] = f[["ws_N1", "ws_N2", "ws_N3", "ws_O"]].mean(axis=1).groupby(level="delivery_date").transform("mean")
     for c in ENS:
-        out[c] = day[c].transform("mean")
+        if c in f:  # D-1 (ICON-D2) has no ensemble spread yet (decision E5, 06.12.2026)
+            out[c] = day[c].transform("mean")
+    if icon_d1.is_d1(cutoff) and cutoff in icon_d1.WEEK_LOAD:  # D-1_08/09 only (E2); D-3/D-2 NN unchanged
+        out["load_week_min"], out["load_week_max"] = f["load_week_min"], f["load_week_max"]
     days0 = pd.DatetimeIndex(out.index.get_level_values("delivery_date"))
     for c in ("ws_land_daymean", "ws_off_daymean"):
         dmw = out[c].groupby(level="delivery_date").first()
