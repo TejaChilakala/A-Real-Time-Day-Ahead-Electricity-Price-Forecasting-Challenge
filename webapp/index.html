@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1433">
 <title>DayAhead Monitor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500&family=Inter:wght@400;500;600;800&family=IBM+Plex+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;700&family=Libre+Franklin:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: control room, the verdict readable in two seconds, details one tap away.
    IDEA: an operations board: one verdict, one tile per cut-off, then drill-down tabs (runs, logs, forecasts).
@@ -14,10 +14,45 @@
    COLOUR and TYPE: navy ground; status only in teal/yellow/red/blue from the weather scale; Red Hat Display/Text/Mono.
    LAYOUT: phone-first column, sticky header, bottom tabs, run details in a bottom sheet; two columns from 760px. */
 :root{color-scheme:dark;--bg:#0b1433;--card:#121d45;--card2:#1a2760;--line:#24336f;--ink:#eef1ff;--mute:#9aa6d6;
---ok:#4fc1c6;--warn:#f7e463;--bad:#e8452c;--run:#6f82ff;--skip:#5d6aa3;--pad:16px}
+--ok:#4fc1c6;--warn:#f7e463;--bad:#e8452c;--run:#6f82ff;--skip:#5d6aa3;--pad:16px;
+--font-d:"Red Hat Display",system-ui,sans-serif;--font-t:"Red Hat Text",system-ui,sans-serif;--font-m:"Red Hat Mono",ui-monospace,monospace;
+--r:16px;--r2:12px;--pill:999px;--shadow:none;--nav:#0a1230;--sheet:#101a42;--hero:linear-gradient(135deg,#1c2b70,#141f4e);--onc:#0b1433;--sw:#2a3876;
+--logbg:#070d24;--log-s:#cfd6ff;--log-e:#ffd2ca;--log-t:#eef1ff;--grid:#24336f;
+--m-ens:#eef1ff;--m-sqra:#4fc1c6;--m-nn:#ff9b7a;--c-d3:#6f82ff;--c-d2:#4fc1c6;--c-d1:#f7e463;--band:#6f82ff;--act:#f7e463}
+/* Proposal A "Hell": calm light system look, white cards with soft shadow, Inter */
+:root[data-look=hell]{color-scheme:light;--bg:#f2f2f7;--card:#fff;--card2:#f2f2f7;--line:#e2e2ea;--ink:#111114;--mute:#6b6b76;
+--ok:#1a9e5c;--warn:#d98f00;--bad:#e5484d;--run:#0a84ff;--skip:#a1a1aa;
+--font-d:"Inter",system-ui,sans-serif;--font-t:"Inter",system-ui,sans-serif;--font-m:"IBM Plex Mono",ui-monospace,monospace;
+--r:18px;--r2:12px;--shadow:0 1px 2px rgba(0,0,0,.05),0 6px 20px rgba(0,0,0,.05);--nav:rgba(255,255,255,.96);--sheet:#fff;--hero:#fff;--onc:#fff;--sw:#d4d4dc;
+--logbg:#f7f7fa;--log-s:#111114;--log-e:#9b1c1f;--log-t:#33333b;--grid:#e6e6ee;
+--m-ens:#111114;--m-sqra:#0a84ff;--m-nn:#ff6a3d;--c-d3:#a9c2ff;--c-d2:#3d7bff;--c-d1:#1b2fa8;--band:#0a84ff;--act:#e5a000}
+/* Proposal B "Terminal": dense dark ops console, monospace figures, small radii */
+:root[data-look=terminal]{color-scheme:dark;--bg:#0d1117;--card:#161b22;--card2:#1f2630;--line:#30363d;--ink:#e6edf3;--mute:#8b949e;
+--ok:#3fb950;--warn:#d29922;--bad:#f85149;--run:#58a6ff;--skip:#6e7681;
+--font-d:"IBM Plex Mono",ui-monospace,monospace;--font-t:"IBM Plex Sans",system-ui,sans-serif;--font-m:"IBM Plex Mono",ui-monospace,monospace;
+--r:6px;--r2:4px;--pill:6px;--nav:#010409;--sheet:#161b22;--hero:#161b22;--onc:#0d1117;--sw:#30363d;
+--logbg:#010409;--log-s:#e6edf3;--log-e:#ffb4ad;--log-t:#c9d1d9;--grid:#21262d;
+--m-ens:#e6edf3;--m-sqra:#58a6ff;--m-nn:#f0883e;--c-d3:#a371f7;--c-d2:#58a6ff;--c-d1:#39c5cf;--band:#58a6ff;--act:#e3b341}
+/* Proposal C "Zeitung": warm paper, ink rules instead of boxes, Libre Franklin like a newspaper graphics desk */
+:root[data-look=zeitung]{color-scheme:light;--bg:#fbefe6;--card:#fff8f2;--card2:#f3e2d6;--line:#e0cbbd;--ink:#1a1817;--mute:#6f6460;
+--ok:#0d7680;--warn:#c27a00;--bad:#990f3d;--run:#0f5499;--skip:#a39890;
+--font-d:"Libre Franklin",system-ui,sans-serif;--font-t:"Libre Franklin",system-ui,sans-serif;--font-m:"IBM Plex Mono",ui-monospace,monospace;
+--r:4px;--r2:3px;--pill:3px;--nav:#fbefe6;--sheet:#fff8f2;--hero:#f3e2d6;--onc:#fff;--sw:#d9c4b6;
+--logbg:#1a1817;--log-s:#fbefe6;--log-e:#ffc2d1;--log-t:#e6d9cf;--grid:#e6d3c6;
+--m-ens:#1a1817;--m-sqra:#0d7680;--m-nn:#d4572a;--c-d3:#9fc2dc;--c-d2:#0f5499;--c-d1:#0d7680;--band:#0f5499;--act:#990f3d}
+:root[data-look=hell] .tile,:root[data-look=hell] .card,:root[data-look=hell] .issues li,:root[data-look=hell] .run,:root[data-look=hell] .next{box-shadow:var(--shadow);border-color:transparent}
+:root[data-look=hell] .stage{background:var(--card2)}
+:root[data-look=zeitung] .card,:root[data-look=zeitung] .issues li,:root[data-look=zeitung] .next{background:transparent;border:0;border-top:1px solid var(--ink);border-radius:0}
+:root[data-look=zeitung] .tile{background:transparent;border:0;border-top:4px solid var(--c);border-radius:0;padding-inline:0}
+:root[data-look=zeitung] .run{background:transparent;border:0;border-bottom:1px solid var(--line);border-left:4px solid var(--c);border-radius:0}
+:root[data-look=zeitung] h1,:root[data-look=zeitung] h2{letter-spacing:-.01em}
+:root[data-look=terminal] .tile,:root[data-look=terminal] .run{border-top-width:1px;border-left-width:3px;border-left-color:var(--c)}
+:root[data-look=terminal] .tile{border-top-color:var(--line)}
+.looks{flex:none;display:flex;gap:8px;align-items:center;padding:8px var(--pad);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;background:var(--card)}
+.looks span{flex:none;font-size:13px;color:var(--mute);white-space:nowrap}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
-h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;margin:0;line-height:1.1;text-wrap:balance}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--font-t);overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:var(--font-d);margin:0;line-height:1.1;text-wrap:balance}
 button,select,input{font:inherit;color:inherit}
 button{background:none;border:0;cursor:pointer}
 :focus-visible{outline:2px solid var(--ok);outline-offset:2px;border-radius:8px}
@@ -27,7 +62,7 @@ html,body{height:100%;overflow:hidden}
 main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:12px}
 header{flex:none;position:relative;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);
 padding:calc(env(safe-area-inset-top) + 10px) var(--pad) 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
-header b{font:800 17px "Red Hat Display"}header small{color:var(--mute);font-size:13px;white-space:nowrap;margin-left:auto}
+header b{font:800 17px var(--font-d)}header small{color:var(--mute);font-size:13px;white-space:nowrap;margin-left:auto}
 .icon{width:44px;height:44px;display:grid;place-items:center;border-radius:12px}
 svg.i{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 section{padding:18px var(--pad) 4px}
@@ -36,84 +71,84 @@ h2{font-size:20px;font-weight:800;margin:0 0 10px}
 .mute{color:var(--mute)}.sm{font-size:14px}
 /* verdict */
 .verdict{display:flex;gap:14px;align-items:center}
-.big{flex:none;width:60px;height:60px;border-radius:18px;background:var(--c);display:grid;place-items:center;color:#0b1433}
+.big{flex:none;width:60px;height:60px;border-radius:var(--r);background:var(--c);display:grid;place-items:center;color:var(--onc)}
 .big svg{width:34px;height:34px;stroke-width:3}
 .verdict h1{font-size:clamp(24px,6.5vw,34px);font-weight:800}
 .verdict p{margin:4px 0 0;color:var(--mute);font-size:15px}
 /* tiles */
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin-top:16px}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;cursor:pointer;border-top:4px solid var(--c)}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;cursor:pointer;border-top:4px solid var(--c)}
 .tile .hd{display:flex;align-items:baseline;gap:8px}
-.tile .hd b{font:800 22px "Red Hat Display"}.tile .hd span{color:var(--mute);font-size:14px}
+.tile .hd b{font:800 22px var(--font-d)}.tile .hd span{color:var(--mute);font-size:14px}
 .tile .hd em{margin-left:auto;font-style:normal;font-weight:700;font-size:14px;color:var(--c);white-space:nowrap}
 .pipe{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
-.stage{background:var(--card2);border-radius:12px;padding:9px 10px;border-left:3px solid var(--c)}
+.stage{background:var(--card2);border-radius:var(--r2);padding:9px 10px;border-left:3px solid var(--c)}
 .stage small{display:block;color:var(--mute);font-size:12px}.stage strong{font-size:15px}
 .stage .t{font-size:13px;color:var(--mute);white-space:nowrap}
 .nums{display:flex;gap:16px;flex-wrap:wrap}
 .nums div small{display:block;color:var(--mute);font-size:12px}
-.nums div b{font:800 20px "Red Hat Display";white-space:nowrap}.nums div b span{font:500 12px "Red Hat Text";color:var(--mute)}
-.next{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#1c2b70,#141f4e);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:12px}
-.next .cd{font:800 22px "Red Hat Display";white-space:nowrap;min-width:72px}
+.nums div b{font:800 20px var(--font-d);white-space:nowrap}.nums div b span{font:500 12px var(--font-t);color:var(--mute)}
+.next{display:flex;gap:12px;align-items:center;background:var(--hero);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-top:12px}
+.next .cd{font:800 22px var(--font-d);white-space:nowrap;min-width:72px}
 .next small{display:block;color:var(--mute);font-size:13px}
 .issues{list-style:none;margin:0;padding:0}
-.issues li{display:flex;gap:10px;padding:11px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);margin-bottom:8px;cursor:pointer;align-items:flex-start}
+.issues li{display:flex;gap:10px;padding:11px 12px;border-radius:var(--r2);background:var(--card);border:1px solid var(--line);margin-bottom:8px;cursor:pointer;align-items:flex-start}
 .issues li i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--c);margin-top:7px}
 .issues li div{flex:1}.issues li small{color:var(--mute);display:block;font-size:13px}
 /* charts */
 .fig{position:relative;height:220px;margin-top:4px}.fig.tall{height:300px}
 .fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.fig text{fill:var(--mute);font:12px "Red Hat Text"}
+.fig text{fill:var(--mute);font:12px var(--font-t)}
 .read{font-size:13px;color:var(--mute);min-height:20px;margin-bottom:4px}.read b{color:var(--ink)}
 .key{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:8px 0}
 .key span::before{content:"";display:inline-block;width:14px;height:3px;background:var(--c);margin-right:6px;vertical-align:middle;border-radius:2px}
 .key span.band::before{height:10px;opacity:.5}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}
 .dash2{display:grid;gap:14px}
 @media(min-width:760px){.dash2{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
 /* runs */
-.day{font:700 14px "Red Hat Text";color:var(--mute);margin:16px 0 6px}
-.run{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 12px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;margin-bottom:6px;cursor:pointer;width:100%;text-align:left}
-.run time{font:800 17px "Red Hat Display"}
+.day{font:700 14px var(--font-t);color:var(--mute);margin:16px 0 6px}
+.run{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 12px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:var(--r2);margin-bottom:6px;cursor:pointer;width:100%;text-align:left}
+.run time{font:800 17px var(--font-d)}
 .run small{display:block;color:var(--mute);font-size:13px}
 .run em{font-style:normal;font-size:13px;font-weight:700;color:var(--c);white-space:nowrap;text-align:right}
-.tag{font:700 12px "Red Hat Text";padding:2px 7px;border-radius:6px;background:var(--card2);white-space:nowrap;margin-right:4px}
+.tag{font:700 12px var(--font-t);padding:2px 7px;border-radius:6px;background:var(--card2);white-space:nowrap;margin-right:4px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
-.chip{flex:none;border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:14px;color:var(--mute);min-height:38px}
+.chip{flex:none;border:1px solid var(--line);border-radius:var(--pill);padding:7px 13px;font-size:14px;color:var(--mute);min-height:38px}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
 /* logs */
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-select,input[type=search]{font-size:16px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px}
+select,input[type=search]{font-size:16px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px;border-radius:var(--r2)}
 select{flex:1 1 220px}input[type=search]{flex:1 1 160px}
-.btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);font-weight:700}
+.btn{min-height:44px;padding:0 14px;border-radius:var(--r2);border:1px solid var(--line);font-weight:700}
 .btn.full{display:block;width:100%;background:var(--ink);color:var(--bg);margin-top:10px;border:0}
-.log{background:#070d24;border:1px solid var(--line);border-radius:12px;padding:10px 0;font:13px/1.55 "Red Hat Mono",ui-monospace,monospace;overflow-x:auto;max-height:65dvh;overflow-y:auto}
+.log{background:var(--logbg);color:var(--log-t);border:1px solid var(--line);border-radius:var(--r2);padding:10px 0;font:13px/1.55 var(--font-m);overflow-x:auto;max-height:65dvh;overflow-y:auto}
 .log div{padding:0 12px;white-space:pre}
-.log .s{color:#cfd6ff}.log .s b{color:var(--ok);font-weight:500}
-.log .e{background:color-mix(in srgb,var(--bad) 18%,transparent);color:#ffd2ca}
+.log .s{color:var(--log-s)}.log .s b{color:var(--ok);font-weight:500}
+.log .e{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--log-e)}
 .log .w{color:var(--warn)}.log .h{color:var(--mute)}
-.log mark{background:var(--warn);color:#0b1433}
+.log mark{background:var(--warn);color:#000}
 /* tables */
 table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
 th{color:var(--mute);font-weight:500;text-align:right;padding:6px 4px;white-space:nowrap;border-bottom:1px solid var(--line)}
 td{text-align:right;padding:8px 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
 /* sheet */
-.sheet{position:fixed;inset:0;z-index:9;background:rgba(3,6,20,.6);display:none;align-items:flex-end;justify-content:center}
+.sheet{position:fixed;inset:0;z-index:9;background:rgba(3,6,20,.5);display:none;align-items:flex-end;justify-content:center}
 .sheet.on{display:flex}
-.sheet .in{width:100%;max-width:620px;max-height:88dvh;overflow:auto;background:#101a42;border-radius:22px 22px 0 0;padding:10px var(--pad) calc(24px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.sheet .in{width:100%;max-width:620px;max-height:88dvh;overflow:auto;background:var(--sheet);border-radius:calc(var(--r) + 6px) calc(var(--r) + 6px) 0 0;padding:10px var(--pad) calc(24px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 .grab{width:40px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 12px}
 .steps{list-style:none;padding:0;margin:8px 0 0;font-size:14px}
 .steps li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:7px 0;border-top:1px solid var(--line)}
 .steps li span{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 .steps li small{grid-column:1/-1;color:var(--mute);font-size:12px;margin-top:-4px;overflow-wrap:anywhere}
-.err{background:color-mix(in srgb,var(--bad) 14%,transparent);border:1px solid color-mix(in srgb,var(--bad) 50%,transparent);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px;font-family:"Red Hat Mono",monospace;overflow-wrap:anywhere}
+.err{background:color-mix(in srgb,var(--bad) 14%,transparent);border:1px solid color-mix(in srgb,var(--bad) 50%,transparent);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px;font-family:var(--font-m);overflow-wrap:anywhere}
 .set label{display:flex;align-items:center;gap:12px;padding:12px 0;min-height:56px;border-top:1px solid var(--line)}
 .set label div{flex:1}.set small{display:block;color:var(--mute);font-size:13px}
-.sw{appearance:none;flex:none;width:50px;height:30px;border-radius:999px;background:#2a3876;position:relative;cursor:pointer;transition:.2s}
+.sw{appearance:none;flex:none;width:50px;height:30px;border-radius:999px;background:var(--sw);position:relative;cursor:pointer;transition:.2s}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}
 .sw:checked{background:var(--ok)}.sw:checked::after{left:23px}
-nav{flex:none;position:relative;z-index:6;background:#0a1230;border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+nav{flex:none;position:relative;z-index:6;background:var(--nav);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
 nav button{flex:1;max-width:130px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--mute);min-height:52px;padding-top:6px;position:relative}
 nav button[aria-current=page]{color:var(--ink);font-weight:700}
 nav .badge{position:absolute;top:3px;left:calc(50% + 8px);background:var(--bad);color:#fff;font-size:11px;border-radius:999px;padding:0 5px}
@@ -125,6 +160,7 @@ nav .badge{position:absolute;top:3px;left:calc(50% + 8px);background:var(--bad);
 <div class="app">
 <header><b>DayAhead Monitor</b><small id="stamp"></small>
 <button class="icon" id="gear" aria-label="Benachrichtigungen"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg></button></header>
+<div class="looks" id="looks"></div>
 <main>
 <div class="view on" id="v-dash">
 <section>
@@ -219,15 +255,19 @@ function dash(){
  // mini chart: latest D-3 target
  const k=stageOf('D-3','forecast')?.target||Object.keys(D.forecasts).filter(t=>D.forecasts[t]['D-3']).sort().pop(),P=D.forecasts[k]?.['D-3'];
  if(P){$('#mini-t').textContent=`D-3 · Zieltag ${dm(k)}`;
-  chart($('#mini'),{bands:P.ensemble_quantile?[{n:'Ensemble 50/95 %',c:'#6f82ff',q:P.ensemble_quantile.values,op:.16}]:[],
+  chart($('#mini'),{bands:P.ensemble_quantile?[{n:'Ensemble 50/95 %',c:COL.band,q:P.ensemble_quantile.values,op:.16}]:[],
    lines:['ensemble','sqra','nn'].filter(m=>P[m+'_point']).map(m=>({n:MOD[m][0]+' Punkt',c:MOD[m][1],v:P[m+'_point'].values,w:m==='ensemble'?2.4:1.5}))},$('#mini-k'),null);
   $('#mini').onclick=()=>{fcP='day';fcPick.day=k;fcC='D-3';fcView();go('fc');};}
  $('#stamp').textContent='Stand '+dm(D.generated?.slice(0,10))+' '+(D.generated?.slice(11,16)||'');
  $('#src').textContent=`Daten aus results/live (VM-Logs und eingereichte Payloads), ${runs.length} Läufe der letzten Tage. Entwurf, noch ohne automatische Aktualisierung.`;
 }
 
-const MOD={ensemble:['Ensemble','#eef1ff'],sqra:['SQRA','#4fc1c6'],nn:['NN','#ff9b7a']};
-const CUTC={'D-3':'#6f82ff','D-2':'#4fc1c6','D-1':'#f7e463'};
+const cv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const MOD={ensemble:['Ensemble'],sqra:['SQRA'],nn:['NN']},CUTC={},COL={};
+function applyLook(){MOD.ensemble[1]=cv('--m-ens');MOD.sqra[1]=cv('--m-sqra');MOD.nn[1]=cv('--m-nn');
+ CUTC['D-3']=cv('--c-d3');CUTC['D-2']=cv('--c-d2');CUTC['D-1']=cv('--c-d1');
+ Object.assign(COL,{band:cv('--band'),grid:cv('--grid'),mute:cv('--mute'),act:cv('--act'),warn:cv('--warn')});
+ document.querySelector('meta[name=theme-color]').content=cv('--bg');}
 const CUTS=['D-3','D-2','D-1'];
 const SUBK=['ensemble_point','ensemble_quantile','sqra_point','sqra_quantile','nn_point','nn_quantile'];
 const QL=D.quantiles||[0.025,0.25,0.5,0.75,0.975];
@@ -253,11 +293,11 @@ function chart(box,spec,keyEl,readEl){
   const x=i=>L+(W-L-R)*i/(n-1),y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
   const area=(q,a,b)=>q.map((r,i)=>`${x(i)},${y(r[a])}`).join(' ')+' '+q.map((r,i)=>`${x(i)},${y(r[b])}`).reverse().join(' ');
   const line=v=>v.map((p,i)=>p==null?'':`${i&&v[i-1]!=null?'L':'M'}${x(i).toFixed(1)},${y(p).toFixed(1)}`).join('');
-  let g='';for(let v=lo;v<=hi;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#24336f"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  let g='';for(let v=lo;v<=hi;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${COL.grid}"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
   g+=(W<420?[0,6,12,18,24]:[0,3,6,9,12,15,18,21,24]).map(h=>`<text x="${x(Math.min(n-1,h*n/24))}" y="${H-4}" text-anchor="middle">${h}h</text>`).join('');
   g+=bands.map(b=>`<polygon points="${area(b.q,0,4)}" fill="${b.c}" opacity="${b.op??.14}"/><polygon points="${area(b.q,1,3)}" fill="${b.c}" opacity="${(b.op??.14)*2.2}"/>`).join('');
   g+=lines.map(s=>`<path d="${line(s.v)}" fill="none" stroke="${s.c}" stroke-width="${s.w||1.8}" ${s.dash?'stroke-dasharray="5 4"':''}/>`).join('');
-  svg.innerHTML=g+`<line id="cur" y1="${T}" y2="${H-B}" stroke="#9aa6d6" opacity="0"/>`;
+  svg.innerHTML=g+`<line id="cur" y1="${T}" y2="${H-B}" stroke="${COL.mute}" opacity="0"/>`;
   if(!readEl)return;
   const mv=e=>{const r=svg.getBoundingClientRect(),cx=(e.touches?e.touches[0].clientX:e.clientX)-r.left;
    const i=Math.max(0,Math.min(n-1,Math.round((cx-L)/(W-L-R)*(n-1))));const c=svg.querySelector('#cur');c.setAttribute('x1',x(i));c.setAttribute('x2',x(i));c.setAttribute('opacity',1);
@@ -304,7 +344,7 @@ function fcAgg(){
  const lines=fcC==='all'
   ?cuts.map(c=>({n:c,c:CUTC[c],v:cal.map(t=>val(t,c,fcM,fcMet))}))
   :SUBK.filter(k=>fcSel.has(k)&&METOK(fcMet,k)).map(k=>({n:lab(k),c:MOD[k.split('_')[0]][1],v:cal.map(t=>val(t,fcC,k,fcMet)),dash:k.endsWith('quantile')})).filter(s=>s.v.some(v=>v!=null));
- if(fcMet==='mean'&&hasY)lines.push({n:'Ist (SDAC)',c:'#f7e463',v:cal.map(t=>mean(D.actuals?.[t])),w:2.6});
+ if(fcMet==='mean'&&hasY)lines.push({n:'Ist (SDAC)',c:COL.act,v:cal.map(t=>mean(D.actuals?.[t])),w:2.6});
  const unit=fcMet==='cov'?'Anteil':'€/MWh';
  $('#fc-t').textContent=`${fcC==='all'?lab(fcM)+' · alle Cut-offs':fcC} · ${perLabel(fcP,key)}`;
  dayChart($('#fc'),lines,cal,$('#fc-k'),$('#fc-r'),unit,fcMet);
@@ -340,13 +380,13 @@ function dayChart(box,lines,cal,keyEl,readEl,unit,met){
   let lo,hi,st;
   if(met==='cov'){lo=0;hi=1;st=.25;}else{lo=met!=='mean'?0:Math.min(...all);hi=Math.max(...all);st=hi-lo>300?100:hi-lo>120?50:hi-lo>40?20:10;lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;if(hi===lo)hi+=st;}
   const x=i=>n<2?(L+W-R)/2:L+(W-L-R)*i/(n-1),y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
-  let g='';for(let v=lo;v<=hi+1e-9;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#24336f"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${met==='cov'?Math.round(v*100)+'%':Math.round(v)}</text>`;
-  if(met==='cov')g+=`<line x1="${L}" x2="${W-R}" y1="${y(.95)}" y2="${y(.95)}" stroke="#f7e463" stroke-dasharray="3 4"/>`;
+  let g='';for(let v=lo;v<=hi+1e-9;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${COL.grid}"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${met==='cov'?Math.round(v*100)+'%':Math.round(v)}</text>`;
+  if(met==='cov')g+=`<line x1="${L}" x2="${W-R}" y1="${y(.95)}" y2="${y(.95)}" stroke="${COL.warn}" stroke-dasharray="3 4"/>`;
   const every=n>14?(W<420?7:3):1;
   g+=cal.map((t,i)=>i%every===0||i===n-1?`<text x="${x(i)}" y="${H-5}" text-anchor="middle">${n>7?+t.slice(8,10):new Date(t+'T12:00Z').toLocaleDateString('de-DE',{weekday:'short',timeZone:'UTC'})}</text>`:'').join('');
   g+=lines.map(s=>{const d=s.v.map((v,i)=>v==null?'':`${i&&s.v[i-1]!=null?'L':'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
    return `<path d="${d}" fill="none" stroke="${s.c}" stroke-width="${s.w||2}" ${s.dash?'stroke-dasharray="5 4"':''}/>`+s.v.map((v,i)=>v==null?'':`<circle cx="${x(i)}" cy="${y(v)}" r="${n>14?2.5:4}" fill="${s.c}"/>`).join('');}).join('');
-  svg.innerHTML=g+`<line id="cur" y1="${T}" y2="${H-B}" stroke="#9aa6d6" opacity="0"/>`;
+  svg.innerHTML=g+`<line id="cur" y1="${T}" y2="${H-B}" stroke="${COL.mute}" opacity="0"/>`;
   const mv=e=>{const r=svg.getBoundingClientRect(),cx=(e.touches?e.touches[0].clientX:e.clientX)-r.left;
    const i=n<2?0:Math.max(0,Math.min(n-1,Math.round((cx-L)/(W-L-R)*(n-1))));const c=svg.querySelector('#cur');c.setAttribute('x1',x(i));c.setAttribute('x2',x(i));c.setAttribute('opacity',1);
    readEl.innerHTML=`<b>${dm(cal[i])}</b> · `+lines.map(s=>`${esc(s.n)} ${met==='cov'?eur(s.v[i],2):eur(s.v[i])}`).join(' · ')+(met==='cov'?'':' '+unit);};
@@ -360,7 +400,7 @@ function fcDay(){
  $('#fccut').innerHTML=(cuts.length>1?[['all','Alle Cut-offs']]:[]).concat(cuts.map(c=>[c,c])).map(([k,l])=>`<button class="chip" aria-pressed="${k===fcC}" data-fc="${k}">${l}</button>`).join('');
  $('#fcmod').innerHTML=SUBK.map(k=>`<button class="chip" aria-pressed="${fcC==='all'?k===fcM:fcSel.has(k)}" data-fm="${k}" style="${k.endsWith('quantile')?'border-style:dashed':''}">${lab(k)}</button>`).join('');
  const day=new Date(fcT+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});
- const yl=y?[{n:'Ist (SDAC)',c:fcC==='all'?'#ffffff':'#f7e463',v:y,w:2.6}]:[];
+ const yl=y?[{n:'Ist (SDAC)',c:COL.act,v:y,w:2.6}]:[];
  let spec;
  if(fcC==='all'){
   const q=fcM.endsWith('quantile');
@@ -369,7 +409,7 @@ function fcDay(){
   $('#fc-t').textContent=`${lab(fcM)} · Zieltag ${day} · alle Cut-offs`;
  }else{
   const P=F[fcC];const sel=SUBK.filter(k=>fcSel.has(k)&&P[k]);
-  spec={bands:sel.filter(k=>k.endsWith('quantile')).map(k=>({n:lab(k),c:MOD[k.split('_')[0]][1],q:P[k].values,op:.1})),
+  spec={bands:sel.filter(k=>k.endsWith('quantile')).map(k=>({n:lab(k),c:k.startsWith('ensemble')?COL.band:MOD[k.split('_')[0]][1],q:P[k].values,op:.1})),
    lines:sel.map(k=>({n:k.endsWith('quantile')?lab(k)+' Median':lab(k),c:MOD[k.split('_')[0]][1],v:pointOf(k,P[k]),dash:k.endsWith('quantile'),w:k.endsWith('point')?2:1.5})).concat(yl)};
   $('#fc-t').textContent=`${fcC} · Zieltag ${day}`;
  }
@@ -453,13 +493,20 @@ $('#logsel').innerHTML=days.slice().reverse().map(d=>`<optgroup label="${dm(d)}"
 $('#logf').innerHTML=[['all','Alles'],['steps','Schritte'],['prob','Probleme']].map(([k,l])=>`<button class="chip" aria-pressed="${k==='all'}" data-lf="${k}">${l}</button>`).join('');
 const bad=runs.filter(r=>r.day===today&&r.status==='bad').length;
 if(bad)document.querySelector('nav [data-v=runs]').insertAdjacentHTML('beforeend',`<span class="badge">${bad}</span>`);
-dash();runsView();logView();fcView();
+const LOOKS=[['nacht','Nacht (aktuell)'],['hell','A Hell'],['terminal','B Terminal'],['zeitung','C Zeitung']];
+let look='nacht';try{look=localStorage.getItem('look')||'nacht';}catch{}
+function setLook(l){look=l;l==='nacht'?document.documentElement.removeAttribute('data-look'):document.documentElement.setAttribute('data-look',l);
+ try{localStorage.setItem('look',l);}catch{}
+ $('#looks').innerHTML='<span>Designvorschlag</span>'+LOOKS.map(([k,n])=>`<button class="chip" aria-pressed="${k===look}" data-look-btn="${k}">${n}</button>`).join('');
+ applyLook();dash();fcView();}
+setLook(look);runsView();logView();
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 $('#logsel').onchange=logView;$('#logq').oninput=logView;$('#fcsel').onchange=()=>{fcPick[fcP]=$('#fcsel').value;fcView();};$('#gear').onclick=settings;
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText([...$('#log').children].map(d=>d.textContent).join('\n'));$('#copy').textContent='Kopiert';}catch{$('#copy').textContent='Nicht möglich';}setTimeout(()=>$('#copy').textContent='Kopieren',1500);};
 document.addEventListener('click',e=>{
  const rf=e.target.closest('[data-rf]');if(rf)runsView(rf.dataset.rf);
  const l=e.target.closest('[data-lf]');if(l){lf=l.dataset.lf;document.querySelectorAll('[data-lf]').forEach(x=>x.setAttribute('aria-pressed',x===l));logView();}
+ const lb=e.target.closest('[data-look-btn]');if(lb)setLook(lb.dataset.lookBtn);
  const fpb=e.target.closest('[data-fp]');if(fpb){fcP=fpb.dataset.fp;fcView();}
  const fxb=e.target.closest('[data-fx]');if(fxb&&!fxb.disabled){fcMet=fxb.dataset.fx;fcView();}
  const fcb=e.target.closest('[data-fc]');if(fcb){fcC=fcb.dataset.fc;fcView();}
