@@ -21,6 +21,7 @@ Usage (from run_cutoff.ps1):
     python scripts/live/notify.py --cutoff D-3 --test        # test mail and test push
     python scripts/live/notify.py --cutoff D-3 --test-push   # test push only
     python scripts/live/notify.py --cutoff D-3 --dry-run     # print mail and push instead of sending
+    python scripts/live/notify.py --cutoff D-3 --target 2026-12-09 --push-only   # push of an earlier run (real data)
 """
 
 from __future__ import annotations
@@ -72,7 +73,8 @@ def _eur(v) -> str:
 def summary(a, now: datetime | None = None) -> tuple[str, str, dict]:
     """Mail subject and body plus a compact dict for the push message."""
     now = now or datetime.now(BERLIN)
-    target = (now + timedelta(days=LEAD.get(a.cutoff, 1))).date()
+    target = (datetime.strptime(a.target, "%Y-%m-%d").date() if getattr(a, "target", "")
+              else (now + timedelta(days=LEAD.get(a.cutoff, 1))).date())
     out = LIVE / a.cutoff / str(target)
     f = out / ("prefit_log.json" if a.prefit else "run_log.json")
     log = json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
@@ -213,6 +215,8 @@ def main() -> None:
     ap.add_argument("--test", action="store_true", help="send a test mail and a test push")
     ap.add_argument("--test-push", action="store_true", help="send a test push only")
     ap.add_argument("--dry-run", action="store_true", help="print mail and push instead of sending them")
+    ap.add_argument("--target", default="", help="target day YYYY-MM-DD (default: today + lead); to resend an earlier run")
+    ap.add_argument("--push-only", action="store_true", help="send no mail")
     a = ap.parse_args()
     topic, click = env_value("NTFY_TOPIC"), env_value("NTFY_CLICK")
     try:
@@ -229,7 +233,7 @@ def main() -> None:
             print(subject + "\n\n" + body + "\n\nPush: " + (json.dumps(msg, ensure_ascii=False, default=str)
                                                          if want_push or not topic else "keiner (NTFY_LEVEL)"))
             return
-        if not a.test_push:
+        if not (a.test_push or a.push_only):
             try:
                 send_mail(subject, body)
             except Exception as exc:  # noqa: BLE001  (notifications must never break a run)
