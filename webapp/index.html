@@ -6,261 +6,318 @@
 <meta name="theme-color" content="#0b1433">
 <title>DayAhead Monitor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-/* VOICE: calm control room, glanceable in two seconds, numbers first.
-   IDEA: a station departure board for the VM's daily runs (train, forecast, submit).
-   PICTURE: today's timeline with large hanging Berlin times and coloured status rails.
-   COLOUR and TYPE: navy ground in both themes, weather scale (blue, teal, yellow, red) only for status; Red Hat Display/Text.
-   LAYOUT: phone-first single column, sticky header, bottom tab bar, run details in a bottom sheet. */
-:root{color-scheme:dark;--bg:#0b1433;--card:#121d45;--card2:#17245a;--line:#24336f;--ink:#eef1ff;--mute:#9aa6d6;
---ok:#4fc1c6;--warn:#f7e463;--bad:#e8452c;--run:#3b4fd8;--pad:16px}
-:root[data-theme=light]{color-scheme:dark}
+/* VOICE: control room, the verdict readable in two seconds, details one tap away.
+   IDEA: an operations board: one verdict, one tile per cut-off, then drill-down tabs (runs, logs, forecasts).
+   PICTURE: per cut-off tile with a two-stage pipeline (training -> submission) and the forecast curve with its band.
+   COLOUR and TYPE: navy ground; status only in teal/yellow/red/blue from the weather scale; Red Hat Display/Text/Mono.
+   LAYOUT: phone-first column, sticky header, bottom tabs, run details in a bottom sheet; two columns from 760px. */
+:root{color-scheme:dark;--bg:#0b1433;--card:#121d45;--card2:#1a2760;--line:#24336f;--ink:#eef1ff;--mute:#9aa6d6;
+--ok:#4fc1c6;--warn:#f7e463;--bad:#e8452c;--run:#6f82ff;--skip:#5d6aa3;--pad:16px}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip;
--webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;margin:0;line-height:1.1;text-wrap:balance}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ok);outline-offset:2px;border-radius:10px}
-.app{max-width:560px;margin:0 auto;min-height:100dvh;padding:0 0 calc(84px + env(safe-area-inset-bottom))}
+button,select,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--ok);outline-offset:2px;border-radius:8px}
+.app{max-width:980px;margin:0 auto;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);
-padding:calc(env(safe-area-inset-top) + 12px) var(--pad) 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
-header .dot{width:10px;height:10px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 25%,transparent)}
-header b{font-family:"Red Hat Display";font-size:17px}header small{margin-left:auto;color:var(--mute);font-size:13px;white-space:nowrap}
-section{padding:18px var(--pad) 6px}
+padding:calc(env(safe-area-inset-top) + 10px) var(--pad) 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+header b{font:800 17px "Red Hat Display"}header small{color:var(--mute);font-size:13px;white-space:nowrap;margin-left:auto}
+.icon{width:44px;height:44px;display:grid;place-items:center;border-radius:12px}
+svg.i{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+section{padding:18px var(--pad) 4px}
 .view{display:none}.view.on{display:block}
-.hero h1{font-size:clamp(28px,8vw,36px);font-weight:800}
-.hero p{margin:6px 0 0;color:var(--mute)}
-.next{margin-top:16px;background:linear-gradient(135deg,#1c2b70,#141f4e);border:1px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;align-items:center;gap:14px}
-.next .ring{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font:800 15px "Red Hat Display";
-background:conic-gradient(var(--ok) var(--p,40%),#26357a 0)}
-.next .ring span{width:42px;height:42px;border-radius:50%;background:#16224f;display:grid;place-items:center}
-.next small{color:var(--mute);display:block;font-size:13px}.next strong{font-size:17px}
-.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-.chip{border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:14px;color:var(--mute);min-height:36px}
+h2{font-size:20px;font-weight:800;margin:0 0 10px}
+.mute{color:var(--mute)}.sm{font-size:14px}
+/* verdict */
+.verdict{display:flex;gap:14px;align-items:center}
+.big{flex:none;width:60px;height:60px;border-radius:18px;background:var(--c);display:grid;place-items:center;color:#0b1433}
+.big svg{width:34px;height:34px;stroke-width:3}
+.verdict h1{font-size:clamp(24px,6.5vw,34px);font-weight:800}
+.verdict p{margin:4px 0 0;color:var(--mute);font-size:15px}
+/* tiles */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin-top:16px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;cursor:pointer;border-top:4px solid var(--c)}
+.tile .hd{display:flex;align-items:baseline;gap:8px}
+.tile .hd b{font:800 22px "Red Hat Display"}.tile .hd span{color:var(--mute);font-size:14px}
+.tile .hd em{margin-left:auto;font-style:normal;font-weight:700;font-size:14px;color:var(--c);white-space:nowrap}
+.pipe{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.stage{background:var(--card2);border-radius:12px;padding:9px 10px;border-left:3px solid var(--c)}
+.stage small{display:block;color:var(--mute);font-size:12px}.stage strong{font-size:15px}
+.stage .t{font-size:13px;color:var(--mute);white-space:nowrap}
+.nums{display:flex;gap:16px;flex-wrap:wrap}
+.nums div small{display:block;color:var(--mute);font-size:12px}
+.nums div b{font:800 20px "Red Hat Display";white-space:nowrap}.nums div b span{font:500 12px "Red Hat Text";color:var(--mute)}
+.next{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#1c2b70,#141f4e);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:12px}
+.next .cd{font:800 22px "Red Hat Display";white-space:nowrap;min-width:72px}
+.next small{display:block;color:var(--mute);font-size:13px}
+.issues{list-style:none;margin:0;padding:0}
+.issues li{display:flex;gap:10px;padding:11px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);margin-bottom:8px;cursor:pointer;align-items:flex-start}
+.issues li i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--c);margin-top:7px}
+.issues li div{flex:1}.issues li small{color:var(--mute);display:block;font-size:13px}
+/* charts */
+.fig{position:relative;height:220px;margin-top:4px}.fig.tall{height:300px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fig text{fill:var(--mute);font:12px "Red Hat Text"}
+.read{font-size:13px;color:var(--mute);min-height:20px;margin-bottom:4px}.read b{color:var(--ink)}
+.key{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:8px 0}
+.key span::before{content:"";display:inline-block;width:14px;height:3px;background:var(--c);margin-right:6px;vertical-align:middle;border-radius:2px}
+.key span.band::before{height:10px;opacity:.5}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.dash2{display:grid;gap:14px}
+@media(min-width:760px){.dash2{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
+/* runs */
+.day{font:700 14px "Red Hat Text";color:var(--mute);margin:16px 0 6px}
+.run{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 12px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;margin-bottom:6px;cursor:pointer;width:100%;text-align:left}
+.run time{font:800 17px "Red Hat Display"}
+.run small{display:block;color:var(--mute);font-size:13px}
+.run em{font-style:normal;font-size:13px;font-weight:700;color:var(--c);white-space:nowrap;text-align:right}
+.tag{font:700 12px "Red Hat Text";padding:2px 7px;border-radius:6px;background:var(--card2);white-space:nowrap;margin-right:4px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.chip{flex:none;border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:14px;color:var(--mute);min-height:38px}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
-.tl{list-style:none;margin:8px 0 0;padding:0}
-.ev{display:grid;grid-template-columns:62px 14px minmax(0,1fr);gap:0 12px;cursor:pointer}
-.ev time{font:800 20px/1 "Red Hat Display";padding-top:16px;text-align:right;white-space:nowrap}
-.ev time small{display:block;font:500 12px "Red Hat Text";color:var(--mute);margin-top:4px}
-.rail{position:relative}.rail::before{content:"";position:absolute;left:6px;top:0;bottom:0;width:2px;background:var(--line)}
-.ev:first-child .rail::before{top:20px}.ev:last-child .rail::before{bottom:calc(100% - 20px)}
-.rail i{position:absolute;left:0;top:16px;width:14px;height:14px;border-radius:50%;background:var(--c);border:3px solid var(--bg)}
-.ev.pend .rail i{background:var(--bg);border:2px dashed var(--mute)}
-.ev.live .rail i{animation:pulse 1.6s infinite}
-@keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--run) 30%,transparent)}}
-.card{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:14px;padding:12px 14px;margin:8px 0}
-.ev.pend .card{border-left-color:var(--line);background:transparent;border-style:dashed}
-.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.tag{font:700 12px "Red Hat Text";padding:2px 8px;border-radius:6px;background:var(--card2);white-space:nowrap}
-.st{margin-left:auto;font-size:13px;font-weight:700;color:var(--c);white-space:nowrap}
-.card h3{font-size:17px;font-weight:600;margin-top:6px}
-.meta{color:var(--mute);font-size:14px;margin-top:4px}
-.pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.pill{font-size:12px;padding:3px 8px;border-radius:6px;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--ink);white-space:nowrap}
-.pill.no{--c:var(--bad)}
-h2{font-size:20px;font-weight:800;margin:6px 0 10px}
-.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-.grid div{aspect-ratio:1;border-radius:8px;background:var(--c,#1a2659);display:grid;place-items:center;font-size:12px;font-weight:700;color:#0b1433}
-.grid .h{background:none;color:var(--mute);aspect-ratio:auto;font-weight:500}
-.grid .e{color:var(--mute);background:#141e4a}
-.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--mute);font-size:13px;margin:10px 0 4px}
-.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:6px}
-.list .card{cursor:pointer}
-.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;font-size:15px}
-.kv dt{color:var(--mute)}.kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.set{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:8px 0 18px;overflow:hidden}
-.set label{display:flex;align-items:center;gap:12px;padding:13px 14px;min-height:56px;border-top:1px solid var(--line)}
-.set label:first-child{border-top:0}.set label div{flex:1}.set small{display:block;color:var(--mute);font-size:13px}
+/* logs */
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+select,input[type=search]{font-size:16px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px}
+select{flex:1 1 220px}input[type=search]{flex:1 1 160px}
+.btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);font-weight:700}
+.btn.full{display:block;width:100%;background:var(--ink);color:var(--bg);margin-top:10px;border:0}
+.log{background:#070d24;border:1px solid var(--line);border-radius:12px;padding:10px 0;font:13px/1.55 "Red Hat Mono",ui-monospace,monospace;overflow-x:auto;max-height:65dvh;overflow-y:auto}
+.log div{padding:0 12px;white-space:pre}
+.log .s{color:#cfd6ff}.log .s b{color:var(--ok);font-weight:500}
+.log .e{background:color-mix(in srgb,var(--bad) 18%,transparent);color:#ffd2ca}
+.log .w{color:var(--warn)}.log .h{color:var(--mute)}
+.log mark{background:var(--warn);color:#0b1433}
+/* tables */
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+th{color:var(--mute);font-weight:500;text-align:right;padding:6px 4px;border-bottom:1px solid var(--line)}
+td{text-align:right;padding:8px 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+/* sheet */
+.sheet{position:fixed;inset:0;z-index:9;background:rgba(3,6,20,.6);display:none;align-items:flex-end;justify-content:center}
+.sheet.on{display:flex}
+.sheet .in{width:100%;max-width:620px;max-height:88dvh;overflow:auto;background:#101a42;border-radius:22px 22px 0 0;padding:10px var(--pad) calc(24px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.grab{width:40px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 12px}
+.steps{list-style:none;padding:0;margin:8px 0 0;font-size:14px}
+.steps li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:7px 0;border-top:1px solid var(--line)}
+.steps li span{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.steps li small{grid-column:1/-1;color:var(--mute);font-size:12px;margin-top:-4px;overflow-wrap:anywhere}
+.err{background:color-mix(in srgb,var(--bad) 14%,transparent);border:1px solid color-mix(in srgb,var(--bad) 50%,transparent);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px;font-family:"Red Hat Mono",monospace;overflow-wrap:anywhere}
+.set label{display:flex;align-items:center;gap:12px;padding:12px 0;min-height:56px;border-top:1px solid var(--line)}
+.set label div{flex:1}.set small{display:block;color:var(--mute);font-size:13px}
 .sw{appearance:none;flex:none;width:50px;height:30px;border-radius:999px;background:#2a3876;position:relative;cursor:pointer;transition:.2s}
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}
 .sw:checked{background:var(--ok)}.sw:checked::after{left:23px}
-select{font:inherit;font-size:16px;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px}
-.btn{display:block;width:100%;min-height:48px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:700;margin-top:8px}
-.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
-nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#0a1230;border-top:1px solid var(--line);
-display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
-nav button{flex:1;max-width:140px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--mute);min-height:52px;padding-top:6px;position:relative}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#0a1230;border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;max-width:130px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--mute);min-height:52px;padding-top:6px;position:relative}
 nav button[aria-current=page]{color:var(--ink);font-weight:700}
-nav svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-nav .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--bad);color:#fff;font-size:11px;border-radius:999px;padding:0 5px}
-.sheet{position:fixed;inset:0;z-index:9;background:rgba(3,6,20,.6);display:none;align-items:flex-end;justify-content:center}
-.sheet.on{display:flex}
-.sheet .in{width:100%;max-width:560px;max-height:88dvh;overflow:auto;background:#101a42;border-radius:22px 22px 0 0;padding:10px var(--pad) calc(24px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
-.grab{width:40px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 12px}
-.steps{list-style:none;padding:0;margin:8px 0 0;font-size:14px}
-.steps li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:8px;padding:7px 0;border-top:1px solid var(--line)}
-.steps li b{font-weight:500}.steps li span{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
-.steps li i{width:10px;height:10px;border-radius:50%;background:var(--c);margin-top:6px}
-.bar{height:8px;border-radius:9px;background:#22306a;overflow:hidden;margin:6px 0 2px}.bar i{display:block;height:100%;background:var(--c)}
-.err{background:color-mix(in srgb,var(--bad) 14%,transparent);border:1px solid color-mix(in srgb,var(--bad) 50%,transparent);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
-.err code{font-size:13px;overflow-wrap:anywhere}
-.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translate(-50%,-140%);z-index:10;width:min(94vw,520px);
-background:rgba(30,40,80,.96);backdrop-filter:blur(14px);border-radius:18px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;
-box-shadow:0 12px 40px rgba(0,0,0,.45);transition:transform .45s cubic-bezier(.2,.9,.3,1.2)}
-.toast.on{transform:translate(-50%,0)}
-.toast .ic{flex:none;width:38px;height:38px;border-radius:10px;background:var(--c);display:grid;place-items:center;color:#0b1433;font:800 15px "Red Hat Display"}
-.toast small{color:var(--mute);font-size:12px}.toast p{margin:2px 0 0;font-size:14px}
-.note{color:var(--mute);font-size:13px;margin:18px 0 8px}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+nav .badge{position:absolute;top:3px;left:calc(50% + 8px);background:var(--bad);color:#fff;font-size:11px;border-radius:999px;padding:0 5px}
+.note{color:var(--mute);font-size:13px;margin:22px 0 8px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <div class="app">
-<header><span class="dot" id="hdot"></span><b>DayAhead Monitor</b><small id="clock">So 06.12. · 12:04</small></header>
-
+<header><b>DayAhead Monitor</b><small id="stamp"></small>
+<button class="icon" id="gear" aria-label="Benachrichtigungen"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg></button></header>
 <main>
-<div class="view on" id="v-today">
-<section class="hero">
-<h1 id="headline">Beide Abgaben für heute sind raus</h1>
-<p id="sub">D-3 und D-2 mit je 6 Payloads eingereicht. Ein Fehlversuch um 11:00, Wiederholung um 11:15 erfolgreich.</p>
-<div class="next"><div class="ring" style="--p:62%"><span>14h</span></div>
-<div><small>Nächster Lauf</small><strong>02:00 · D-3 Nachttraining</strong><small>Zieltag 10.12. · erste Live-Woche</small></div></div>
-<div class="chips" role="group" aria-label="Filter">
-<button class="chip" aria-pressed="true" data-f="all">Alle</button>
-<button class="chip" aria-pressed="false" data-f="D-3">D-3</button>
-<button class="chip" aria-pressed="false" data-f="D-2">D-2</button>
-<button class="chip" aria-pressed="false" data-f="bad">Nur Probleme</button>
-</div>
+<div class="view on" id="v-dash">
+<section>
+<div class="verdict" id="verdict"></div>
+<div class="tiles" id="tiles"></div>
+<div class="next" id="next"></div>
 </section>
-<section style="padding-top:0"><ol class="tl" id="tl"></ol></section>
+<section class="dash2">
+<div class="card"><h2 id="mini-t">Prognose</h2><div class="key" id="mini-k"></div><div class="fig" id="mini"></div></div>
+<div><h2>Hinweise</h2><ul class="issues" id="issues"></ul></div>
+</section>
+<p class="note" style="padding:0 var(--pad)" id="src"></p>
 </div>
 
-<div class="view" id="v-hist">
-<section>
-<h2>Dezember</h2>
-<div class="grid" id="cal"></div>
-<div class="legend"><span style="--c:var(--ok)">alles ok</span><span style="--c:var(--warn)">mit Rückfall/Wiederholung</span><span style="--c:var(--bad)">nicht eingereicht</span></div>
-<h2 style="margin-top:18px">Letzte Läufe</h2>
-<div class="list" id="hist"></div>
-</section>
-</div>
+<div class="view" id="v-runs"><section>
+<div class="chips" id="runf"></div><div id="runs"></div></section></div>
 
-<div class="view" id="v-set">
-<section>
-<h2>Benachrichtigungen</h2>
-<div class="set">
-<label><div>Training abgeschlossen<small>02:00 D-3, 02:30 D-2</small></div><input class="sw" type="checkbox" checked></label>
-<label><div>Abgabe abgeschlossen<small>mit Anzahl Payloads und Tagesmittel</small></div><input class="sw" type="checkbox" checked></label>
-<label><div>Nur bei Problemen<small>Fehlversuch, Rückfall, Flag, verpasster Cut-off</small></div><input class="sw" type="checkbox"></label>
-<label><div>Warnung, wenn um 11:50 noch nichts eingereicht ist</div><input class="sw" type="checkbox" checked></label>
-<label><div>Nachtruhe<small>Training nachts still, nur Fehler melden</small></div><select><option>23:00–07:00</option><option>aus</option></select></label>
-</div>
-<h2>Cut-offs</h2>
-<div class="set">
-<label><div>D-3 12:00<small>Ensemble, SQRA, NN</small></div><input class="sw" type="checkbox" checked></label>
-<label><div>D-2 12:00<small>Ensemble, SQRA, NN</small></div><input class="sw" type="checkbox" checked></label>
-<label><div>D-1 Cut-offs<small>noch nicht live</small></div><input class="sw" type="checkbox" disabled></label>
-</div>
-<button class="btn" id="demoOk">Test: „Abgabe fertig“ anzeigen</button>
-<button class="btn ghost" id="demoBad">Test: Problem-Meldung anzeigen</button>
-<p class="note">Entwurf mit Beispieldaten aus den echten VM-Logs vom 05. und 06.12.2026; noch nicht mit dem Repo verbunden.</p>
-</section>
-</div>
+<div class="view" id="v-logs"><section>
+<div class="bar"><select id="logsel" aria-label="Lauf"></select><input type="search" id="logq" placeholder="Suchen" aria-label="Log durchsuchen"></div>
+<div class="bar"><div class="chips" id="logf"></div><button class="btn" id="copy">Kopieren</button></div>
+<div class="log" id="log"></div></section></div>
+
+<div class="view" id="v-fc"><section>
+<div class="bar"><select id="fcsel" aria-label="Zieltag"></select></div>
+<div class="card"><h2 id="fc-t"></h2><div class="key" id="fc-k"></div><div class="fig tall" id="fc"></div></div>
+<h2 style="margin-top:18px">Tageswerte</h2><div style="overflow-x:auto"><table id="fctab"></table></div>
+</section></div>
 </main>
-
 <nav>
-<button aria-current="page" data-v="today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Heute</button>
-<button data-v="hist"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Verlauf<span class="badge">1</span></button>
-<button data-v="set"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg>Hinweise</button>
+<button aria-current="page" data-v="dash"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></svg>Übersicht</button>
+<button data-v="runs"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Läufe</button>
+<button data-v="logs"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16M4 10h10M4 15h16M4 20h8"/></svg>Logs</button>
+<button data-v="fc"><svg class="i" viewBox="0 0 24 24"><path d="M3 17l5-6 4 3 6-8 3 4"/></svg>Prognosen</button>
 </nav>
 </div>
-
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="in" id="sheetIn"></div></div>
-<div class="toast" id="toast" role="status"></div>
 
+<script src="data.js"></script>
 <script>
 {
-const C={ok:'var(--ok)',warn:'var(--warn)',bad:'var(--bad)',run:'var(--run)',pend:'var(--line)'};
-const LBL={ok:'fertig',warn:'mit Hinweis',bad:'fehlgeschlagen',run:'läuft',pend:'geplant'};
-const SUBS=['Ensemble Punkt','Ensemble Quantil','SQRA Punkt','SQRA Quantil','NN Punkt','NN Quantil'];
-const runs=[
-{id:'d3t',t:'02:00',cut:'D-3',kind:'Training',target:'09.12.',s:'ok',dur:'16:07',
- meta:'LEAR 3 Fenster 868 s · NN Punkt 47 s · NN Quantil 9 s',
- steps:[['Daten holen (Preise, Gas)','34,6 s'],['Merkmale (427 Tage)','40,9 s'],['LEAR 56/112/364','911,8 s'],['NN Punkt (5 Seeds)','958,7 s'],['NN Quantil (5 Seeds)','967,4 s']]},
-{id:'d2t',t:'02:30',cut:'D-2',kind:'Training',target:'08.12.',s:'warn',dur:'32:47',
- meta:'1 fehlender Kalibriertag nachgerechnet · 136 Konvergenzwarnungen',pills:['Backfill 1 Tag'],
- steps:[['Daten holen','37,9 s'],['Merkmale (426 Tage)','40,3 s'],['Historie: 1 Tag fehlt','40,6 s','warn'],['Backfill fertig','982,9 s'],['LEAR 56/112/364','1918,8 s'],['NN Punkt','1952,1 s'],['NN Quantil','1967,1 s']]},
-{id:'d2a',t:'11:00',cut:'D-2',kind:'Abgabe',target:'08.12.',s:'bad',dur:'2:13',
- meta:'IFS-ENS-Download abgestürzt, nichts eingereicht',pills:['0 von 6'],
- err:'fetch IFS: rc_ens = 3221226505 (0xC0000409, eccodes). live_cutoff exit code 1.',
- steps:[['Preise','30,7 s'],['EXAA (Liefertag 07.12., vollständig)','59,4 s'],['IFS HRES ok, IFS-ENS abgestürzt','125,0 s','bad'],['Gas','133,0 s']]},
-{id:'d2b',t:'11:15',cut:'D-2',kind:'Abgabe',target:'08.12.',s:'ok',dur:'5:52',retry:true,
- meta:'Wiederholung · Puffer bis 12:00: 32 min',subs:6,fc:{sqra:[303.59,283.43],nnp:313.36,nnq:[346.88,261.41]},
- steps:[['Preise','16,8 s'],['EXAA 11:16, vollständig','32,9 s'],['IFS 00 UTC 06.12.','143,7 s'],['Gas','198,2 s'],['Merkmale','201,6 s'],['LEAR (vortrainiert)','343,0 s'],['SQRA','348,5 s'],['NN Punkt + Quantil','351,2 s'],['6 Payloads eingereicht','352,4 s']]},
-{id:'d3a',t:'11:30',cut:'D-3',kind:'Abgabe',target:'09.12.',s:'ok',dur:'2:52',
- meta:'Puffer bis 12:00: 26 min',subs:6,fc:{sqra:[220.27,264.68],nnp:236.39,nnq:[237.9,390.17]},
- steps:[['Preise','33,6 s'],['IFS 00 UTC 06.12.','36,5 s'],['Gas','44,4 s'],['Merkmale (428 Tage)','47,6 s'],['LEAR (vortrainiert)','163,3 s'],['SQRA','168,4 s'],['NN Punkt + Quantil','171,0 s'],['6 Payloads eingereicht','171,8 s']]},
-{id:'d3r',t:'11:45',cut:'D-3',kind:'Wiederholung',target:'09.12.',s:'pend',meta:'übersprungen, Abgabe war schon erfolgreich'},
-{id:'n1',t:'02:00',day:'Mo',cut:'D-3',kind:'Training',target:'10.12.',s:'pend',meta:'erste Prognose der Live-Phase'},
-{id:'n2',t:'02:30',day:'Mo',cut:'D-2',kind:'Training',target:'09.12.',s:'pend',meta:'geplant'}];
-const hist=[['05.12.','D-3','Abgabe','ok','Zieltag 08.12. · 6 von 6 · SQRA 255,4 / NN 286,6'],
-['05.12.','D-3','Training','ok','Zieltag 08.12. · 15:58'],['05.12.','D-2','Probelauf','ok','ohne Einreichung'],
-['04.12.','D-3','Probelauf','ok','Zieltag 07.12. · --no-submit']];
-const cal={1:'ok',2:'ok',3:'ok',4:'ok',5:'ok',6:'warn'};
-const $=s=>document.querySelector(s), esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const eur=v=>v.toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1});
-let filter='all';
+const D=window.DATA||{runs:[],forecasts:{}};
+const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const eur=(v,d=1)=>v==null?'–':Number(v).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const dm=s=>s?`${s.slice(8,10)}.${s.slice(5,7)}.`:'';
+const dur=s=>s==null?'–':s<90?`${Math.round(s)} s`:`${Math.floor(s/60)}:${String(Math.round(s%60)).padStart(2,'0')} min`;
+const ST={ok:['var(--ok)','fertig'],warn:['var(--warn)','mit Hinweis'],bad:['var(--bad)','fehlgeschlagen'],run:['var(--run)','läuft'],skip:['var(--skip)','übersprungen']};
+const KIND={train:'Training',forecast:'Abgabe',test:'Probelauf'};
+const ICON={ok:'<path d="M5 12l5 5 9-11"/>',warn:'<path d="M12 7v6M12 17v.5"/>',bad:'<path d="M7 7l10 10M17 7L7 17"/>'};
+const runs=D.runs.slice().sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time));
+const days=[...new Set(runs.map(r=>r.day))].sort();
+const today=days[days.length-1];
+const todays=runs.filter(r=>r.day===today);
+const SCHED=[['02:00','D-3','Training'],['02:30','D-2','Training'],['11:00','D-2','Abgabe'],['11:15','D-2','Wiederholung'],['11:30','D-3','Abgabe'],['11:45','D-3','Wiederholung']];
 
-function card(r){
- const c=C[r.s];
- const pills=(r.subs?[`${r.subs} von 6 eingereicht`]:[]).concat(r.pills||[]);
- return `<div class="card" style="--c:${c}"><div class="row"><span class="tag">${r.cut}</span><span class="tag">${r.kind}${r.retry?' · 2. Versuch':''}</span>
- <span class="st">${LBL[r.s]}${r.dur?' · '+r.dur:''}</span></div>
- <h3>Zieltag ${r.target}${r.fc?` · SQRA ${eur(r.fc.sqra[0])} €`:''}</h3><div class="meta">${esc(r.meta)}</div>
- ${pills.length?`<div class="pills">${pills.map(p=>`<span class="pill${/^0 /.test(p)?' no':''}">${esc(p)}</span>`).join('')}</div>`:''}</div>`;}
+function stageOf(cut,kind){const l=todays.filter(r=>r.cutoff===cut&&r.kind===kind);
+ return l.find(r=>r.status==='ok'||r.status==='warn')||l[l.length-1];}
+function why(r){if(r.errors?.length)return r.errors[r.errors.length-1];if(r.warnings?.length)return r.warnings.join(' · ');return '';}
 
-function renderToday(){
- const list=runs.filter(r=>filter==='all'||r.cut===filter||(filter==='bad'&&(r.s==='bad'||r.s==='warn')));
- $('#tl').innerHTML=list.map(r=>`<li class="ev ${r.s}" tabindex="0" data-id="${r.id}" style="--c:${C[r.s]}">
- <time>${r.t}${r.day?`<small>${r.day}</small>`:''}</time><div class="rail"><i></i></div>${card(r)}</li>`).join('')||'<p class="meta">Keine Läufe für diesen Filter.</p>';}
+function dash(){
+ const subs=todays.filter(r=>r.kind==='forecast');
+ const cuts=['D-3','D-2'];
+ const done=cuts.filter(c=>stageOf(c,'forecast')?.submitted?.length===6);
+ const fails=todays.filter(r=>r.status==='bad').length;
+ const s=done.length===cuts.length?'ok':'bad';
+ $('#verdict').style.setProperty('--c',ST[s][0]);
+ $('#verdict').innerHTML=`<div class="big" style="--c:${ST[s][0]}"><svg class="i" viewBox="0 0 24 24">${ICON[s]}</svg></div>
+ <div><h1>${done.length===cuts.length?'Alles eingereicht':done.length?'Nur '+done.join(', ')+' eingereicht':'Noch nichts eingereicht'}</h1>
+ <p>${dm(today)}: ${subs.reduce((n,r)=>n+r.submitted.length,0)} von ${cuts.length*6} Payloads${fails?` · ${fails} Fehlversuch${fails>1?'e':''}, ${done.length===cuts.length?'durch Wiederholung behoben':'offen'}`:' · keine Fehler'}</p></div>`;
+ $('#tiles').innerHTML=cuts.map(c=>{
+  const t=stageOf(c,'train'),f=stageOf(c,'forecast');
+  const ok=f?.submitted?.length===6, tc=ok?(todays.some(r=>r.cutoff===c&&r.status==='bad')||t?.status==='warn'?'warn':'ok'):(f?'bad':'skip');
+  const st=(r,lab)=>{const k=r?r.status:'skip';return `<div class="stage" style="--c:${ST[k][0]}"><small>${lab}</small><strong>${r?ST[k][1]:'ausstehend'}</strong>
+   <div class="t">${r?`${r.time} · ${dur(r.duration_s)}${r.kind==='forecast'?` · ${r.submitted.length}/6`:''}`:'–'}</div></div>`;};
+  const csv=D.forecasts[`${c} ${f?.target}`],avg=a=>a&&a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+  const fc=f?.forecast?.sqra!=null?f.forecast:csv&&{sqra:avg(csv.sqra.map(r=>r[2])),nn_point:avg(csv.nn_point),sqra_w95:avg(csv.sqra.map(r=>r[4]-r[0]))};
+  return `<div class="tile" style="--c:${ST[tc][0]}" data-run="${f?.id||t?.id||''}"><div class="hd"><b>${c}</b><span>Zieltag ${dm(f?.target||t?.target)}</span><em>${ok?'eingereicht':'offen'}</em></div>
+  <div class="pipe">${st(t,'Training')}${st(f,'Abgabe')}</div>
+  <div class="nums"><div><small>SQRA-Median</small><b>${eur(fc?.sqra)} <span>€/MWh</span></b></div><div><small>NN Punkt</small><b>${eur(fc?.nn_point)} <span>€/MWh</span></b></div><div><small>95 % Breite</small><b>${eur(fc?.sqra_w95,0)} <span>€</span></b></div></div></div>`;}).join('');
+ // next run, Berlin clock
+ const now=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Berlin'}));const m=now.getHours()*60+now.getMinutes();
+ const mins=SCHED.map(([t])=>{const [h,mm]=t.split(':').map(Number);let d=h*60+mm-m;return d<=0?d+1440:d;});
+ const i=mins.indexOf(Math.min(...mins)),[t,c,kk]=SCHED[i],dd=mins[i];
+ $('#next').innerHTML=`<div class="cd">${dd>=60?Math.floor(dd/60)+' h ':''}${dd%60} min</div><div><small>Nächster Lauf</small><strong>${t} · ${c} ${kk}</strong><small>auf der KIT-VM, Berliner Zeit</small></div>`;
+ // issues
+ const iss=runs.filter(r=>r.status==='bad'||r.status==='warn').reverse().slice(0,4);
+ $('#issues').innerHTML=iss.map(r=>`<li data-run="${r.id}" style="--c:${ST[r.status][0]}"><i></i><div><b>${r.cutoff} ${KIND[r.kind]} ${dm(r.day)} ${r.time}</b> · ${ST[r.status][1]}<small>${esc(why(r)).slice(0,140)}</small></div></li>`).join('')||'<li><div>Keine Hinweise</div></li>';
+ // mini chart: latest D-3 target
+ const k=Object.keys(D.forecasts).filter(x=>x.startsWith('D-3')).sort().pop();
+ if(k){$('#mini-t').textContent=`D-3 · Zieltag ${dm(k.slice(4))}`;chart($('#mini'),D.forecasts[k],$('#mini-k'),true);$('#mini').onclick=()=>{$('#fcsel').value=k;fcView();go('fc');};}
+ $('#stamp').textContent='Stand '+dm(D.generated?.slice(0,10))+' '+(D.generated?.slice(11,16)||'');
+ $('#src').textContent=`Daten aus results/live (VM-Logs und Prognose-CSVs), ${runs.length} Läufe der letzten Tage. Entwurf, noch ohne automatische Aktualisierung.`;
+}
 
-function renderHist(){
- const h=['Mo','Di','Mi','Do','Fr','Sa','So'].map(d=>`<div class="h">${d}</div>`).join('');
- let cells='<div class="h"></div>';for(let d=1;d<=31;d++){const s=cal[d];cells+=`<div class="${s?'':'e'}" style="${s?'--c:'+C[s]:''}">${d}</div>`;}
- $('#cal').innerHTML=h+cells;
- $('#hist').innerHTML=runs.filter(r=>r.s!=='pend').reverse().map(r=>`<div tabindex="0" data-id="${r.id}">${card(r)}</div>`).join('')+
- hist.map(([d,c,k,s,m])=>`<div class="card" style="--c:${C[s]}"><div class="row"><span class="tag">${c}</span><span class="tag">${k}</span><span class="st">${d}</span></div><div class="meta">${esc(m)}</div></div>`).join('');}
+function chart(box,fc,keyEl,mini){
+ const med=fc.ens.length?fc.ens.map(r=>r[2]):fc.sqra.map(r=>r[2]);
+ const band=fc.ens.length?fc.ens:fc.sqra;
+ const series=[['Ensemble-Median','var(--ink)',med],['SQRA-Median','var(--ok)',fc.ens.length?fc.sqra.map(r=>r[2]):null],['NN Punkt','#ff9b7a',fc.nn_point.length?fc.nn_point:null],['Ist','var(--warn)',fc.y_true.some(v=>v!=null)?fc.y_true:null]].filter(s=>s[2]);
+ keyEl.innerHTML=`<span class="band" style="--c:var(--run)">50 / 95 %</span>`+series.map(s=>`<span style="--c:${s[1]}">${s[0]}</span>`).join('');
+ box.innerHTML='<svg></svg>';const svg=box.firstChild;let rd=box.previousElementSibling;if(!mini&&!rd?.classList.contains('read')){rd=document.createElement('div');rd.className='read';box.before(rd);}if(rd&&!mini)rd.textContent='Tippe auf die Kurve für Werte je Viertelstunde';
+ const draw=()=>{const W=box.clientWidth,H=box.clientHeight,L=40,R=8,T=8,B=22,n=med.length;
+  const all=band.flat().concat(...series.map(s=>s[2])).filter(v=>v!=null);
+  let lo=Math.min(...all),hi=Math.max(...all);const st=hi-lo>300?100:50;lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;
+  const x=i=>L+(W-L-R)*i/(n-1),y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
+  const area=(a,b)=>band.map((r,i)=>`${x(i)},${y(r[a])}`).join(' ')+' '+band.map((r,i)=>`${x(i)},${y(r[b])}`).reverse().join(' ');
+  const line=v=>v.map((p,i)=>p==null?'':`${i&&v[i-1]!=null?'L':'M'}${x(i).toFixed(1)},${y(p).toFixed(1)}`).join('');
+  let g='';for(let v=lo;v<=hi;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#24336f"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  const hrs=W<420?[0,6,12,18,24]:[0,3,6,9,12,15,18,21,24];
+  g+=hrs.map(h=>`<text x="${x(Math.min(n-1,h*n/24))}" y="${H-4}" text-anchor="middle">${h}h</text>`).join('');
+  svg.innerHTML=g+`<polygon points="${area(0,4)}" fill="#6f82ff" opacity=".16"/><polygon points="${area(1,3)}" fill="#6f82ff" opacity=".38"/>`+
+   series.map(s=>`<path d="${line(s[2])}" fill="none" stroke="${s[1]}" stroke-width="${s[0].startsWith('Ens')?2.5:1.6}" ${s[0].startsWith('SQRA')?'stroke-dasharray="5 4"':''}/>`).join('')+
+   `<line id="cur" y1="${T}" y2="${H-B}" stroke="var(--mute)" opacity="0"/>`;
+  const mv=e=>{const r=svg.getBoundingClientRect(),cx=(e.touches?e.touches[0].clientX:e.clientX)-r.left;
+   const i=Math.max(0,Math.min(n-1,Math.round((cx-L)/(W-L-R)*(n-1))));const c=svg.querySelector('#cur');c.setAttribute('x1',x(i));c.setAttribute('x2',x(i));c.setAttribute('opacity',1);
+   const hh=String(Math.floor(i/4)).padStart(2,'0')+':'+String(i%4*15).padStart(2,'0');
+   rd.innerHTML=`<b>${hh}</b> · `+series.map(s=>`${s[0].split(' ')[0].replace('-Median','')} ${eur(s[2][i],0)}`).join(' · ')+` · 95 % ${eur(band[i][0],0)}–${eur(band[i][4],0)}`;};
+  if(!mini){svg.onmousemove=mv;svg.ontouchmove=mv;svg.ontouchstart=mv;}};
+ const ro=new ResizeObserver(draw);ro.observe(box);
+}
+
+function runsView(f='all'){
+ const fs=[['all','Alle'],['D-3','D-3'],['D-2','D-2'],['train','Training'],['forecast','Abgabe'],['bad','Probleme']];
+ $('#runf').innerHTML=fs.map(([k,l])=>`<button class="chip" aria-pressed="${k===f}" data-rf="${k}">${l}</button>`).join('');
+ const l=runs.filter(r=>f==='all'||r.cutoff===f||r.kind===f||(f==='bad'&&(r.status==='bad'||r.status==='warn')));
+ const by=[...new Set(l.map(r=>r.day))].sort().reverse();
+ $('#runs').innerHTML=by.map(d=>`<div class="day">${new Date(d+'T12:00').toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'2-digit'})}</div>`+
+  l.filter(r=>r.day===d).reverse().map(r=>`<button class="run" data-run="${r.id}" style="--c:${ST[r.status][0]}"><time>${r.time}</time>
+  <div><span class="tag">${r.cutoff}</span><span class="tag">${KIND[r.kind]}</span><small>Zieltag ${dm(r.target)}${r.skipped?' · war bereits eingereicht':r.kind==='forecast'?` · ${r.submitted.length}/6 eingereicht`:''}</small></div>
+  <em>${ST[r.status][1]}<small>${dur(r.duration_s)}</small></em></button>`).join('')).join('')||'<p class="mute">Keine Läufe.</p>';
+}
 
 function openRun(id){
  const r=runs.find(x=>x.id===id);if(!r)return;
- const c=C[r.s];
- let fc='';
- if(r.fc){const max=400;fc=`<h2 style="margin-top:18px">Prognose Tagesmittel</h2>
- ${[['SQRA-Median',r.fc.sqra[0],r.fc.sqra[1]],['NN Punkt',r.fc.nnp],['NN Quantil-Median',r.fc.nnq[0],r.fc.nnq[1]]].map(([n,v,w])=>`
- <div style="margin:10px 0"><div class="row"><span>${n}</span><span class="st" style="--c:var(--ink)">${eur(v)} €/MWh</span></div>
- <div class="bar" style="--c:var(--ok)"><i style="width:${Math.min(100,v/max*100)}%"></i></div>${w?`<small class="meta">95-%-Breite ${eur(w)} €/MWh</small>`:''}</div>`).join('')}`;}
- const subs=r.subs?`<h2 style="margin-top:18px">Einreichungen</h2><dl class="kv">${SUBS.map(s=>`<dt>${s}</dt><dd style="color:var(--ok)">angenommen</dd>`).join('')}</dl>`:'';
- const steps=r.steps?`<h2 style="margin-top:18px">Schritte</h2><ul class="steps">${r.steps.map(([n,t,s])=>`<li style="--c:${C[s||'ok']}"><i></i><b>${esc(n)}</b><span>${t}</span></li>`).join('')}</ul>`:'';
- $('#sheetIn').innerHTML=`<div class="grab"></div><div class="row"><span class="tag">${r.cut}</span><span class="tag">${r.kind}</span><span class="st" style="--c:${c}">${LBL[r.s]}</span></div>
- <h2 style="font-size:26px;margin-top:10px">${r.t} · Zieltag ${r.target}</h2><p class="meta">${esc(r.meta)}${r.dur?' · Laufzeit '+r.dur:''}</p>
- ${r.err?`<div class="err"><b>Fehler</b><br><code>${esc(r.err)}</code></div>`:''}${fc}${subs}${steps}
- <button class="btn ghost" id="closeSheet" style="margin-top:18px">Schließen</button>`;
- $('#sheet').classList.add('on');$('#closeSheet').focus({preventScroll:true});$('#sheetIn').scrollTop=0;}
+ const fc=r.forecast;
+ const rows=fc?[['SQRA-Median',fc.sqra,fc.sqra_w95],['NN Punkt',fc.nn_point,null],['NN Quantil-Median',fc.nn_q,fc.nn_w95]]:[];
+ const info=s=>Object.entries(s).filter(([k])=>!['step','t_s'].includes(k)).map(([k,v])=>`${k}=${Array.isArray(v)?v.join('/'):v}`).join(', ');
+ $('#sheetIn').innerHTML=`<div class="grab"></div><span class="tag">${r.cutoff}</span><span class="tag">${KIND[r.kind]}</span><span class="tag" style="color:${ST[r.status][0]}">${ST[r.status][1]}</span>
+ <h2 style="font-size:26px;margin-top:10px">${dm(r.day)} ${r.time} · Zieltag ${dm(r.target)}</h2>
+ <p class="mute sm">Laufzeit ${dur(r.duration_s)} · Exit-Code ${r.exit_code??'–'} · Tests ${r.tests?`${r.tests.passed} ok${r.tests.failed?', '+r.tests.failed+' fehlgeschlagen':''}`:'–'}${r.kind==='forecast'?` · ${r.submitted.length}/6 eingereicht`:''}</p>
+ ${r.errors?.length?`<div class="err">${r.errors.map(esc).join('<br>')}</div>`:''}
+ ${r.warnings?.length?`<div class="err" style="border-color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent)">${r.warnings.map(esc).join('<br>')}</div>`:''}
+ ${rows.length?`<table><tr><th>Modell</th><th>Ø €/MWh</th><th>95 % Breite</th></tr>${rows.map(([n,v,w])=>`<tr><td>${n}</td><td>${eur(v)}</td><td>${eur(w)}</td></tr>`).join('')}</table>`:''}
+ ${r.submitted?.length?`<p class="sm mute" style="margin:10px 0 0">Eingereicht: ${r.submitted.map(esc).join(', ')}</p>`:''}
+ <h2 style="margin-top:16px;font-size:17px">Schritte</h2><ul class="steps">${r.steps.map(s=>`<li><b style="font-weight:500">${esc(s.step)}</b><span>${eur(s.t_s)} s</span><small>${esc(info(s))}</small></li>`).join('')}</ul>
+ <button class="btn full" id="toLog">Log öffnen</button><button class="btn" style="width:100%;margin-top:8px" id="closeSheet">Schließen</button>`;
+ $('#sheet').classList.add('on');$('#sheetIn').scrollTop=0;
+ $('#toLog').onclick=()=>{$('#sheet').classList.remove('on');$('#logsel').value=id;logView();go('logs');};
+}
 
-function toast(ok){
- const t=$('#toast');
- t.style.setProperty('--c',ok?C.ok:C.bad);
- t.innerHTML=ok?`<div class="ic">✓</div><div><small>DayAhead · jetzt</small><p><b>D-3 Abgabe fertig</b> · Zieltag 09.12.<br>6 von 6 eingereicht · SQRA 220,3 € · NN 236,4 €</p></div>`
- :`<div class="ic">!</div><div><small>DayAhead · jetzt</small><p><b>D-2 Abgabe fehlgeschlagen</b> · 11:00<br>IFS-ENS-Download abgestürzt. Wiederholung um 11:15.</p></div>`;
- t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),4500);}
+let lf='all';
+function logView(){
+ const r=runs.find(x=>x.id===$('#logsel').value);if(!r)return;
+ const q=$('#logq').value.trim().toLowerCase();
+ const cls=l=>/^\[\s*[\d.]+s\]/.test(l)?'s':/Traceback|Error|incomplete|stop\.$|exit code [1-9]|failed|WARNING/.test(l)?'e':/warn|skip|fehlend/i.test(l)?'w':/^(Berlin time|code version|\d+ passed|FLAGS|live_cutoff exit)/.test(l)?'h':'';
+ let ls=r.log.map(l=>[l,cls(l)]);
+ if(lf==='steps')ls=ls.filter(x=>x[1]==='s'||x[1]==='e'||x[1]==='h');if(lf==='prob')ls=ls.filter(x=>x[1]==='e'||x[1]==='w');
+ if(q)ls=ls.filter(x=>x[0].toLowerCase().includes(q));
+ $('#log').innerHTML=ls.map(([l,c])=>{let h=esc(l);if(c==='s')h=h.replace(/^(\[\s*[\d.]+s\])/,'<b>$1</b>');
+  if(q)h=h.replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),m=>`<mark>${m}</mark>`);return `<div class="${c}">${h||' '}</div>`;}).join('')||'<div class="h">Keine Zeilen.</div>';
+}
 
-document.querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>{
- filter=b.dataset.f;document.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===b));renderToday();}));
-document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
- document.querySelectorAll('nav button').forEach(x=>x.removeAttribute('aria-current'));b.setAttribute('aria-current','page');
- document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));window.scrollTo(0,0);
- if(b.dataset.v==='hist')b.querySelector('.badge')?.remove();}));
+function fcView(){
+ const k=$('#fcsel').value,fc=D.forecasts[k];if(!fc)return;
+ $('#fc-t').textContent=`${k.slice(0,3)} · Zieltag ${new Date(k.slice(4)+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})}`;
+ chart($('#fc'),fc,$('#fc-k'),false);
+ const st=v=>{v=v.filter(x=>x!=null);return v.length?[v.reduce((a,b)=>a+b,0)/v.length,Math.min(...v),Math.max(...v)]:null;};
+ const rows=[['Ensemble',fc.ens.map(r=>r[2]),fc.ens],['SQRA',fc.sqra.map(r=>r[2]),fc.sqra],['NN Punkt',fc.nn_point,null],['Ist',fc.y_true,null]];
+ $('#fctab').innerHTML='<tr><th>Modell</th><th>Ø</th><th>Min</th><th>Max</th><th>Ø 95 %</th></tr>'+rows.map(([n,v,b])=>{const s=st(v);if(!s)return'';
+  const w=b&&b.length?b.reduce((a,r)=>a+r[4]-r[0],0)/b.length:null;return `<tr><td>${n}</td><td>${eur(s[0])}</td><td>${eur(s[1],0)}</td><td>${eur(s[2],0)}</td><td>${eur(w,0)}</td></tr>`;}).join('');
+}
+
+function go(v){document.querySelectorAll('nav button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+ document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));window.scrollTo(0,0);}
+
+function settings(){
+ $('#sheetIn').innerHTML=`<div class="grab"></div><h2>Benachrichtigungen</h2><div class="set">
+ ${[['Training abgeschlossen','02:00 D-3, 02:30 D-2',1],['Abgabe abgeschlossen','mit Payloads und Tagesmittel',1],['Nur bei Problemen','Fehlversuch, Rückfall, Flag',0],['Warnung 11:50','wenn ein Cut-off noch nicht eingereicht ist',1],['Nachtruhe 23–07 Uhr','nachts nur Fehler',1]]
+  .map(([t,s,c])=>`<label><div>${t}<small>${s}</small></div><input class="sw" type="checkbox" ${c?'checked':''}></label>`).join('')}</div>
+ <p class="note">Der Versand der Push-Nachrichten wird im nächsten Schritt angebunden.</p><button class="btn" style="width:100%" id="closeSheet">Schließen</button>`;
+ $('#sheet').classList.add('on');}
+
+// init
+$('#logsel').innerHTML=days.slice().reverse().map(d=>`<optgroup label="${dm(d)}">${runs.filter(r=>r.day===d).reverse().map(r=>`<option value="${r.id}">${r.time} ${r.cutoff} ${KIND[r.kind]} · ${ST[r.status][1]}</option>`).join('')}</optgroup>`).join('');
+$('#logf').innerHTML=[['all','Alles'],['steps','Schritte'],['prob','Probleme']].map(([k,l])=>`<button class="chip" aria-pressed="${k==='all'}" data-lf="${k}">${l}</button>`).join('');
+$('#fcsel').innerHTML=Object.keys(D.forecasts).sort((a,b)=>b.slice(4).localeCompare(a.slice(4))||a.localeCompare(b)).map(k=>`<option value="${k}">${k.slice(0,3)} · Zieltag ${dm(k.slice(4))}</option>`).join('');
+const bad=runs.filter(r=>r.day===today&&r.status==='bad').length;
+if(bad)document.querySelector('nav [data-v=runs]').insertAdjacentHTML('beforeend',`<span class="badge">${bad}</span>`);
+dash();runsView();logView();fcView();
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
+$('#logsel').onchange=logView;$('#logq').oninput=logView;$('#fcsel').onchange=fcView;$('#gear').onclick=settings;
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText([...$('#log').children].map(d=>d.textContent).join('\n'));$('#copy').textContent='Kopiert';}catch{$('#copy').textContent='Nicht möglich';}setTimeout(()=>$('#copy').textContent='Kopieren',1500);};
 document.addEventListener('click',e=>{
- const ev=e.target.closest('[data-id]');if(ev&&!e.target.closest('.sheet'))openRun(ev.dataset.id);
+ const rf=e.target.closest('[data-rf]');if(rf)runsView(rf.dataset.rf);
+ const l=e.target.closest('[data-lf]');if(l){lf=l.dataset.lf;document.querySelectorAll('[data-lf]').forEach(x=>x.setAttribute('aria-pressed',x===l));logView();}
+ const r=e.target.closest('[data-run]');if(r&&r.dataset.run&&!e.target.closest('.sheet'))openRun(r.dataset.run);
  if(e.target.id==='closeSheet'||e.target.id==='sheet')$('#sheet').classList.remove('on');});
-document.addEventListener('keydown',e=>{
- if(e.key==='Escape')$('#sheet').classList.remove('on');
- const ev=e.target.closest?.('[data-id]');if(ev&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openRun(ev.dataset.id);}});
-$('#demoOk').addEventListener('click',()=>toast(true));
-$('#demoBad').addEventListener('click',()=>toast(false));
-renderToday();renderHist();
-setTimeout(()=>toast(true),900);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#sheet').classList.remove('on');});
 }
 </script>
 </body>
