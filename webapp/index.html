@@ -527,8 +527,8 @@ $('#logf').innerHTML=[['all','Alles'],['steps','Schritte'],['prob','Probleme']].
 const bad=runs.filter(r=>r.day===today&&r.status==='bad').length;
 if(bad)document.querySelector('nav [data-v=runs]').insertAdjacentHTML('beforeend',`<span class="badge">${bad}</span>`);
 const LOOKS=[['hell','Hell'],['zeitung','Zeitung'],['kit','KIT'],['apple','Apple']];
-let look='hell';try{look=localStorage.getItem('look')||'hell';}catch{}
-if(!LOOKS.some(x=>x[0]===look))look='hell';
+let look='apple';try{look=localStorage.getItem('look')||'apple';}catch{}
+if(!LOOKS.some(x=>x[0]===look))look='apple';
 function setLook(l){look=l;document.documentElement.setAttribute('data-look',l);
  try{localStorage.setItem('look',l);}catch{}
  $('#looks').innerHTML='<span>Designvorschlag</span>'+LOOKS.map(([k,n])=>`<button class="chip" aria-pressed="${k===look}" data-look-btn="${k}">${n}</button>`).join('');
