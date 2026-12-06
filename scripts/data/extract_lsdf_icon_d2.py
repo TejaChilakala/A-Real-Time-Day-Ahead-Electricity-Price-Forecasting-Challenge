@@ -61,7 +61,9 @@ OUT = REPO / "data" / "training" / "lsdf_icon_d2"
 WEIGHTS = REPO / "data" / "training" / "regions" / "icon_d2_region_weights.csv.gz"
 GRID_UUID = "c6b12daa91ad64045b26c1b6452a2a20"
 N_CELLS = 542040
-FIRST_DAY = "2026-06-19"   # from here all ICON-D2 runs are in the LSDF
+FIRST_DAY = "2026-06-19"
+VERBOSE = False            # per-variable timing (set by --probe)
+SKIP_COVERAGE = False   # from here all ICON-D2 runs are in the LSDF
 
 
 @dataclass(frozen=True)
@@ -284,7 +286,13 @@ def process_run(root: str, kind_name: str, day: str, hour: str, overwrite: bool 
     leads = leads_for(hour)
     data, problems, fmts, grids = {}, [], set(), set()
     for var in kind.variables:
-        data[var], p, fmt, grid = read_variable(zip_for(folder, kind, hour, var), stamp, leads)
+        tv = time.time()
+        zp = zip_for(folder, kind, hour, var)
+        data[var], p, fmt, grid = read_variable(zp, stamp, leads)
+        if VERBOSE:
+            n_msg = sum(len(v) for v in data[var].values())
+            print(f"    {kind.name} {day:%Y-%m-%d} {hour} {var:9s}: {fmt}, {len(data[var])} leads, {n_msg} fields, "
+                  f"{time.time() - tv:5.1f} s", flush=True)
         problems += p
         fmts.add(fmt)
         grids.add(grid)
@@ -385,6 +393,9 @@ def probe(root: Path) -> None:
     """One det and one EPS run with timing, plus a look at a `_new` folder; writes outputs as usual."""
     import importlib
 
+    global VERBOSE
+    VERBOSE = True
+
     for mod in ("eccodes", "scipy", "pyarrow"):
         m = importlib.import_module(mod)
         print(f"{mod} {getattr(m, '__version__', 'ok')}")
@@ -403,7 +414,8 @@ def probe(root: Path) -> None:
         js = next((last / f for f in files if f.endswith(".zip.json")), None)
         if js:
             print(f"  {js.name}: {js.read_text()[:600]}")
-    coverage(root)
+    if not SKIP_COVERAGE:
+        coverage(root)
     readme = root / "README.txt"
     if readme.exists():
         print(f"README.txt: {readme.read_text(errors='replace')[:1500]}")
@@ -441,6 +453,7 @@ def main() -> None:
     ap.add_argument("--kinds", default="det,eps")
     ap.add_argument("--jobs", type=int, default=1, help="VM is shared: at most 2")
     ap.add_argument("--probe", action="store_true")
+    ap.add_argument("--skip-coverage", action="store_true", help="probe without the coverage listing")
     ap.add_argument("--coverage", action="store_true", help="only list run coverage per hour (fast)")
     ap.add_argument("--overwrite", action="store_true")
     args = ap.parse_args()
@@ -449,6 +462,8 @@ def main() -> None:
         coverage(root)
         return
     if args.probe:
+        global SKIP_COVERAGE
+        SKIP_COVERAGE = args.skip_coverage
         probe(root)
         return
     end = pd.Timestamp(args.end) if args.end else pd.Timestamp.now().normalize() - pd.Timedelta(days=1)
