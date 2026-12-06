@@ -146,8 +146,11 @@ nav .badge{position:absolute;top:3px;left:calc(50% + 8px);background:var(--bad);
 
 <div class="view" id="v-fc"><section>
 <div class="bar"><select id="fcsel" aria-label="Zieltag"></select></div>
-<div class="card"><h2 id="fc-t"></h2><div class="key" id="fc-k"></div><div class="fig tall" id="fc"></div></div>
-<h2 style="margin-top:18px">Tageswerte</h2><div style="overflow-x:auto"><table id="fctab"></table></div>
+<div class="chips" id="fccut" style="margin-bottom:8px"></div>
+<div class="chips" id="fcmod" style="margin-bottom:12px"></div>
+<div class="card"><h2 id="fc-t"></h2><div class="key" id="fc-k"></div><div class="read" id="fc-r"></div><div class="fig tall" id="fc"></div></div>
+<h2 style="margin-top:18px" id="fctab-t"></h2><div style="overflow-x:auto"><table id="fctab"></table></div>
+<p class="note" id="fc-n"></p>
 </section></div>
 </main>
 <nav>
@@ -195,8 +198,8 @@ function dash(){
   const ok=f?.submitted?.length===6, tc=ok?(todays.some(r=>r.cutoff===c&&r.status==='bad')||t?.status==='warn'?'warn':'ok'):(f?'bad':'skip');
   const st=(r,lab)=>{const k=r?r.status:'skip';return `<div class="stage" style="--c:${ST[k][0]}"><small>${lab}</small><strong>${r?ST[k][1]:'ausstehend'}</strong>
    <div class="t">${r?`${r.time} · ${dur(r.duration_s)}${r.kind==='forecast'?` · ${r.submitted.length}/6`:''}`:'–'}</div></div>`;};
-  const csv=D.forecasts[`${c} ${f?.target}`],avg=a=>a&&a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
-  const fc=f?.forecast?.sqra!=null?f.forecast:csv&&{sqra:avg(csv.sqra.map(r=>r[2])),nn_point:avg(csv.nn_point),sqra_w95:avg(csv.sqra.map(r=>r[4]-r[0]))};
+  const P=D.forecasts[f?.target]?.[c];
+  const fc=f?.forecast?.sqra!=null?f.forecast:P&&{sqra:mean(P.sqra_point?.values),nn_point:mean(P.nn_point?.values),sqra_w95:mean(P.sqra_quantile?.values.map(r=>r[4]-r[0]))};
   return `<div class="tile" style="--c:${ST[tc][0]}" data-run="${f?.id||t?.id||''}"><div class="hd"><b>${c}</b><span>Zieltag ${dm(f?.target||t?.target)}</span><em>${ok?'eingereicht':'offen'}</em></div>
   <div class="pipe">${st(t,'Training')}${st(f,'Abgabe')}</div>
   <div class="nums"><div><small>SQRA-Median</small><b>${eur(fc?.sqra)} <span>€/MWh</span></b></div><div><small>NN Punkt</small><b>${eur(fc?.nn_point)} <span>€/MWh</span></b></div><div><small>95 % Breite</small><b>${eur(fc?.sqra_w95,0)} <span>€</span></b></div></div></div>`;}).join('');
@@ -209,36 +212,98 @@ function dash(){
  const iss=runs.filter(r=>r.status==='bad'||r.status==='warn').reverse().slice(0,4);
  $('#issues').innerHTML=iss.map(r=>`<li data-run="${r.id}" style="--c:${ST[r.status][0]}"><i></i><div><b>${r.cutoff} ${KIND[r.kind]} ${dm(r.day)} ${r.time}</b> · ${ST[r.status][1]}<small>${esc(why(r)).slice(0,140)}</small></div></li>`).join('')||'<li><div>Keine Hinweise</div></li>';
  // mini chart: latest D-3 target
- const k=Object.keys(D.forecasts).filter(x=>x.startsWith('D-3')).sort().pop();
- if(k){$('#mini-t').textContent=`D-3 · Zieltag ${dm(k.slice(4))}`;chart($('#mini'),D.forecasts[k],$('#mini-k'),true);$('#mini').onclick=()=>{$('#fcsel').value=k;fcView();go('fc');};}
+ const k=stageOf('D-3','forecast')?.target||Object.keys(D.forecasts).filter(t=>D.forecasts[t]['D-3']).sort().pop(),P=D.forecasts[k]?.['D-3'];
+ if(P){$('#mini-t').textContent=`D-3 · Zieltag ${dm(k)}`;
+  chart($('#mini'),{bands:P.ensemble_quantile?[{n:'Ensemble 50/95 %',c:'#6f82ff',q:P.ensemble_quantile.values,op:.16}]:[],
+   lines:['ensemble','sqra','nn'].filter(m=>P[m+'_point']).map(m=>({n:MOD[m][0]+' Punkt',c:MOD[m][1],v:P[m+'_point'].values,w:m==='ensemble'?2.4:1.5}))},$('#mini-k'),null);
+  $('#mini').onclick=()=>{$('#fcsel').value=k;fcC='D-3';fcView();go('fc');};}
  $('#stamp').textContent='Stand '+dm(D.generated?.slice(0,10))+' '+(D.generated?.slice(11,16)||'');
- $('#src').textContent=`Daten aus results/live (VM-Logs und Prognose-CSVs), ${runs.length} Läufe der letzten Tage. Entwurf, noch ohne automatische Aktualisierung.`;
+ $('#src').textContent=`Daten aus results/live (VM-Logs und eingereichte Payloads), ${runs.length} Läufe der letzten Tage. Entwurf, noch ohne automatische Aktualisierung.`;
 }
 
-function chart(box,fc,keyEl,mini){
- const med=fc.ens.length?fc.ens.map(r=>r[2]):fc.sqra.map(r=>r[2]);
- const band=fc.ens.length?fc.ens:fc.sqra;
- const series=[['Ensemble-Median','var(--ink)',med],['SQRA-Median','var(--ok)',fc.ens.length?fc.sqra.map(r=>r[2]):null],['NN Punkt','#ff9b7a',fc.nn_point.length?fc.nn_point:null],['Ist','var(--warn)',fc.y_true.some(v=>v!=null)?fc.y_true:null]].filter(s=>s[2]);
- keyEl.innerHTML=`<span class="band" style="--c:var(--run)">50 / 95 %</span>`+series.map(s=>`<span style="--c:${s[1]}">${s[0]}</span>`).join('');
- box.innerHTML='<svg></svg>';const svg=box.firstChild;let rd=box.previousElementSibling;if(!mini&&!rd?.classList.contains('read')){rd=document.createElement('div');rd.className='read';box.before(rd);}if(rd&&!mini)rd.textContent='Tippe auf die Kurve für Werte je Viertelstunde';
- const draw=()=>{const W=box.clientWidth,H=box.clientHeight,L=40,R=8,T=8,B=22,n=med.length;
-  const all=band.flat().concat(...series.map(s=>s[2])).filter(v=>v!=null);
-  let lo=Math.min(...all),hi=Math.max(...all);const st=hi-lo>300?100:50;lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;
+const MOD={ensemble:['Ensemble','#eef1ff'],sqra:['SQRA','#4fc1c6'],nn:['NN','#ff9b7a']};
+const CUTC={'D-3':'#6f82ff','D-2':'#4fc1c6','D-1':'#f7e463'};
+const CUTS=['D-3','D-2','D-1'];
+const SUBK=['ensemble_point','ensemble_quantile','sqra_point','sqra_quantile','nn_point','nn_quantile'];
+const QL=D.quantiles||[0.025,0.25,0.5,0.75,0.975];
+const lab=k=>{const [m,t]=k.split('_');return `${MOD[m][0]} ${t==='point'?'Punkt':'Quantil'}`;};
+const mean=a=>{a=(a||[]).filter(v=>v!=null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null;};
+const pointOf=(k,p)=>k.endsWith('_point')?p.values:p.values.map(r=>r[2]);
+function score(k,p,y){ // RMSE (point) or mean pinball over quantiles (quantile), per day; null without actuals
+ if(!y||y.length!==p.values.length)return null;
+ if(k.endsWith('_point'))return Math.sqrt(mean(p.values.map((v,i)=>(y[i]-v)**2)));
+ return mean(p.values.map((r,i)=>mean(r.map((f,j)=>{const e=y[i]-f;return Math.max(QL[j]*e,(QL[j]-1)*e);}))));}
+function cover(p,y,a,b){return y&&y.length===p.values.length?mean(p.values.map((r,i)=>y[i]>=r[a]&&y[i]<=r[b]?1:0)):null;}
+
+function chart(box,spec,keyEl,readEl){
+ const {lines,bands}=spec;
+ keyEl.innerHTML=bands.map(b=>`<span class="band" style="--c:${b.c}">${esc(b.n)}</span>`).join('')+lines.map(s=>`<span style="--c:${s.c}">${esc(s.n)}</span>`).join('');
+ box.innerHTML='<svg></svg>';const svg=box.firstChild;
+ if(readEl)readEl.textContent='Tippe auf die Kurve für Werte je Viertelstunde';
+ const n=Math.max(1,...lines.map(s=>s.v.length),...bands.map(b=>b.q.length));
+ const draw=()=>{const W=box.clientWidth,H=box.clientHeight,L=40,R=8,T=8,B=22;
+  const all=bands.flatMap(b=>b.q.flatMap(r=>[r[0],r[4]])).concat(lines.flatMap(s=>s.v)).filter(v=>v!=null);
+  if(!all.length){svg.innerHTML='';return;}
+  let lo=Math.min(...all),hi=Math.max(...all);const st=hi-lo>300?100:50;lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;if(hi===lo)hi+=st;
   const x=i=>L+(W-L-R)*i/(n-1),y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
-  const area=(a,b)=>band.map((r,i)=>`${x(i)},${y(r[a])}`).join(' ')+' '+band.map((r,i)=>`${x(i)},${y(r[b])}`).reverse().join(' ');
+  const area=(q,a,b)=>q.map((r,i)=>`${x(i)},${y(r[a])}`).join(' ')+' '+q.map((r,i)=>`${x(i)},${y(r[b])}`).reverse().join(' ');
   const line=v=>v.map((p,i)=>p==null?'':`${i&&v[i-1]!=null?'L':'M'}${x(i).toFixed(1)},${y(p).toFixed(1)}`).join('');
   let g='';for(let v=lo;v<=hi;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#24336f"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
-  const hrs=W<420?[0,6,12,18,24]:[0,3,6,9,12,15,18,21,24];
-  g+=hrs.map(h=>`<text x="${x(Math.min(n-1,h*n/24))}" y="${H-4}" text-anchor="middle">${h}h</text>`).join('');
-  svg.innerHTML=g+`<polygon points="${area(0,4)}" fill="#6f82ff" opacity=".16"/><polygon points="${area(1,3)}" fill="#6f82ff" opacity=".38"/>`+
-   series.map(s=>`<path d="${line(s[2])}" fill="none" stroke="${s[1]}" stroke-width="${s[0].startsWith('Ens')?2.5:1.6}" ${s[0].startsWith('SQRA')?'stroke-dasharray="5 4"':''}/>`).join('')+
-   `<line id="cur" y1="${T}" y2="${H-B}" stroke="var(--mute)" opacity="0"/>`;
+  g+=(W<420?[0,6,12,18,24]:[0,3,6,9,12,15,18,21,24]).map(h=>`<text x="${x(Math.min(n-1,h*n/24))}" y="${H-4}" text-anchor="middle">${h}h</text>`).join('');
+  g+=bands.map(b=>`<polygon points="${area(b.q,0,4)}" fill="${b.c}" opacity="${b.op??.14}"/><polygon points="${area(b.q,1,3)}" fill="${b.c}" opacity="${(b.op??.14)*2.2}"/>`).join('');
+  g+=lines.map(s=>`<path d="${line(s.v)}" fill="none" stroke="${s.c}" stroke-width="${s.w||1.8}" ${s.dash?'stroke-dasharray="5 4"':''}/>`).join('');
+  svg.innerHTML=g+`<line id="cur" y1="${T}" y2="${H-B}" stroke="#9aa6d6" opacity="0"/>`;
+  if(!readEl)return;
   const mv=e=>{const r=svg.getBoundingClientRect(),cx=(e.touches?e.touches[0].clientX:e.clientX)-r.left;
    const i=Math.max(0,Math.min(n-1,Math.round((cx-L)/(W-L-R)*(n-1))));const c=svg.querySelector('#cur');c.setAttribute('x1',x(i));c.setAttribute('x2',x(i));c.setAttribute('opacity',1);
    const hh=String(Math.floor(i/4)).padStart(2,'0')+':'+String(i%4*15).padStart(2,'0');
-   rd.innerHTML=`<b>${hh}</b> · `+series.map(s=>`${s[0].split(' ')[0].replace('-Median','')} ${eur(s[2][i],0)}`).join(' · ')+` · 95 % ${eur(band[i][0],0)}–${eur(band[i][4],0)}`;};
-  if(!mini){svg.onmousemove=mv;svg.ontouchmove=mv;svg.ontouchstart=mv;}};
- const ro=new ResizeObserver(draw);ro.observe(box);
+   readEl.innerHTML=`<b>${hh}</b> · `+lines.map(s=>`${esc(s.n)} ${eur(s.v[i],0)}`).join(' · ')+bands.map(b=>` · ${esc(b.n)} ${eur(b.q[i]?.[0],0)}–${eur(b.q[i]?.[4],0)}`).join('');};
+  svg.onmousemove=mv;svg.ontouchmove=mv;svg.ontouchstart=mv;};
+ if(box._ro)box._ro.disconnect();box._ro=new ResizeObserver(draw);box._ro.observe(box);
+}
+
+let fcT=null,fcC='all',fcSel=new Set(['ensemble_point','sqra_point','nn_point','ensemble_quantile']),fcM='ensemble_point';
+function fcView(){
+ fcT=$('#fcsel').value;const F=D.forecasts[fcT]||{},y=D.actuals?.[fcT],cuts=CUTS.filter(c=>F[c]);
+ if((fcC==='all'&&cuts.length<2)||(fcC!=='all'&&!F[fcC]))fcC=cuts.length>1?'all':cuts[0];
+ $('#fccut').innerHTML=(cuts.length>1?[['all','Alle Cut-offs']]:[]).concat(cuts.map(c=>[c,c])).map(([k,l])=>`<button class="chip" aria-pressed="${k===fcC}" data-fc="${k}">${l}</button>`).join('');
+ $('#fcmod').innerHTML=SUBK.map(k=>`<button class="chip" aria-pressed="${fcC==='all'?k===fcM:fcSel.has(k)}" data-fm="${k}" style="${k.endsWith('quantile')?'border-style:dashed':''}">${lab(k)}</button>`).join('');
+ const day=new Date(fcT+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});
+ const yl=y?[{n:'Ist (SDAC)',c:fcC==='all'?'#ffffff':'#f7e463',v:y,w:2.6}]:[];
+ let spec;
+ if(fcC==='all'){
+  const q=fcM.endsWith('quantile');
+  spec={bands:q?cuts.map(c=>({n:`${c} 95 %`,c:CUTC[c],q:F[c][fcM]?.values||[],op:.08})):[],
+   lines:cuts.filter(c=>F[c][fcM]).map(c=>({n:c+(q?' Median':''),c:CUTC[c],v:pointOf(fcM,F[c][fcM]),w:c===cuts[cuts.length-1]?2.4:1.6})).concat(yl)};
+  $('#fc-t').textContent=`${lab(fcM)} · Zieltag ${day} · alle Cut-offs`;
+ }else{
+  const P=F[fcC];const sel=SUBK.filter(k=>fcSel.has(k)&&P[k]);
+  spec={bands:sel.filter(k=>k.endsWith('quantile')).map(k=>({n:lab(k),c:MOD[k.split('_')[0]][1],q:P[k].values,op:.1})),
+   lines:sel.map(k=>({n:k.endsWith('quantile')?lab(k)+' Median':lab(k),c:MOD[k.split('_')[0]][1],v:pointOf(k,P[k]),dash:k.endsWith('quantile'),w:k.endsWith('point')?2:1.5})).concat(yl)};
+  $('#fc-t').textContent=`${fcC} · Zieltag ${day}`;
+ }
+ chart($('#fc'),spec,$('#fc-k'),$('#fc-r'));
+ // table
+ const sc=(k,p)=>score(k,p,y), fmtS=k=>k.endsWith('point')?'RMSE':'Pinball';
+ if(fcC==='all'){
+  $('#fctab-t').textContent=y?'Fehler je Cut-off (kleiner ist besser)':'Tagesmittel je Cut-off (€/MWh)';
+  $('#fctab').innerHTML=`<tr><th>Modell</th>${cuts.map(c=>`<th>${c}</th>`).join('')}<th>${y?'Δ Fehler':'Ø |Revision|'}</th></tr>`+SUBK.map(k=>{
+   const v=cuts.map(c=>F[c][k]?(y?sc(k,F[c][k]):mean(pointOf(k,F[c][k]))):null);
+   const a=cuts.find(c=>F[c][k]),b=[...cuts].reverse().find(c=>F[c][k]);
+   let d='–';
+   if(y&&v[0]!=null&&v[v.length-1]!=null&&cuts.length>1){const p=(v[v.length-1]-v[0])/v[0]*100;d=`<span style="color:${p<0?'var(--ok)':'var(--bad)'}">${p>0?'+':''}${eur(p)} %</span>`;}
+   else if(!y&&a&&b&&a!==b){const pa=pointOf(k,F[a][k]),pb=pointOf(k,F[b][k]);d=eur(mean(pa.map((x,i)=>Math.abs(pb[i]-x))))+' €';}
+   return `<tr${k===fcM?' style="background:var(--card2)"':''}><td>${lab(k)}${y?` <small class="mute">${fmtS(k)}</small>`:''}</td>${v.map(x=>`<td>${eur(x)}</td>`).join('')}<td>${d}</td></tr>`;}).join('');
+  $('#fc-n').textContent=y?'Δ Fehler: Änderung vom frühesten zum spätesten Cut-off; negativ heißt, die spätere Prognose ist besser. Ein Tag ist eine Stichprobe von n = 1, Aussagen erst über viele Tage.'
+   :`Ist-Preise für ${dm(fcT)} liegen noch nicht in data/training (SDAC wird am Vortag gegen 13 Uhr veröffentlicht und beim nächsten VM-Lauf geholt). Bis dahin zeigt die letzte Spalte, wie stark die Prognose zwischen den Cut-offs revidiert wurde (mittlere absolute Änderung je Viertelstunde).`;
+ }else{
+  const P=F[fcC];
+  $('#fctab-t').textContent=`Alle 6 Einreichungen ${fcC}`;
+  $('#fctab').innerHTML=`<tr><th>Modell</th><th>Ø</th><th>Min</th><th>Max</th><th>Ø 95 %</th>${y?'<th>Fehler</th><th>Abd. 50/95</th>':''}</tr>`+SUBK.map(k=>{const p=P[k];if(!p)return `<tr><td>${lab(k)}</td><td colspan="${y?6:4}" class="mute">fehlt</td></tr>`;
+   const v=pointOf(k,p),q=k.endsWith('quantile');
+   return `<tr><td>${lab(k)}${p.sent?'':' <small style="color:var(--warn)">nicht eingereicht</small>'}</td><td>${eur(mean(v))}</td><td>${eur(Math.min(...v),0)}</td><td>${eur(Math.max(...v),0)}</td><td>${q?eur(mean(p.values.map(r=>r[4]-r[0])),0):'–'}</td>${y?`<td>${eur(sc(k,p))} <small class="mute">${fmtS(k)}</small></td><td>${q?`${eur(cover(p,y,1,3),2)} / ${eur(cover(p,y,0,4),2)}`:'–'}</td>`:''}</tr>`;}).join('');
+  $('#fc-n').textContent=`Quelle: die Payloads, wie sie an die Arena gingen (payload_*.json in results/live/${fcC}/${fcT}). Punkt = Challenge 2, Quantil = Challenge 8 mit den Quantilen ${QL.join(', ')}.`+(y?'':' Fehler und Abdeckung erscheinen, sobald Ist-Preise vorliegen.');
+ }
 }
 
 function runsView(f='all'){
@@ -282,16 +347,6 @@ function logView(){
   if(q)h=h.replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),m=>`<mark>${m}</mark>`);return `<div class="${c}">${h||' '}</div>`;}).join('')||'<div class="h">Keine Zeilen.</div>';
 }
 
-function fcView(){
- const k=$('#fcsel').value,fc=D.forecasts[k];if(!fc)return;
- $('#fc-t').textContent=`${k.slice(0,3)} · Zieltag ${new Date(k.slice(4)+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'})}`;
- chart($('#fc'),fc,$('#fc-k'),false);
- const st=v=>{v=v.filter(x=>x!=null);return v.length?[v.reduce((a,b)=>a+b,0)/v.length,Math.min(...v),Math.max(...v)]:null;};
- const rows=[['Ensemble',fc.ens.map(r=>r[2]),fc.ens],['SQRA',fc.sqra.map(r=>r[2]),fc.sqra],['NN Punkt',fc.nn_point,null],['Ist',fc.y_true,null]];
- $('#fctab').innerHTML='<tr><th>Modell</th><th>Ø</th><th>Min</th><th>Max</th><th>Ø 95 %</th></tr>'+rows.map(([n,v,b])=>{const s=st(v);if(!s)return'';
-  const w=b&&b.length?b.reduce((a,r)=>a+r[4]-r[0],0)/b.length:null;return `<tr><td>${n}</td><td>${eur(s[0])}</td><td>${eur(s[1],0)}</td><td>${eur(s[2],0)}</td><td>${eur(w,0)}</td></tr>`;}).join('');
-}
-
 function go(v){document.querySelectorAll('nav button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));window.scrollTo(0,0);}
 
@@ -305,7 +360,7 @@ function settings(){
 // init
 $('#logsel').innerHTML=days.slice().reverse().map(d=>`<optgroup label="${dm(d)}">${runs.filter(r=>r.day===d).reverse().map(r=>`<option value="${r.id}">${r.time} ${r.cutoff} ${KIND[r.kind]} · ${ST[r.status][1]}</option>`).join('')}</optgroup>`).join('');
 $('#logf').innerHTML=[['all','Alles'],['steps','Schritte'],['prob','Probleme']].map(([k,l])=>`<button class="chip" aria-pressed="${k==='all'}" data-lf="${k}">${l}</button>`).join('');
-$('#fcsel').innerHTML=Object.keys(D.forecasts).sort((a,b)=>b.slice(4).localeCompare(a.slice(4))||a.localeCompare(b)).map(k=>`<option value="${k}">${k.slice(0,3)} · Zieltag ${dm(k.slice(4))}</option>`).join('');
+$('#fcsel').innerHTML=Object.keys(D.forecasts).sort().reverse().map(t=>`<option value="${t}">Zieltag ${dm(t)} · ${CUTS.filter(c=>D.forecasts[t][c]).join(', ')}</option>`).join('');
 const bad=runs.filter(r=>r.day===today&&r.status==='bad').length;
 if(bad)document.querySelector('nav [data-v=runs]').insertAdjacentHTML('beforeend',`<span class="badge">${bad}</span>`);
 dash();runsView();logView();fcView();
@@ -315,6 +370,8 @@ $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText([...$('#log
 document.addEventListener('click',e=>{
  const rf=e.target.closest('[data-rf]');if(rf)runsView(rf.dataset.rf);
  const l=e.target.closest('[data-lf]');if(l){lf=l.dataset.lf;document.querySelectorAll('[data-lf]').forEach(x=>x.setAttribute('aria-pressed',x===l));logView();}
+ const fcb=e.target.closest('[data-fc]');if(fcb){fcC=fcb.dataset.fc;fcView();}
+ const fmb=e.target.closest('[data-fm]');if(fmb){const k=fmb.dataset.fm;if(fcC==='all')fcM=k;else{fcSel.has(k)?fcSel.delete(k):fcSel.add(k);}fcView();}
  const r=e.target.closest('[data-run]');if(r&&r.dataset.run&&!e.target.closest('.sheet'))openRun(r.dataset.run);
  if(e.target.id==='closeSheet'||e.target.id==='sheet')$('#sheet').classList.remove('on');});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#sheet').classList.remove('on');});

@@ -130,18 +130,36 @@ def parse_run(f: Path) -> dict | None:
             "submitted": subs, "skipped": len(skipped), "flags": flags, "warnings": warn, "errors": errors[-5:], "forecast": fc, "log": lines}
 
 
-def read_forecast(folder: Path) -> dict | None:
-    def rows(name):
-        f = folder / name
-        return list(csv.DictReader(f.open(encoding="utf-8"))) if f.exists() else []
-    sq, ens, nnp = rows("sqra_forecast.csv"), rows("ensemble_forecast.csv"), rows("nn_point_forecast.csv")
-    if not (sq or ens or nnp):
-        return None
-    qs = ["q0.025", "q0.250", "q0.500", "q0.750", "q0.975"]
-    r1 = lambda v: round(float(v), 1) if v not in ("", None) else None
-    return {"sqra": [[r1(r[q]) for q in qs] for r in sq], "ens": [[r1(r[q]) for q in qs] for r in ens],
-            "nn_point": [r1(r["y_pred"]) for r in nnp],
-            "y_true": [r1(r.get("y_true")) for r in (sq or ens)]}
+MODELS = ("ensemble", "sqra", "nn")
+SDAC = REPO / "data" / "training" / "entsoe" / "day_ahead_prices_DE_LU_sdac.csv"
+
+
+def read_payloads(folder: Path) -> dict | None:
+    """The six payloads of one cut-off and target exactly as built for the Arena (physical MTU order).
+
+    point: challenge 2, one value per MTU; quantile: challenge 8, rows of the Arena quantiles (ascending).
+    `sent` is True when a submitted_<model>_<kind>.json receipt exists."""
+    out = {}
+    for m in MODELS:
+        for kind in ("point", "quantile"):
+            f = folder / f"payload_{m}_{kind}.json"
+            if f.exists():
+                p = json.loads(f.read_text(encoding="utf-8"))
+                out[f"{m}_{kind}"] = {"values": p["values"], "sent": (folder / f"submitted_{m}_{kind}.json").exists()}
+    return out or None
+
+
+def read_actuals(targets: set[str]) -> dict:
+    """Realised SDAC prices (DE-LU, 15 min) for the given delivery days, from data/training (VM fetch)."""
+    if not SDAC.exists():
+        return {}
+    acts: dict[str, list[float]] = {}
+    with SDAC.open(encoding="utf-8") as fh:
+        for r in csv.DictReader(fh):
+            d = r["timestamp_berlin"][:10]
+            if d in targets and r["resolution_min"] == "15":
+                acts.setdefault(d, []).append(round(float(r["price_eur_mwh"]), 2))
+    return acts
 
 
 def main() -> None:
@@ -152,15 +170,17 @@ def main() -> None:
     if runs:
         last = max(date.fromisoformat(r["day"]) for r in runs)
         runs = [r for r in runs if date.fromisoformat(r["day"]) > last - timedelta(days=a.days)]
-    forecasts = {}
+    forecasts: dict[str, dict] = {}  # target -> cut-off -> payloads
     for cut in ("D-3", "D-2", "D-1"):
         for folder in sorted((LIVE / cut).glob("20*")):
-            if (fc := read_forecast(folder)):
-                forecasts[f"{cut} {folder.name}"] = fc
-    data = {"generated": datetime.now().isoformat(timespec="minutes"), "runs": runs, "forecasts": forecasts}
+            if (pl := read_payloads(folder)):
+                forecasts.setdefault(folder.name, {})[cut] = pl
+    actuals = read_actuals(set(forecasts))
+    data = {"generated": datetime.now().isoformat(timespec="minutes"), "runs": runs, "forecasts": forecasts,
+            "actuals": actuals, "quantiles": [0.025, 0.25, 0.5, 0.75, 0.975]}
     OUT.write_text("window.DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n",
                    encoding="utf-8")
-    print(f"wrote {OUT.relative_to(REPO)}: {len(runs)} runs, {len(forecasts)} forecasts, "
+    print(f"wrote {OUT.relative_to(REPO)}: {len(runs)} runs, {len(forecasts)} target days, {len(actuals)} with actuals, "
           f"{OUT.stat().st_size / 1024:.0f} KB")
 
 
