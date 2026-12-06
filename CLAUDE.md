@@ -282,6 +282,20 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   misst Erstveröffentlichung und Revisionen der Wochenlast (VO 543/2013 Art. 6.1.c: freitags, Revision bei wesentlicher Änderung).
   Erst nach >= 1 Woche Log entscheiden, ob die Wochenlast in die Modelle darf.
 
+## D-1 (Bau ab 05.12., Branch `claude/d-1`)
+
+- Teja 06.12.: D-1 07:00, 08:00, 09:00 mit ICON-D2 (+ EPS) aus dem LSDF und ENTSO-E-Wochenlast (Wochenlast-Logger
+  läuft seit 05.12.; Revisionen/Erstveröffentlichung noch nicht ausgewertet). Schnee gestrichen (05.12.).
+- LSDF (Inspektion 05.12., `scripts/data/inspect_lsdf.py`): Ordner `JJJJMMTT_HH` (ab 17.11.2026 auch `_new`), je Modell
+  und Variable eine ZIP mit 49 `.grib2.bz2` (Vorlauf 0–48 h), Ikosaedergitter (uuid c6b12daa…, 542 040 Zellen, ICON-D2 = EPS).
+  Ordnerzählung: 09 UTC 478 Tage (ab 27.07.2025), 06 UTC 388, 00/03 UTC 153 (ab ca. 19.06.2026); Lücken noch ungeprüft (`--coverage`).
+- Extraktion auf der VM (Worktree `dayahead-d1`, `scripts/live/extract_lsdf.ps1` -> `scripts/data/extract_lsdf_icon_d2.py`):
+  Regionsmittel je Lauf nach `data/training/lsdf_icon_d2/{det,eps}/`, Gewichte `data/training/regions/icon_d2_region_weights.csv.gz`
+  (Offshore: Zellen im 5-km-Umkreis der Parks).
+- Eiser live (Code gelesen 06.12.): SQRA aus LEAR d56 c1/c5/c25, ICON-D2 06 UTC live, Training auf 09-UTC-Historie (Laufmix);
+  nur u/v 10 m + Strahlung direkt/diffus; ERA5 nur im Backtest (lange Fenster). DWD Open Data liegt jetzt unter
+  `/weather/nwp/v1/m/<modell>/p/<VAR>/r/<lauf>/...`; der alte Pfad in `pipeline/operational/config.py` liefert 404.
+
 ## Auswertung
 
 - Aufteilung (entschieden 02.12.): Training ab 04.10.2025 rollierend (nur Daten bis Cut-off, max. 364 Tage);
