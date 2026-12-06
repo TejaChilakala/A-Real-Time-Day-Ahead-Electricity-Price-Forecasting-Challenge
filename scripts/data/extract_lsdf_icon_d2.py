@@ -243,6 +243,42 @@ def append_manifest(rows: list[dict]) -> None:
 
 
 # ----------------------------------------------------------------------------- probe
+def _ranges(days: list) -> str:
+    """Compact 'a..b' ranges of consecutive dates."""
+    if not days:
+        return "-"
+    days = sorted(days)
+    out, start, prev = [], days[0], days[0]
+    for d in days[1:]:
+        if (d - prev).days > 1:
+            out.append((start, prev))
+            start = d
+        prev = d
+    out.append((start, prev))
+    return ", ".join(f"{a:%Y-%m-%d}" if a == b else f"{a:%Y-%m-%d}..{b:%Y-%m-%d}" for a, b in out)
+
+
+def coverage(root: Path) -> None:
+    """Per run hour: days whose folder (plain or _new) holds every ZIP needed for det / eps."""
+    t0 = time.time()
+    folders = [p for p in root.iterdir() if re.fullmatch(r"\d{8}_\d{2}(_new)?", p.name)]
+    ok: dict = {(k, h): set() for k in KINDS for h in [f"{i:02d}" for i in range(0, 24, 3)]}
+    for f in folders:
+        day, hour = pd.Timestamp(f.name[:8]), f.name[9:11]
+        names = {p.name for p in f.iterdir()}
+        for k, kind in KINDS.items():
+            if all(f"{kind.model}__{hour}__{v}.zip" in names for v in kind.variables):
+                ok[(k, hour)].add(day)
+    print(f"\n=== Coverage (folders with all ZIPs; listed {len(folders)} folders in {time.time() - t0:.0f} s) ===")
+    for (k, hour), days in sorted(ok.items()):
+        if not days:
+            continue
+        span = pd.date_range(min(days), max(days))
+        missing = [d for d in span if d not in days]
+        print(f"{k} {hour} UTC: {len(days)} days, {min(days):%Y-%m-%d}..{max(days):%Y-%m-%d}, "
+              f"missing {len(missing)}: {_ranges(missing)[:400]}")
+
+
 def probe(root: Path) -> None:
     """One det and one EPS run with timing, plus a look at a `_new` folder; writes outputs as usual."""
     import importlib
@@ -265,6 +301,7 @@ def probe(root: Path) -> None:
         js = next((last / f for f in files if f.endswith(".zip.json")), None)
         if js:
             print(f"  {js.name}: {js.read_text()[:600]}")
+    coverage(root)
     readme = root / "README.txt"
     if readme.exists():
         print(f"README.txt: {readme.read_text(errors='replace')[:1500]}")
@@ -288,9 +325,13 @@ def main() -> None:
     ap.add_argument("--kinds", default="det,eps")
     ap.add_argument("--jobs", type=int, default=1, help="VM is shared: at most 2")
     ap.add_argument("--probe", action="store_true")
+    ap.add_argument("--coverage", action="store_true", help="only list run coverage per hour (fast)")
     ap.add_argument("--overwrite", action="store_true")
     args = ap.parse_args()
     root = Path(args.root)
+    if args.coverage:
+        coverage(root)
+        return
     if args.probe:
         probe(root)
         return
