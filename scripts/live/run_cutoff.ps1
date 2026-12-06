@@ -123,7 +123,7 @@ if (-not $NoGit) {
     }
 } else { $Pushed = $null }
 
-# 5. e-mail summary (SMTP settings in .env; a failure here never affects the run)
+# 5. e-mail summary and ntfy push (settings in .env; a failure here never affects the run)
 $NotifyArgs = @("scripts\live\notify.py", "--cutoff", $Cutoff, "--exit-code", $RunCode, "--log", $Log,
                 "--code", $Head, "--pushed", "$Pushed")
 if ($Prefit) { $NotifyArgs += "--prefit" }
