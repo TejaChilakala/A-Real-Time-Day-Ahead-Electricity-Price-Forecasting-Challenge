@@ -1,0 +1,67 @@
+{
+ "steps": [
+  {
+   "step": "start",
+   "t_s": 0.0,
+   "cutoff": "D-3",
+   "run_date": "2026-12-06",
+   "target": "2026-12-09",
+   "jobs": 2
+  },
+  {
+   "step": "fetch (prefit)",
+   "t_s": 34.6,
+   "prices": 0,
+   "gas_final": 0,
+   "gas_preliminary": 0
+  },
+  {
+   "step": "features",
+   "t_s": 40.9,
+   "n_days": 427
+  },
+  {
+   "step": "history",
+   "t_s": 41.3,
+   "calib_days": 60,
+   "missing": 0
+  },
+  {
+   "step": "prefit LEAR",
+   "t_s": 911.8,
+   "windows": [
+    56,
+    112,
+    364
+   ],
+   "seconds": 868.2
+  },
+  {
+   "step": "prefit NN point",
+   "t_s": 958.7,
+   "seconds": 46.9,
+   "best_epochs": [
+    9,
+    10,
+    18,
+    19,
+    20
+   ],
+   "n_train_rows": 34944
+  },
+  {
+   "step": "prefit NN quantile",
+   "t_s": 967.4,
+   "seconds": 8.7,
+   "best_epochs": [
+    1,
+    1,
+    2,
+    1,
+    1
+   ],
+   "n_train_rows": 34944
+  }
+ ],
+ "flags": []
+}
