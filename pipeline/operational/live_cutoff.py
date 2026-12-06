@@ -111,6 +111,21 @@ def _py(script: str, *args: str) -> int:
     return subprocess.call([sys.executable, str(REPO / "scripts" / "data" / script), *args], cwd=REPO)
 
 
+def fetch_weather(script: str, start: str, end: str, log: Log, serial: tuple[str, ...]) -> int:
+    """Run a weather download; on a non-zero exit code retry once single-threaded and flag it.
+    Reason (06.12.2026): the IFS-ENS download crashed natively (0xC0000409, eccodes in 12 threads) in 2 of 3 runs
+    on the VM; the serial run worked (728 s for 1 800 fields). Returns the exit code of the last attempt."""
+    rc = _py(script, "--start", start, "--end", end)
+    if rc == 0:
+        return 0
+    log.flags.append(f"{script} exit code {rc} (0x{rc & 0xFFFFFFFF:08X}); retried single-threaded")
+    rc = _py(script, "--start", start, "--end", end, *serial)
+    log.step("weather retry", script=script, returncode=rc)
+    if rc:
+        log.flags.append(f"{script} single-threaded retry failed, exit code {rc}")
+    return rc
+
+
 def fetch_exaa(run: pd.Timestamp, log: Log) -> None:
     """EXAA prices up to delivery day R+1 (auction 10:15 on R); logs the fetch time and the completeness of R+1,
     so the ENTSO-E publication time of EXAA (not measured so far) is documented by the live runs."""
@@ -138,8 +153,9 @@ def fetch(run: pd.Timestamp, log: Log, cutoff: str = "D-3") -> None:
         fetch_exaa(run, log)
     runs = sorted(p.name[:8] for p in (fb.DATA / "ifs_oper" / "0p25").glob("20*/*") if (p / "manifest.json").exists())
     start = min((pd.Timestamp(runs[-1]) + pd.Timedelta(days=1)) if runs else run, run).strftime("%Y-%m-%d")
-    rc1 = _py("fetch_ifs_google.py", "--start", start, "--end", r)
-    rc2 = _py("fetch_ifs_ens_google.py", "--start", start, "--end", r)
+    rc1 = fetch_weather("fetch_ifs_google.py", start, r, log, serial=("--workers", "1"))
+    rc2 = fetch_weather("fetch_ifs_ens_google.py", start, r, log,
+                        serial=("--runs-parallel", "1", "--fields-parallel", "1"))
     log.step("fetch IFS", start=start, end=r, rc_oper=rc1, rc_ens=rc2)
     # Gas day index (variable 18): final history, then the running preliminary values (gas day R-1 ends 06:00).
     rc3 = _py("fetch_the_gas.py")
