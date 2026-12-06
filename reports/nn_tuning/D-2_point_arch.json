@@ -1,0 +1,111 @@
+{
+ "rules": "D-2 point NN: day-level architectures vs the slot MLP (experiment, list and rule fixed 06.12.2026 before any run;\nTeja: \"erst ein Tages-MLP, dann ein BiLSTM, erstmal nur Punkt D-2, Merkmale alles gleich\").\n\nQuestion: the slot MLP forecasts each of the 96 quarter-hours separately (it sees only its own slot plus daily\naggregates). Does a network that sees and forecasts the whole delivery day jointly reduce the error, in particular\nthe profile errors (NN amplitude 0.78, shape 18-26 % of the MSE, reports/d2_error_anatomy/)?\n\nBase (frozen) = live point configuration of D-2 (reports/nn_tuning/D-2_point.json live_config: round-2 P4 + gas).\nVariants (only Config.arch changes; same 42 input columns, scaling, MSE loss, 28-day hold-out with early stopping,\nrefit, bias shift, dropout 0.1, weight decay 1e-3, Adam 1e-3, 5 seeds; pipeline/nn/model.py):\n  DM  arch=\"day\"     day MLP: shared slot encoder 42 -> 16 (ReLU), concatenated 96 x 16 -> 128 (ReLU, dropout) -> 96\n  BL  arch=\"bilstm\"  BiLSTM over MTU 1..96, 64 units per direction, linear head 128 -> 1 per slot\n  Sizes (DAY_ENC 16, DAY_HIDDEN 128, LSTM_HIDDEN 64, DAY_BATCH 16 days) fixed before any run, not tuned.\n\nSets (as round 4): tune 01.09.-31.10.2026 (n = 61), check November (n = 30), summer 05.06.-31.08.2026 (n = 88).\nAll three were used for earlier D-2 decisions: every number is in-sample; the live test from 10.12.2026 is the only\nindependent test.\nCriterion: RMSE per day (mean over days).\nRule (as round 4, point): eligible if tune gain >= 2 %, check gain >= -2 % and summer gain >= -2 %.\nIf both are eligible, the one with the larger tune gain. Eligible does not mean live: a switch of the live model needs\nTeja's explicit decision (deviates from the decision of 02.12.2026: MLP, LSTM only as fallback).\nTests vs base on daily MSE: GW two-sided, Holm over the 2 variants per set.\nDiagnostics (descriptive, d2_error_anatomy.day_frame): MSE shares level / amplitude / shape, median ratio of the\nintraday standard deviation forecast / actual (amplitude, 1 = right), median daily correlation (shape).\nBase: re-run on the current feature cache with `run --only base,DM,BL` (results/nn_backtest/D-2/point/arch/base);\nif that run is absent for a period, the round-4 base is used (results/nn_backtest/D-2/point/round4/base, identical\nconfig and 42 inputs, slot-MLP code path unchanged, but possibly an older feature cache). evaluate checks that base and\nvariants have identical actual prices and warns otherwise (a changed feature cache is not detected beyond that).\nVariant runs: results/nn_backtest/D-2/point/arch/<V>/{autumn,summer}. Output: reports/nn_tuning/D-2_point_arch.json\nThe decision needs both periods; with autumn only (tune + check) it is reported as pending.",
+ "base_config": {
+  "target": "level",
+  "weight_decay": 0.001,
+  "loss": "mse",
+  "bias_shift": true,
+  "dropout": 0.1,
+  "dwind": true,
+  "gas": "level"
+ },
+ "variants": {
+  "base": {},
+  "DM": {
+   "arch": "day"
+  },
+  "BL": {
+   "arch": "bilstm"
+  }
+ },
+ "fit_s_median": {
+  "base": 1.32,
+  "DM": 1.32,
+  "BL": 18.34
+ },
+ "periods": [
+  "autumn"
+ ],
+ "base_runs": {
+  "autumn": "point/arch/base/autumn"
+ },
+ "tune": {
+  "base": {
+   "n_days": 61,
+   "rmse_daily_mean": 35.591,
+   "gain_vs_base": 0.0,
+   "share_level": 0.484,
+   "share_amplitude": 0.282,
+   "share_shape": 0.234,
+   "amplitude_ratio_median": 0.899,
+   "shape_corr_median": 0.948
+  },
+  "DM": {
+   "n_days": 61,
+   "rmse_daily_mean": 38.559,
+   "gain_vs_base": -0.0834,
+   "share_level": 0.482,
+   "share_amplitude": 0.249,
+   "share_shape": 0.269,
+   "amplitude_ratio_median": 0.88,
+   "shape_corr_median": 0.933,
+   "gw_two_sided_p": 0.1147,
+   "gw_holm_p": 0.2295
+  },
+  "BL": {
+   "n_days": 61,
+   "rmse_daily_mean": 35.858,
+   "gain_vs_base": -0.0075,
+   "share_level": 0.414,
+   "share_amplitude": 0.316,
+   "share_shape": 0.27,
+   "amplitude_ratio_median": 0.808,
+   "shape_corr_median": 0.933,
+   "gw_two_sided_p": 1.0,
+   "gw_holm_p": 1.0
+  }
+ },
+ "check": {
+  "base": {
+   "n_days": 30,
+   "rmse_daily_mean": 39.318,
+   "gain_vs_base": 0.0,
+   "share_level": 0.635,
+   "share_amplitude": 0.164,
+   "share_shape": 0.201,
+   "amplitude_ratio_median": 0.932,
+   "shape_corr_median": 0.897
+  },
+  "DM": {
+   "n_days": 30,
+   "rmse_daily_mean": 39.115,
+   "gain_vs_base": 0.0052,
+   "share_level": 0.596,
+   "share_amplitude": 0.169,
+   "share_shape": 0.235,
+   "amplitude_ratio_median": 0.874,
+   "shape_corr_median": 0.889,
+   "gw_two_sided_p": 0.3377,
+   "gw_holm_p": 0.6755
+  },
+  "BL": {
+   "n_days": 30,
+   "rmse_daily_mean": 38.648,
+   "gain_vs_base": 0.017,
+   "share_level": 0.605,
+   "share_amplitude": 0.196,
+   "share_shape": 0.199,
+   "amplitude_ratio_median": 0.901,
+   "shape_corr_median": 0.897,
+   "gw_two_sided_p": 1.0,
+   "gw_holm_p": 1.0
+  }
+ },
+ "decision": {
+  "status": "pending: rule needs tune, check and summer",
+  "sets_done": [
+   "tune",
+   "check"
+  ]
+ }
+}
