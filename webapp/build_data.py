@@ -17,6 +17,7 @@ import json
 import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 REPO = Path(__file__).resolve().parents[1]
 LIVE = REPO / "results" / "live"
@@ -176,7 +177,7 @@ def main() -> None:
             if (pl := read_payloads(folder)):
                 forecasts.setdefault(folder.name, {})[cut] = pl
     actuals = read_actuals(set(forecasts))
-    data = {"generated": datetime.now().isoformat(timespec="minutes"), "runs": runs, "forecasts": forecasts,
+    data = {"generated": datetime.now(ZoneInfo("Europe/Berlin")).isoformat(timespec="minutes"), "runs": runs, "forecasts": forecasts,
             "actuals": actuals, "quantiles": [0.025, 0.25, 0.5, 0.75, 0.975]}
     OUT.write_text("window.DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n",
                    encoding="utf-8")

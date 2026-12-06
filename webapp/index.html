@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f2f2f7">
 <title>DayAhead Monitor</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DayAhead">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=IBM+Plex+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;700&family=Libre+Franklin:wght@400;500;700;800&family=Arimo:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -230,7 +235,7 @@ nav .badge{position:absolute;top:3px;left:calc(50% + 8px);background:var(--bad);
 </div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="in" id="sheetIn"></div></div>
 
-<script src="data.js"></script>
+<script>/* bypass the 10 min Pages cache so a reopened app shows the latest run */document.write('<script src="data.js?t='+Date.now()+'"><\/script>');</script>
 <script>
 {
 const D=window.DATA||{runs:[],forecasts:{}};
@@ -286,7 +291,7 @@ function dash(){
    lines:['ensemble','sqra','nn'].filter(m=>P[m+'_point']).map(m=>({n:MOD[m][0]+' Punkt',c:MOD[m][1],v:P[m+'_point'].values,w:m==='ensemble'?2.4:1.5}))},$('#mini-k'),null);
   $('#mini').onclick=()=>{fcP='day';fcPick.day=k;fcC='D-3';fcView();go('fc');};}
  $('#stamp').textContent='Stand '+dm(D.generated?.slice(0,10))+' '+(D.generated?.slice(11,16)||'');
- $('#src').textContent=`Daten aus results/live (VM-Logs und eingereichte Payloads), ${runs.length} Läufe der letzten Tage. Entwurf, noch ohne automatische Aktualisierung.`;
+ $('#src').textContent=`Daten aus results/live (VM-Logs und eingereichte Payloads), ${runs.length} Läufe der letzten Tage. Wird nach jedem VM-Lauf automatisch neu gebaut (GitHub Action).`;
 }
 
 const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
@@ -544,6 +549,7 @@ document.addEventListener('click',e=>{
  const r=e.target.closest('[data-run]');if(r&&r.dataset.run&&!e.target.closest('.sheet'))openRun(r.dataset.run);
  if(e.target.id==='closeSheet'||e.target.id==='sheet')$('#sheet').classList.remove('on');});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#sheet').classList.remove('on');});
+const opened=Date.now();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-opened>5*60e3)location.reload();});
 }
 </script>
 </body>

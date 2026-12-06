@@ -50,3 +50,6 @@ Thumbs.db
 # unfertige Downloads
 /data/training/**/.tmp_*/
 /data/training/open_meteo/**/wind120_runs.csv
+
+# Monitor web app: data.js is built by .github/workflows/pages.yml from results/live
+webapp/data.js
