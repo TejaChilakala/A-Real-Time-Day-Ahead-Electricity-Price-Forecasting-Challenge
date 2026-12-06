@@ -5,7 +5,7 @@ to the branch claude/d-1 (D-1 training data, decided 06.12.2026).
 Runs in a separate git worktree of claude/d-1 (C:\Users\ukgmb\Documents\dayahead-d1), so the live working
 copy on main is never touched. Works month by month, newest first; after each month the new files are
 committed and pushed, so an interruption loses at most one month and a restart skips finished runs.
-The process runs at BelowNormal priority with one worker, so the live tasks (D-3/D-2, at most 2 cores) win.
+The process runs at BelowNormal priority (default one worker, -Jobs 2 at most), so the live tasks (D-3/D-2) win.
 
 One-time setup (PowerShell):
   cd C:\Users\ukgmb\Documents\dayahead
@@ -16,13 +16,17 @@ Usage (from the worktree):
   powershell -ExecutionPolicy Bypass -File scripts\live\extract_lsdf.ps1                       # 19.06.2026 .. yesterday
   powershell -ExecutionPolicy Bypass -File scripts\live\extract_lsdf.ps1 -Start 2025-10-01      # longer history
   powershell -ExecutionPolicy Bypass -File scripts\live\extract_lsdf.ps1 -NoGit                 # extract only
+  powershell -ExecutionPolicy Bypass -File scripts\live\extract_lsdf.ps1 -EpsHours 06 -Jobs 2  # EPS 06 UTC later
 Log: data\training\lsdf_icon_d2\logs\extract_<Berlin time>.log (committed)
 #>
 param(
     [string]$Start = "2026-06-19",
     [string]$End = "",
     [string]$Kinds = "det,eps",
+    [string]$DetHours = "03,06,09",
+    [string]$EpsHours = "00,03",      # enough for D-1 07/08/09 (EPS 00/03 UTC); add 06 later for 10-12 Uhr
     [string]$Branch = "claude/d-1",
+    [int]$Jobs = 1,                   # VM is shared: at most 2
     [switch]$NoGit
 )
 $ErrorActionPreference = "Continue"
@@ -57,7 +61,7 @@ function Push-Data([string]$Message) {
     "WARNING: push failed ($Message); files stay committed locally" | Tee-Object -FilePath $Log -Append
 }
 
-"LSDF extraction $Start .. $End ($Kinds), python $Py, log $Log" | Tee-Object -FilePath $Log -Append
+"LSDF extraction $Start .. $End ($Kinds, det $DetHours, eps $EpsHours, jobs $Jobs), python $Py, log $Log" | Tee-Object -FilePath $Log -Append
 if (-not $NoGit) { git pull --rebase -q origin $Branch 2>&1 | Tee-Object -FilePath $Log -Append }
 
 # month chunks, newest first
@@ -67,7 +71,7 @@ while ($chunkEnd -ge $s) {
     if ($chunkStart -lt $s) { $chunkStart = $s }
     $a, $b = $chunkStart.ToString("yyyy-MM-dd"), $chunkEnd.ToString("yyyy-MM-dd")
     "--- $a .. $b ---" | Tee-Object -FilePath $Log -Append
-    & $Py scripts\data\extract_lsdf_icon_d2.py --start $a --end $b --kinds $Kinds --jobs 1 2>&1 |
+    & $Py scripts\data\extract_lsdf_icon_d2.py --start $a --end $b --kinds $Kinds --det-hours $DetHours --eps-hours $EpsHours --jobs $Jobs 2>&1 |
         Tee-Object -FilePath $Log -Append
     Push-Data "LSDF ICON-D2 regional means $a..$b (VM)"
     $chunkEnd = $chunkStart.AddDays(-1)

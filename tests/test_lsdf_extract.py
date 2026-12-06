@@ -51,10 +51,15 @@ def test_new_and_legacy_member_names():
     names = [
         "icon-d2-eps/15/aswdifd_s/icon-d2-eps_native_2026120615_surface_e01_0060m_aswdifd_s.grib2",
         "icon-d2-eps/15/aswdifd_s/icon-d2-eps_native_2026120615_surface_e02_0060m_aswdifd_s.grib2",
-        "icon-d2-eps/15/aswdifd_s/icon-d2-eps_native_2026120615_surface_e01_0030m_aswdifd_s.grib2",  # 15/30-min: skipped
+        "icon-d2-eps/15/aswdifd_s/icon-d2-eps_native_2026120615_surface_e01_0030m_aswdifd_s.grib2",
     ]
     m, fmt = X.list_members(names, "2026120615")
-    assert fmt == "new" and set(m) == {1} and [mem for _, mem in m[1]] == [1, 2]
+    assert fmt == "new" and set(m) == {0, 1}
+    assert [(mem, mi) for _, mem, mi in m[1]] == [(1, 60), (2, 60)] and m[0][0][1:] == (1, 30)
+    det = ["icon-d2/06/aswdir_s/icon-d2_native_2026120606_surface_det_0900m_aswdir_s.grib2",
+           "icon-d2/06/aswdir_s/icon-d2_native_2026120606_surface_det_0915m_aswdir_s.grib2"]
+    m, fmt = X.list_members(det, "2026120606")       # probe 06.12.: '_det_' token was not matched
+    assert fmt == "new" and [(mem, mi) for _, mem, mi in m[15]] == [(None, 900), (None, 915)]
     legacy = ["a/icon-d2_germany_regular-lat-lon_single-level_2026111006_017_2d_t_2m.grib2.bz2",
               "a/icon-d2_germany_icosahedral_single-level_2026111006_017_2d_t_2m.grib2.bz2"]
     m, fmt = X.list_members(legacy, "2026111006")

@@ -7,8 +7,11 @@ run `YYYYMMDD_HH` (legacy delivery, until 18.11.2026) or `YYYYMMDD_HH_new` (curr
     legacy: .../<model>_germany_icosahedral_single-level_YYYYMMDDHH_LLL_2d_<var>.grib2.bz2, one file per lead,
             EPS members as GRIB messages inside; deterministic ZIPs may hold regular-lat-lon files instead
             (then region weights are computed at run time for that grid with the same rules)
-    new:    .../<model>_native_YYYYMMDDHH_surface[_eNN]_MMMMm_<var>.grib2, one file per member and lead,
-            lead in minutes
+    new:    .../<model>_native_YYYYMMDDHH_surface_{det|eNN}_MMMMm_<var>.grib2, one file per member and
+            step, step in minutes
+Radiation (aswdir_s, aswdifd_s) of the deterministic run is delivered quarter-hourly in both formats (legacy:
+several GRIB messages per lead file, e.g. steps 15:00/15:15/15:30/15:45 in the lead-15 file; new: one file per
+15-min step); wind, gusts and temperature are hourly. All sub-hourly steps inside the lead window are kept.
 Coverage (06.12.2026, `--coverage`): det/eps 00 and 03 UTC from 19.06.2026, 06 UTC from 25.10.2025 (missing
 21.01. and 18.06.2026), 09 UTC from 28.07.2025 (missing 21.01.2026), no other gaps.
 
@@ -23,12 +26,15 @@ de-accumulation, i.e. 21-HH .. 47-HH (fits winter and summer time).
 
 Output (one Parquet per run, small enough for git):
     data/training/lsdf_icon_d2/{det,eps}/YYYY/YYYYMMDD_HH.parquet
-        columns: lead, valid_time_utc, member (det: 0), <var>__<region> (float32)
+        columns: lead (hour, floor of the step), step_min (forecast step in minutes), valid_time_utc,
+                 member (det: 0), <var>__<region> (float32); rows at :15/:30/:45 carry only the
+                 radiation columns, the hourly variables are NaN there
     data/training/lsdf_icon_d2/manifest_runs.csv   one row per processed run (status, leads, members, seconds)
 Existing outputs are skipped, so the script can be interrupted and restarted.
 
 Checks per GRIB message: grid uuid and number of points equal the reference grid, dataDate/dataTime equal
-the run, forecast step equals the lead in the file name. A run with a missing lead is written with status
+the run, forecast step lies in the hour of the lead in the file name (new format: equals the minutes in the file
+name). Completeness is judged on the full-hour steps; a run with a missing lead is written with status
 `incomplete` (missing leads listed); the feature build falls back to the next older run.
 
 Usage (VM, PowerShell, repo folder; use the venv Python, plain `python` is 3.15 without packages):
@@ -88,8 +94,9 @@ KINDS = {
 # the deterministic ZIPs may also hold regular-lat-lon files (Eiser reads those).
 MEMBER_RE = re.compile(r"_(\d{10})_(\d{3})_2d_([a-z0-9_]+)\.grib2(?:\.bz2)?$", re.IGNORECASE)
 # Current delivery (_new folders, DWD v1 since 17.11.2026): one file per member and lead, lead in minutes,
-# e.g. icon-d2-eps_native_2026120615_surface_e01_0060m_aswdifd_s.grib2
-NEW_RE = re.compile(r"_native_(\d{10})_[a-z0-9-]+?(?:_e(\d{2}))?_(\d{4})m_([a-z0-9_]+)\.grib2(?:\.bz2)?$",
+# e.g. icon-d2-eps_native_2026120615_surface_e01_0060m_aswdifd_s.grib2,
+#      icon-d2_native_2026120606_surface_det_0915m_aswdir_s.grib2
+NEW_RE = re.compile(r"_native_(\d{10})_[a-z0-9-]+?(?:_(?:e(\d{2})|det))?_(\d{4})m_([a-z0-9_]+)\.grib2(?:\.bz2)?$",
                     re.IGNORECASE)
 
 
@@ -214,19 +221,22 @@ def pick_folder(root: Path, day, hour, kind: Kind) -> Path | None:
 
 
 def list_members(names: list[str], run_stamp: str) -> tuple[dict, str]:
-    """{lead_hour: [(name, member_from_name)]} for one ZIP, preferring the icosahedral files; plus the format."""
+    """{lead_hour: [(name, member_from_name, step_min_from_name)]} for one ZIP, preferring the icosahedral files;
+    plus the format. New-format files of sub-hourly steps are grouped under the hour they fall in (floor);
+    legacy files carry no minutes in the name (None), their sub-hourly steps are GRIB messages inside."""
     new_fmt, ico, reg = {}, {}, {}
     for name in names:
         m = NEW_RE.search(name)
         if m:
-            if m.group(1) == run_stamp and int(m.group(3)) % 60 == 0:
+            if m.group(1) == run_stamp:
                 mem = int(m.group(2)) if m.group(2) else None
-                new_fmt.setdefault(int(m.group(3)) // 60, []).append((name, mem))
+                minutes = int(m.group(3))
+                new_fmt.setdefault(minutes // 60, []).append((name, mem, minutes))
             continue
         m = MEMBER_RE.search(name)
         if m and m.group(1) == run_stamp:
             target = reg if "regular-lat-lon" in name.lower() else ico
-            target.setdefault(int(m.group(2)), []).append((name, None))
+            target.setdefault(int(m.group(2)), []).append((name, None, None))
     if new_fmt:
         return new_fmt, "new"
     if ico:
@@ -235,7 +245,8 @@ def list_members(names: list[str], run_stamp: str) -> tuple[dict, str]:
 
 
 def read_variable(zpath: Path, run_stamp: str, leads: list[int]) -> tuple[dict, list[str], str, object]:
-    """{lead: {member: values}} for the requested leads, problems, file format and grid key."""
+    """{step_min: {member: values}} for the steps in the window of the requested leads (full hours and sub-hourly
+    steps from the first to the last lead), problems, file format and grid key."""
     out: dict = {}
     problems: list[str] = []
     grid = None
@@ -245,7 +256,9 @@ def read_variable(zpath: Path, run_stamp: str, leads: list[int]) -> tuple[dict, 
             if lead not in members:
                 problems.append(f"{zpath.name}: lead {lead} missing")
                 continue
-            for name, mem_name in members[lead]:
+            for name, mem_name, min_name in members[lead]:
+                if min_name is not None and min_name > leads[-1] * 60:
+                    continue
                 raw = zf.read(name)
                 if name.endswith(".bz2"):
                     raw = bz2.decompress(raw)
@@ -254,14 +267,18 @@ def read_variable(zpath: Path, run_stamp: str, leads: list[int]) -> tuple[dict, 
                     if meta["grid_key"] == "ico" and (meta["uuidOfHGrid"] != GRID_UUID
                                                       or meta["numberOfDataPoints"] != N_CELLS):
                         raise RuntimeError(f"{zpath.name} lead {lead}: unexpected grid {meta}")
+                    step = meta["step_min"]
                     if f"{meta['dataDate']}{int(meta['dataTime']) // 100:02d}" != run_stamp \
-                            or meta["step_min"] != lead * 60:
+                            or (min_name is not None and step != min_name) \
+                            or (min_name is None and step // 60 != lead):
                         raise RuntimeError(f"{zpath.name} lead {lead}: run/step mismatch {meta}")
+                    if step > leads[-1] * 60:
+                        continue
                     if grid is not None and meta["grid_key"] != grid:
                         raise RuntimeError(f"{zpath.name}: mixed grids {grid} / {meta['grid_key']}")
                     grid = meta["grid_key"]
                     mem = meta["member"] if meta["member"] is not None else (mem_name or 0)
-                    out.setdefault(lead, {})[mem] = vals
+                    out.setdefault(step, {})[mem] = vals
     return out, problems, fmt, grid
 
 
@@ -291,7 +308,9 @@ def process_run(root: str, kind_name: str, day: str, hour: str, overwrite: bool 
         data[var], p, fmt, grid = read_variable(zp, stamp, leads)
         if VERBOSE:
             n_msg = sum(len(v) for v in data[var].values())
-            print(f"    {kind.name} {day:%Y-%m-%d} {hour} {var:9s}: {fmt}, {len(data[var])} leads, {n_msg} fields, "
+            n_hours = sum(1 for st in data[var] if st % 60 == 0)
+            print(f"    {kind.name} {day:%Y-%m-%d} {hour} {var:9s}: {fmt}, {n_hours} leads, "
+                  f"{len(data[var])} steps, {n_msg} fields, "
                   f"{time.time() - tv:5.1f} s", flush=True)
         problems += p
         fmts.add(fmt)
@@ -304,29 +323,41 @@ def process_run(root: str, kind_name: str, day: str, hour: str, overwrite: bool 
     mat, regions = region_matrix(kind.region_prefixes, grid_key_full(grid), n_cells)
     rec["format"] = "+".join(sorted(fmts))
     rec["grid"] = "ico" if grid == "ico" else f"regular{grid[1][:2]}"
-    cols: dict[str, list] = {"lead": [], "member": []}
+    cols: dict[str, list] = {"step": [], "member": []}
     out_vars = ["ws10"] + [v for v in kind.variables if kind.keep_uv or v not in ("u_10m", "v_10m")]
     for v in out_vars:
         for r in regions:
             cols[f"{v}__{r}"] = []
-    complete_leads = [ld for ld in leads if all(ld in data[v] for v in kind.variables)]
+    complete_leads = [ld for ld in leads if all(ld * 60 in data[v] for v in kind.variables)]
     n_members = set()
-    for lead in complete_leads:
-        mems = sorted(set.intersection(*(set(data[v][lead]) for v in kind.variables)))
-        n_members.add(len(mems))
+    nan = np.full(n_cells, np.nan, dtype=np.float32)
+    # Full hours: every variable. Sub-hourly steps (radiation only): the variables that have them, NaN otherwise.
+    sub_steps = sorted({st for v in kind.variables for st in data[v] if st % 60}
+                       & set(range(leads[0] * 60, leads[-1] * 60 + 1)))
+    steps = sorted([ld * 60 for ld in complete_leads] + sub_steps)
+    for step in steps:
+        have = [v for v in kind.variables if step in data[v]]
+        mems = sorted(set.intersection(*(set(data[v][step]) for v in have)))
+        if step % 60 == 0:
+            n_members.add(len(mems))
         for mem in mems:
-            cols["lead"].append(lead)
+            cols["step"].append(step)
             cols["member"].append(mem)
-            fields = {"ws10": np.hypot(data["u_10m"][lead][mem], data["v_10m"][lead][mem])}
-            fields.update({v: data[v][lead][mem] for v in out_vars if v != "ws10"})
+            fields = {v: data[v][step][mem] if v in have else nan for v in kind.variables}
+            fields["ws10"] = (np.hypot(fields["u_10m"], fields["v_10m"]) if "u_10m" in have and "v_10m" in have
+                              else nan)
             for v in out_vars:
-                agg = mat @ fields[v]
+                if fields[v] is nan:
+                    agg = np.full(len(regions), np.nan)
+                else:
+                    agg = mat @ fields[v]
                 for i, r in enumerate(regions):
                     cols[f"{v}__{r}"].append(agg[i])
-    lead_s = pd.Series(cols.pop("lead"), dtype="int16")
+    step_s = pd.Series(cols.pop("step"), dtype="int16")
     df = pd.concat([pd.DataFrame({
-        "lead": lead_s,
-        "valid_time_utc": day.tz_localize("UTC") + pd.Timedelta(hours=int(hour)) + pd.to_timedelta(lead_s, unit="h"),
+        "lead": (step_s // 60).astype("int16"),
+        "step_min": step_s,
+        "valid_time_utc": day.tz_localize("UTC") + pd.Timedelta(hours=int(hour)) + pd.to_timedelta(step_s, unit="m"),
         "member": pd.Series(cols.pop("member"), dtype="int16")}),
         pd.DataFrame({c: np.asarray(v, dtype=np.float32) for c, v in cols.items()})], axis=1)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -439,7 +470,8 @@ def probe(root: Path) -> None:
         f = OUT / kind / day[:4] / f"{day.replace('-', '')}_{hour}.parquet"
         if f.exists():
             df = pd.read_parquet(f)
-            print(f"{f.name}: {df.shape}, members {df.member.nunique()}, leads {df.lead.min()}-{df.lead.max()}")
+            print(f"{f.name}: {df.shape}, members {df.member.nunique()}, leads {df.lead.min()}-{df.lead.max()}, "
+                  f"steps {df.step_min.nunique()}")
             show = [c for c in df.columns if c.endswith("__c1_00") or c in ("lead", "member")]
             print(df[show].groupby("lead").mean().iloc[::6].round(2).to_string())
 
@@ -456,6 +488,8 @@ def main() -> None:
     ap.add_argument("--skip-coverage", action="store_true", help="probe without the coverage listing")
     ap.add_argument("--coverage", action="store_true", help="only list run coverage per hour (fast)")
     ap.add_argument("--overwrite", action="store_true")
+    ap.add_argument("--det-hours", default=None, help="det run hours, e.g. 03,06,09 (default: all of KINDS)")
+    ap.add_argument("--eps-hours", default=None, help="eps run hours, e.g. 00,03 (default: all of KINDS)")
     args = ap.parse_args()
     root = Path(args.root)
     if args.coverage:
@@ -467,9 +501,14 @@ def main() -> None:
         probe(root)
         return
     end = pd.Timestamp(args.end) if args.end else pd.Timestamp.now().normalize() - pd.Timedelta(days=1)
+    hours = {"det": args.det_hours, "eps": args.eps_hours}
+    hours = {k: (tuple(f"{int(x):02d}" for x in v.split(",")) if v else KINDS[k].hours) for k, v in hours.items()}
+    for k, hs in hours.items():
+        if not set(hs) <= set(KINDS[k].hours):
+            raise SystemExit(f"--{k}-hours {hs}: only {KINDS[k].hours} are defined")
     tasks = [(str(root), k, f"{d:%Y-%m-%d}", h, args.overwrite)
              for d in pd.date_range(args.start, end)[::-1]          # newest first
-             for k in args.kinds.split(",") for h in KINDS[k].hours]
+             for k in args.kinds.split(",") for h in hours[k]]
     print(f"{len(tasks)} runs to check, jobs={args.jobs}")
     t0, done, batch = time.time(), 0, []
     with ProcessPoolExecutor(max_workers=max(1, min(args.jobs, 2))) as ex:
