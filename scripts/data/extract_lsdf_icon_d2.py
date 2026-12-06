@@ -1,9 +1,16 @@
 """Regional aggregates of ICON-D2 and ICON-D2-EPS runs from the KIT LSDF archive (run on the KIT VM).
 
-Archive layout (inspected 05.12.2026, `inspect_lsdf.py`): one folder per run `YYYYMMDD_HH` (from
-17.11.2026 also `YYYYMMDD_HH_new`), one ZIP per model and variable, `icon-d2__HH__<var>.zip` and
-`icon-d2-eps__HH__<var>.zip`, members `.../<model>_germany_icosahedral_single-level_YYYYMMDDHH_LLL_2d_<var>.grib2.bz2`
-(one file per lead hour 000-048, icosahedral grid, EPS members as GRIB messages inside one file).
+Archive layout (inspected 05/06.12.2026, `inspect_lsdf.py`, `--probe`; README.txt of the archive): one folder per
+run `YYYYMMDD_HH` (legacy delivery, until 18.11.2026) or `YYYYMMDD_HH_new` (current DWD v1 delivery, from
+17.11.2026; both kept side by side, never merged), one ZIP per model and variable,
+`icon-d2__HH__<var>.zip` / `icon-d2-eps__HH__<var>.zip`. Two member formats are read:
+    legacy: .../<model>_germany_icosahedral_single-level_YYYYMMDDHH_LLL_2d_<var>.grib2.bz2, one file per lead,
+            EPS members as GRIB messages inside; deterministic ZIPs may hold regular-lat-lon files instead
+            (then region weights are computed at run time for that grid with the same rules)
+    new:    .../<model>_native_YYYYMMDDHH_surface[_eNN]_MMMMm_<var>.grib2, one file per member and lead,
+            lead in minutes
+Coverage (06.12.2026, `--coverage`): det/eps 00 and 03 UTC from 19.06.2026, 06 UTC from 25.10.2025 (missing
+21.01. and 18.06.2026), 09 UTC from 28.07.2025 (missing 21.01.2026), no other gaps.
 
 What is extracted (D-1 weather inputs, variables 8, 9, 12, 13 and optional 11; snow dropped, Teja 05.12.):
     det (icon-d2, runs 03/06/09 UTC):   ws10 (|u,v| 10 m per cell, then regional mean), u_10m, v_10m (regional
@@ -33,6 +40,7 @@ from __future__ import annotations
 
 import argparse
 import bz2
+import collections
 import json
 import os
 import re
@@ -74,7 +82,13 @@ KINDS = {
                 ("u_10m", "v_10m", "aswdir_s", "aswdifd_s"),
                 ("c1_", "c5_", "N1", "N2", "N3", "O")),
 }
-MEMBER_RE = re.compile(r"_(\d{10})_(\d{3})_2d_([a-z0-9_]+)\.grib2\.bz2$", re.IGNORECASE)
+# Legacy delivery (folders without _new, until 18.11.2026): one bz2 file per lead, all EPS members inside;
+# the deterministic ZIPs may also hold regular-lat-lon files (Eiser reads those).
+MEMBER_RE = re.compile(r"_(\d{10})_(\d{3})_2d_([a-z0-9_]+)\.grib2(?:\.bz2)?$", re.IGNORECASE)
+# Current delivery (_new folders, DWD v1 since 17.11.2026): one file per member and lead, lead in minutes,
+# e.g. icon-d2-eps_native_2026120615_surface_e01_0060m_aswdifd_s.grib2
+NEW_RE = re.compile(r"_native_(\d{10})_[a-z0-9-]+?(?:_e(\d{2}))?_(\d{4})m_([a-z0-9_]+)\.grib2(?:\.bz2)?$",
+                    re.IGNORECASE)
 
 
 def leads_for(hour: str) -> list[int]:
@@ -84,21 +98,36 @@ def leads_for(hour: str) -> list[int]:
 
 # ----------------------------------------------------------------------------- weights
 _MATRIX_CACHE: dict = {}
+_GRID_WEIGHTS: dict = {}
 
 
-def region_matrix(prefixes: tuple):
-    """Sparse (n_regions x N_CELLS) matrix; row r @ values = weighted regional mean."""
-    if prefixes in _MATRIX_CACHE:
-        return _MATRIX_CACHE[prefixes]
+def _weights_for(grid_key) -> pd.DataFrame:
+    """Weight table (region, cell, weight) for the reference icosahedral grid or a regular grid."""
+    if grid_key == "ico":
+        return pd.read_csv(WEIGHTS)
+    if grid_key not in _GRID_WEIGHTS:
+        sys.path.insert(0, str(REPO / "scripts" / "data"))
+        from icon_d2_regions import compute_weights  # same rules as for the icosahedral grid
+
+        _, lat, lon = grid_key
+        _GRID_WEIGHTS[grid_key] = compute_weights(np.asarray(lat), np.asarray(lon))
+    return _GRID_WEIGHTS[grid_key]
+
+
+def region_matrix(prefixes: tuple, grid_key="ico", n_cells: int = N_CELLS):
+    """Sparse (n_regions x n_cells) matrix; row r @ values = weighted regional mean."""
+    key = (prefixes, grid_key if grid_key == "ico" else grid_key[0])
+    if key in _MATRIX_CACHE:
+        return _MATRIX_CACHE[key]
     from scipy.sparse import csr_matrix
 
-    w = pd.read_csv(WEIGHTS)
+    w = _weights_for(grid_key)
     keep = w.region.map(lambda r: any(r == p or (p.endswith("_") and r.startswith(p)) for p in prefixes))
     w = w[keep]
     regions = sorted(w.region.unique())
     row = w.region.map({r: i for i, r in enumerate(regions)}).to_numpy()
-    m = csr_matrix((w.weight.to_numpy(), (row, w.cell.to_numpy())), shape=(len(regions), N_CELLS))
-    _MATRIX_CACHE[prefixes] = (m, regions)
+    m = csr_matrix((w.weight.to_numpy(), (row, w.cell.to_numpy())), shape=(len(regions), n_cells))
+    _MATRIX_CACHE[key] = (m, regions)
     return m, regions
 
 
@@ -115,19 +144,52 @@ def split_grib(buf: bytes) -> list[bytes]:
         pos += length
 
 
+def _step_minutes(end_step: str, unit_code) -> int:
+    """endStep as minutes. eccodes appends a unit when the step is not a whole number of stepUnits ('900m');
+    a bare number is in stepUnits (GRIB2 code table 4.4: 0 minute, 1 hour; eccodes default hour)."""
+    m = re.fullmatch(r"(-?\d+)([a-zA-Z]*)", end_step.strip())
+    if not m:
+        raise ValueError(f"cannot parse endStep {end_step!r}")
+    value, unit = int(m.group(1)), m.group(2).lower()
+    if unit == "m" or (unit == "" and unit_code == 0):
+        return value
+    if unit in ("h", "") :
+        return value * 60
+    if unit == "s":
+        return value // 60
+    raise ValueError(f"unknown step unit in {end_step!r}")
+
+
 def decode(msg: bytes) -> tuple[np.ndarray, dict]:
     import eccodes
 
     h = eccodes.codes_new_from_message(msg)
     try:
-        meta = {k: eccodes.codes_get(h, k) for k in ("uuidOfHGrid", "numberOfDataPoints", "dataDate", "dataTime")}
-        meta["step"] = int(eccodes.codes_get(h, "endStep"))
-        meta["member"] = (int(eccodes.codes_get(h, "perturbationNumber"))
-                          if eccodes.codes_is_defined(h, "perturbationNumber") else 0)
+        g = lambda k: eccodes.codes_get(h, k) if eccodes.codes_is_defined(h, k) else None  # noqa: E731
+        meta = {"gridType": g("gridType"), "uuidOfHGrid": g("uuidOfHGrid"),
+                "numberOfDataPoints": g("numberOfDataPoints"), "dataDate": g("dataDate"), "dataTime": g("dataTime")}
+        meta["step_min"] = _step_minutes(str(eccodes.codes_get(h, "endStep", str)), g("stepUnits"))
+        meta["member"] = int(g("perturbationNumber")) if g("perturbationNumber") is not None else None
+        if meta["gridType"] == "regular_ll":
+            sig = (g("Ni"), g("Nj"), g("latitudeOfFirstGridPointInDegrees"), g("longitudeOfFirstGridPointInDegrees"))
+            if sig not in _GRID_WEIGHTS and ("coords", sig) not in _GRID_WEIGHTS:
+                _GRID_WEIGHTS[("coords", sig)] = (tuple(eccodes.codes_get_array(h, "latitudes")),
+                                                  tuple(eccodes.codes_get_array(h, "longitudes")))
+            meta["grid_key"] = ("regular", sig)
+        else:
+            meta["grid_key"] = "ico"
         vals = eccodes.codes_get_values(h)
     finally:
         eccodes.codes_release(h)
     return vals, meta
+
+
+def grid_key_full(key):
+    """Expand ('regular', sig) to ('regular-<sig>', lat, lon) for _weights_for."""
+    if key == "ico":
+        return "ico"
+    lat, lon = _GRID_WEIGHTS[("coords", key[1])]
+    return (f"regular-{key[1]}", lat, lon)
 
 
 # ----------------------------------------------------------------------------- archive
@@ -149,35 +211,64 @@ def pick_folder(root: Path, day, hour, kind: Kind) -> Path | None:
     return None
 
 
-def read_variable(zpath: Path, run_stamp: str, leads: list[int]) -> tuple[dict, list[str]]:
-    """{lead: {member: values}} for the requested leads, plus a list of problems."""
+def list_members(names: list[str], run_stamp: str) -> tuple[dict, str]:
+    """{lead_hour: [(name, member_from_name)]} for one ZIP, preferring the icosahedral files; plus the format."""
+    new_fmt, ico, reg = {}, {}, {}
+    for name in names:
+        m = NEW_RE.search(name)
+        if m:
+            if m.group(1) == run_stamp and int(m.group(3)) % 60 == 0:
+                mem = int(m.group(2)) if m.group(2) else None
+                new_fmt.setdefault(int(m.group(3)) // 60, []).append((name, mem))
+            continue
+        m = MEMBER_RE.search(name)
+        if m and m.group(1) == run_stamp:
+            target = reg if "regular-lat-lon" in name.lower() else ico
+            target.setdefault(int(m.group(2)), []).append((name, None))
+    if new_fmt:
+        return new_fmt, "new"
+    if ico:
+        return ico, "legacy-ico"
+    return reg, "legacy-regular"
+
+
+def read_variable(zpath: Path, run_stamp: str, leads: list[int]) -> tuple[dict, list[str], str, object]:
+    """{lead: {member: values}} for the requested leads, problems, file format and grid key."""
     out: dict = {}
     problems: list[str] = []
+    grid = None
     with zipfile.ZipFile(zpath) as zf:
-        members = {}
-        for name in zf.namelist():
-            m = MEMBER_RE.search(name)
-            if m and m.group(1) == run_stamp:
-                members[int(m.group(2))] = name
+        members, fmt = list_members(zf.namelist(), run_stamp)
         for lead in leads:
             if lead not in members:
                 problems.append(f"{zpath.name}: lead {lead} missing")
                 continue
-            for msg in split_grib(bz2.decompress(zf.read(members[lead]))):
-                vals, meta = decode(msg)
-                if meta["uuidOfHGrid"] != GRID_UUID or meta["numberOfDataPoints"] != N_CELLS:
-                    raise RuntimeError(f"{zpath.name} lead {lead}: unexpected grid {meta}")
-                if f"{meta['dataDate']}{int(meta['dataTime']) // 100:02d}" != run_stamp or meta["step"] != lead:
-                    raise RuntimeError(f"{zpath.name} lead {lead}: run/step mismatch {meta}")
-                out.setdefault(lead, {})[meta["member"]] = vals
-    return out, problems
+            for name, mem_name in members[lead]:
+                raw = zf.read(name)
+                if name.endswith(".bz2"):
+                    raw = bz2.decompress(raw)
+                for msg in split_grib(raw):
+                    vals, meta = decode(msg)
+                    if meta["grid_key"] == "ico" and (meta["uuidOfHGrid"] != GRID_UUID
+                                                      or meta["numberOfDataPoints"] != N_CELLS):
+                        raise RuntimeError(f"{zpath.name} lead {lead}: unexpected grid {meta}")
+                    if f"{meta['dataDate']}{int(meta['dataTime']) // 100:02d}" != run_stamp \
+                            or meta["step_min"] != lead * 60:
+                        raise RuntimeError(f"{zpath.name} lead {lead}: run/step mismatch {meta}")
+                    if grid is not None and meta["grid_key"] != grid:
+                        raise RuntimeError(f"{zpath.name}: mixed grids {grid} / {meta['grid_key']}")
+                    grid = meta["grid_key"]
+                    mem = meta["member"] if meta["member"] is not None else (mem_name or 0)
+                    out.setdefault(lead, {})[mem] = vals
+    return out, problems, fmt, grid
 
 
 def process_run(root: str, kind_name: str, day: str, hour: str, overwrite: bool = False) -> dict:
     kind = KINDS[kind_name]
     day = pd.Timestamp(day)
     target = OUT / kind.name / f"{day:%Y}" / f"{day:%Y%m%d}_{hour}.parquet"
-    rec = {"kind": kind.name, "run": f"{day:%Y%m%d}_{hour}", "folder": "", "status": "", "leads": 0,
+    rec = {"kind": kind.name, "run": f"{day:%Y%m%d}_{hour}", "folder": "", "format": "", "grid": "",
+           "status": "", "leads": 0,
            "members": 0, "problems": "", "seconds": 0.0,
            "processed_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
     if target.exists() and not overwrite:
@@ -191,11 +282,20 @@ def process_run(root: str, kind_name: str, day: str, hour: str, overwrite: bool 
     rec["folder"] = folder.name
     stamp = f"{day:%Y%m%d}{hour}"
     leads = leads_for(hour)
-    mat, regions = region_matrix(kind.region_prefixes)
-    data, problems = {}, []
+    data, problems, fmts, grids = {}, [], set(), set()
     for var in kind.variables:
-        data[var], p = read_variable(zip_for(folder, kind, hour, var), stamp, leads)
+        data[var], p, fmt, grid = read_variable(zip_for(folder, kind, hour, var), stamp, leads)
         problems += p
+        fmts.add(fmt)
+        grids.add(grid)
+    grids.discard(None)
+    if len(grids) > 1:
+        raise RuntimeError(f"{folder.name}: variables on different grids {grids}")
+    grid = grids.pop() if grids else "ico"
+    n_cells = N_CELLS if grid == "ico" else len(_GRID_WEIGHTS[("coords", grid[1])][0])
+    mat, regions = region_matrix(kind.region_prefixes, grid_key_full(grid), n_cells)
+    rec["format"] = "+".join(sorted(fmts))
+    rec["grid"] = "ico" if grid == "ico" else f"regular{grid[1][:2]}"
     cols: dict[str, list] = {"lead": [], "member": []}
     out_vars = ["ws10"] + [v for v in kind.variables if kind.keep_uv or v not in ("u_10m", "v_10m")]
     for v in out_vars:
@@ -307,8 +407,22 @@ def probe(root: Path) -> None:
     readme = root / "README.txt"
     if readme.exists():
         print(f"README.txt: {readme.read_text(errors='replace')[:1500]}")
-    for kind, day, hour in (("det", "2026-11-10", "06"), ("eps", "2026-11-10", "03")):
-        rec = process_run(str(root), kind, day, hour, overwrite=True)
+    for folder in ("20261110_06", "20261205_06_new"):
+        for model in ("icon-d2", "icon-d2-eps"):
+            z = root / folder / f"{model}__{folder[9:11]}__aswdir_s.zip"
+            if z.exists():
+                with zipfile.ZipFile(z) as zf:
+                    pats = collections.Counter(re.sub(r"\d", "#", n.rsplit("/", 1)[-1]) for n in zf.namelist())
+                print(f"{folder}/{z.name}: {sum(pats.values())} members, patterns {dict(pats.most_common(4))}")
+    for kind, day, hour in (("det", "2026-11-10", "06"), ("eps", "2026-11-10", "03"),
+                            ("det", "2026-12-05", "06"), ("eps", "2026-12-05", "03")):
+        try:
+            rec = process_run(str(root), kind, day, hour, overwrite=True)
+        except Exception as exc:  # noqa: BLE001
+            import traceback
+            print(f"FAILED {kind} {day} {hour}: {type(exc).__name__}: {exc}")
+            traceback.print_exc(limit=3)
+            continue
         print(rec)
         f = OUT / kind / day[:4] / f"{day.replace('-', '')}_{hour}.parquet"
         if f.exists():

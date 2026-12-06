@@ -45,3 +45,25 @@ def test_region_weights_sum_to_one():
     s = w.groupby("region").weight.sum()
     assert len(s) == 41 and (abs(s - 1) < 1e-6).all()
     assert w.cell.between(0, X.N_CELLS - 1).all()
+
+
+def test_new_and_legacy_member_names():
+    names = [
+        "icon-d2-eps/15/aswdifd_s/icon-d2-eps_native_2026120615_surface_e01_0060m_aswdifd_s.grib2",
+        "icon-d2-eps/15/aswdifd_s/icon-d2-eps_native_2026120615_surface_e02_0060m_aswdifd_s.grib2",
+        "icon-d2-eps/15/aswdifd_s/icon-d2-eps_native_2026120615_surface_e01_0030m_aswdifd_s.grib2",  # 15/30-min: skipped
+    ]
+    m, fmt = X.list_members(names, "2026120615")
+    assert fmt == "new" and set(m) == {1} and [mem for _, mem in m[1]] == [1, 2]
+    legacy = ["a/icon-d2_germany_regular-lat-lon_single-level_2026111006_017_2d_t_2m.grib2.bz2",
+              "a/icon-d2_germany_icosahedral_single-level_2026111006_017_2d_t_2m.grib2.bz2"]
+    m, fmt = X.list_members(legacy, "2026111006")
+    assert fmt == "legacy-ico" and len(m[17]) == 1 and "icosahedral" in m[17][0][0]
+    m, fmt = X.list_members(legacy[:1], "2026111006")
+    assert fmt == "legacy-regular"
+
+
+def test_step_minutes():
+    assert X._step_minutes("900m", 1) == 900
+    assert X._step_minutes("15", 1) == 900
+    assert X._step_minutes("900", 0) == 900
