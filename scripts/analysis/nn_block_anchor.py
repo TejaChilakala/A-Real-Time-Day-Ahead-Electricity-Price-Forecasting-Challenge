@@ -9,6 +9,12 @@ Variant (one change vs the live configuration; everything else unchanged):
       Blocks: night 22-6 h (MTU 1-24, 89-96), morning 6-11 (25-44), midday 11-16 (45-64), evening 16-22 (65-88).
       Anchor source as in the live configuration: SDAC D-lead -> Config(level="block");
       D-2 quantile NN (live anchor EXAA D-1, level="exaa") -> Config(level="exaa_block").
+Addendum 06.12.2026 (fixed before its runs; Teja: "Teste bitte die Mischform"), variant B2 = post hoc:
+  B2  block anchor only in the night block (22-6 h), daily anchor in all other slots
+      -> Config(level="nightblock"); D-2 quantile NN -> Config(level="exaa_nightblock").
+  B2 was formed after seeing B1 (night better, day worse; Sep/Oct worse, November better), on the same sets, so a
+  pass of the rule is weaker evidence than for B1. Same rule, same tests; Holm over the 4 models per set and variant.
+  If B1 and B2 were both eligible for a model, the larger tune gain would be proposed (B1 is eligible for none).
 Models (bases = live configurations of 06.12.2026, re-run on the current feature cache):
   D-3 point     reports/nn_tuning/D-3_point.json final_config
   D-3 quantile  reports/nn_tuning/D-3.json live_config
@@ -55,6 +61,9 @@ SOURCES = {("D-3", "point"): ("D-3_point.json", "final_config"), ("D-3", "quanti
            ("D-2", "point"): ("D-2_point.json", "live_config"), ("D-2", "quantile"): ("D-2.json", "live_config")}
 B1 = {("D-3", "point"): {"level": "block"}, ("D-3", "quantile"): {"level": "block"},
       ("D-2", "point"): {"level": "block"}, ("D-2", "quantile"): {"level": "exaa_block"}}
+B2 = {("D-3", "point"): {"level": "nightblock"}, ("D-3", "quantile"): {"level": "nightblock"},
+      ("D-2", "point"): {"level": "nightblock"}, ("D-2", "quantile"): {"level": "exaa_nightblock"}}
+VARIANTS = {"B1": B1, "B2": B2}
 OUT = NNT / "block_anchor.json"
 
 
@@ -69,8 +78,8 @@ def run_dir(cutoff: str, kind: str, v: str, period: str) -> Path:
 
 def run(jobs: int) -> None:
     for (cutoff, kind) in SOURCES:
-        for v in ("base", "B1"):
-            cfg = {**base_cfg(cutoff, kind), **(B1[(cutoff, kind)] if v == "B1" else {})}
+        for v in ("base", "B1", "B2"):
+            cfg = {**base_cfg(cutoff, kind), **(VARIANTS[v][(cutoff, kind)] if v != "base" else {})}
             for period, days in PERIOD_DAYS.items():
                 out = run_dir(cutoff, kind, v, period)
                 if (out / "meta.json").exists():
@@ -94,41 +103,50 @@ def _period(d: pd.DataFrame, s: str) -> pd.DataFrame:
 
 def evaluate() -> dict:
     res = {"rules": __doc__.split("Usage")[0].strip(),
-           "configs": {f"{c} {k}": {"base": base_cfg(c, k), "B1": {**base_cfg(c, k), **B1[(c, k)]}} for c, k in SOURCES}}
-    pvals = {s: {} for s in SETS}
+           "configs": {f"{c} {k}": {"base": base_cfg(c, k), **{v: {**base_cfg(c, k), **VARIANTS[v][(c, k)]} for v in VARIANTS}}
+                       for c, k in SOURCES}}
+    pvals = {(v, s): {} for v in VARIANTS for s in SETS}
     for (cutoff, kind) in SOURCES:
         name = f"{cutoff} {kind}"
-        if not all((run_dir(cutoff, kind, v, p) / "meta.json").exists() for v in ("base", "B1") for p in PERIOD_DAYS):
+        have = [v for v in VARIANTS if all((run_dir(cutoff, kind, x, p) / "meta.json").exists()
+                                           for x in ("base", v) for p in PERIOD_DAYS)]
+        if not have:
             print(f"{name}: runs missing")
             continue
-        data = {v: _data(cutoff, kind, v) for v in ("base", "B1")}
+        data = {v: _data(cutoff, kind, v) for v in ["base"] + have}
         res[name] = {}
-        for s in SETS:
-            loss = {v: _daily(kind, _period(d, s)) for v, d in data.items()}
-            common = sorted(set(loss["base"].index) & set(loss["B1"].index))
-            loss = {v: x.loc[common] for v, x in loss.items()}
-            m = {v: float(x.mean()) for v, x in loss.items()}
-            key = "rmse_daily_mean" if kind == "point" else "pinball_daily_mean"
-            row = {"n_days": len(common), f"{key}_base": round(m["base"], 3), f"{key}_B1": round(m["B1"], 3),
-                   "gain_vs_base": round(1 - m["B1"] / m["base"], 4), "days_B1_better": int((loss["B1"] < loss["base"]).sum())}
-            if kind == "quantile":
-                for v in ("base", "B1"):
-                    ps = period_summary(_period(data[v], s).loc[common])
-                    row.update({f"{k}_{v}": ps[k] for k in ("coverage_50", "coverage_95", "width_50", "width_95")})
-            pvals[s][name] = _gw(loss["B1"], loss["base"], kind)
-            row["gw_two_sided_p"] = round(pvals[s][name], 4)
-            res[name][s] = row
-        g = {s: res[name][s]["gain_vs_base"] for s in SETS}
-        cov = all(res[name][s].get("coverage_95_B1", 1.0) >= MIN_COV95 for s in SETS)
-        ok = g["tune"] >= MIN_GAIN and g["check"] >= MAX_LOSS and g["summer"] >= MAX_LOSS and cov
-        res[name]["decision"] = {"eligible": ok, "proposal": "B1" if ok else "base"}
-    for s in SETS:
-        for name, ph in _holm(pvals[s]).items():
-            res[name][s]["gw_holm_p"] = ph
+        dec = {}
+        for v in have:
+            res[name][v] = {}
+            for s in SETS:
+                loss = {x: _daily(kind, _period(data[x], s)) for x in ("base", v)}
+                common = sorted(set(loss["base"].index) & set(loss[v].index))
+                loss = {x: y.loc[common] for x, y in loss.items()}
+                m = {x: float(y.mean()) for x, y in loss.items()}
+                key = "rmse_daily_mean" if kind == "point" else "pinball_daily_mean"
+                row = {"n_days": len(common), f"{key}_base": round(m["base"], 3), f"{key}_{v}": round(m[v], 3),
+                       "gain_vs_base": round(1 - m[v] / m["base"], 4), f"days_{v}_better": int((loss[v] < loss["base"]).sum())}
+                if kind == "quantile":
+                    for x in ("base", v):
+                        ps = period_summary(_period(data[x], s).loc[common])
+                        row.update({f"{k}_{x}": ps[k] for k in ("coverage_50", "coverage_95", "width_50", "width_95")})
+                pvals[(v, s)][name] = _gw(loss[v], loss["base"], kind)
+                row["gw_two_sided_p"] = round(pvals[(v, s)][name], 4)
+                res[name][v][s] = row
+            g = {s: res[name][v][s]["gain_vs_base"] for s in SETS}
+            cov = all(res[name][v][s].get(f"coverage_95_{v}", 1.0) >= MIN_COV95 for s in SETS)
+            dec[v] = g["tune"] >= MIN_GAIN and g["check"] >= MAX_LOSS and g["summer"] >= MAX_LOSS and cov
+        ok = [v for v in have if dec[v]]
+        best = max(ok, key=lambda v: res[name][v]["tune"]["gain_vs_base"]) if ok else "base"
+        res[name]["decision"] = {"eligible": dec, "proposal": best}
+    for (v, s), p in pvals.items():
+        for name, ph in _holm(p).items():
+            res[name][v][s]["gw_holm_p"] = ph
     OUT.write_text(json.dumps(res, indent=1, default=str))
     for name in (f"{c} {k}" for c, k in SOURCES):
         if name in res:
-            print(name, {s: res[name][s]["gain_vs_base"] for s in SETS}, "->", res[name]["decision"])
+            print(name, {v: {s: res[name][v][s]["gain_vs_base"] for s in SETS} for v in VARIANTS if v in res[name]},
+                  "->", res[name]["decision"])
     return res
 
 

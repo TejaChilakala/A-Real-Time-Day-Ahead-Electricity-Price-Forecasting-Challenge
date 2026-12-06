@@ -27,6 +27,8 @@ Optional columns (level tuning 03.12.2026, only used when the Config asks for th
   non-holiday day (D-lead or earlier), else the default level (Config.level="workday", point NN, problem P5).
 - level_block, level_exaa_block (variant B1, 06.12.2026): mean price of the anchor day (SDAC D-lead / EXAA D-1) over the
   slot's hour block (night 22-6, morning 6-11, midday 11-16, evening 16-22); Config.level="block" / "exaa_block".
+- level_nightblock, level_exaa_nightblock (variant B2, 06.12.2026): block anchor in the night block (22-6 h), daily
+  anchor in all other slots; Config.level="nightblock" / "exaa_nightblock".
 Same information as LEAR (fairness rule: same inputs), different representation.
 """
 
@@ -108,6 +110,11 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
     for name, c in (("level_block", f"price_lag{lead}"), ("level_exaa_block", exaa[0] if exaa else None)):
         if c is not None:
             out[name] = f[c].groupby([days, block]).transform("mean").to_numpy()
+    # variant B2 (06.12.2026, post hoc after B1): block anchor only in the night block, daily anchor otherwise
+    night = block == 0
+    out["level_nightblock"] = np.where(night, out["level_block"], out["level"])
+    if exaa:
+        out["level_exaa_nightblock"] = np.where(night, out["level_exaa_block"], out[f"{exaa[0]}_daymean"])
     px = f["price"].copy()
     px.index = pd.MultiIndex.from_arrays([pd.DatetimeIndex(px.index.get_level_values(0)), px.index.get_level_values(1)])
     out["trend_lag14"] = px.reindex(pd.MultiIndex.from_arrays([days - pd.Timedelta(days=14),
@@ -119,7 +126,7 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
     return out.loc[days >= TRAIN_START]
 
 
-OPTIONAL = ("level_week", "level_workday", "level_block", "level_exaa_block", "trend_", "gas", "dwind_", "eve_")
+OPTIONAL = ("level_week", "level_workday", "level_block", "level_exaa_block", "level_nightblock", "level_exaa_nightblock", "trend_", "gas", "dwind_", "eve_")
 
 
 def feature_columns(frame: pd.DataFrame, cfg=None) -> list[str]:
@@ -142,8 +149,8 @@ def feature_columns(frame: pd.DataFrame, cfg=None) -> list[str]:
 def apply_config(frame: pd.DataFrame, cfg) -> tuple[pd.DataFrame, list[str]]:
     """Frame and input columns for a Config: level='week' replaces `level` by the 7-day level,
     level='exaa' by the daily mean EXAA price of D-1 (D-2 only)."""
-    if getattr(cfg, "level", "d") in ("block", "exaa_block"):
-        col = "level_block" if cfg.level == "block" else "level_exaa_block"
+    if getattr(cfg, "level", "d") in ("block", "exaa_block", "nightblock", "exaa_nightblock"):
+        col = f"level_{cfg.level}"
         if col not in frame:
             raise ValueError(f"Config level={cfg.level!r} needs column {col} (exaa_block: cut-off D-2 only)")
         frame = frame.copy()

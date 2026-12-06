@@ -55,7 +55,7 @@ class Config:
     dropout: float = 0.0
     weight_decay: float = 1e-4
     target: str = "abs"          # "abs" | "level" (y - L) | "ratio" (y / L)
-    level: str = "d"             # "d" (last published day) | "week" (7 last published days) | "exaa" (EXAA D-1, D-2) | "block" / "exaa_block" (hour-block mean of the anchor day, B1)
+    level: str = "d"             # "d" (last published day) | "week" (7 last published days) | "exaa" (EXAA D-1, D-2) | "block" / "exaa_block" (hour-block mean of the anchor day, B1) | "nightblock" / "exaa_nightblock" (B2)
     trend: bool = False          # extra inputs: daily means D-lead-1..-3, same MTU on D-14
     gas: str = ""                # "" | "level" (gas) | "level+chg" (gas, gas_chg7) | "rel" (gas_rel28); variable 18
     holdout: str = "last"        # "last" | "random" | "none"
