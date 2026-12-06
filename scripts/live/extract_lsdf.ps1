@@ -76,5 +76,11 @@ while ($chunkEnd -ge $s) {
     Push-Data "LSDF ICON-D2 regional means $a..$b (VM)"
     $chunkEnd = $chunkStart.AddDays(-1)
 }
+# second pass over the whole range: retries runs that failed or were missing because the share dropped
+# (finished runs are skipped in seconds)
+"--- retry pass $Start .. $End ---" | Tee-Object -FilePath $Log -Append
+& $Py scripts\data\extract_lsdf_icon_d2.py --start $Start --end $End --kinds $Kinds --det-hours $DetHours --eps-hours $EpsHours --jobs $Jobs 2>&1 |
+    Tee-Object -FilePath $Log -Append
+Push-Data "LSDF ICON-D2 regional means retry pass $Start..$End (VM)"
 "done" | Tee-Object -FilePath $Log -Append
 Push-Data "LSDF extraction log $Start..$End (VM)"

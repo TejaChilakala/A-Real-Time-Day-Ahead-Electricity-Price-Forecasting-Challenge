@@ -374,6 +374,18 @@ def process_run(root: str, kind_name: str, day: str, hour: str, overwrite: bool 
     return rec
 
 
+def safe_process_run(root: str, kind_name: str, day: str, hour: str, overwrite: bool = False) -> dict:
+    """process_run that never raises: an unexpected run is recorded as 'failed' and the batch goes on
+    (unattended night runs). No file is written for a failed run, so a restart retries it."""
+    try:
+        return process_run(root, kind_name, day, hour, overwrite)
+    except Exception as exc:  # noqa: BLE001
+        return {"kind": kind_name, "run": f"{pd.Timestamp(day):%Y%m%d}_{hour}", "folder": "", "format": "",
+                "grid": "", "status": "failed", "leads": 0, "members": 0,
+                "problems": f"{type(exc).__name__}: {exc}"[:500], "seconds": 0.0,
+                "processed_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
 def append_manifest(rows: list[dict]) -> None:
     rows = [r for r in rows if r["status"] != "exists"]
     if not rows:
@@ -512,7 +524,7 @@ def main() -> None:
     print(f"{len(tasks)} runs to check, jobs={args.jobs}")
     t0, done, batch = time.time(), 0, []
     with ProcessPoolExecutor(max_workers=max(1, min(args.jobs, 2))) as ex:
-        for rec in ex.map(process_run, *zip(*tasks)):
+        for rec in ex.map(safe_process_run, *zip(*tasks)):
             done += 1
             if rec["status"] != "exists":
                 batch.append(rec)
