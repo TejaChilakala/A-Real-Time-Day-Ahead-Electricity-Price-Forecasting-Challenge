@@ -6,8 +6,9 @@ Archive layout (inspected 05.12.2026, `inspect_lsdf.py`): one folder per run `YY
 (one file per lead hour 000-048, icosahedral grid, EPS members as GRIB messages inside one file).
 
 What is extracted (D-1 weather inputs, variables 8, 9, 12, 13 and optional 11; snow dropped, Teja 05.12.):
-    det (icon-d2, runs 03/06/09 UTC):   ws10 (|u,v| 10 m per cell, then regional mean), aswdir_s, aswdifd_s,
-                                         vmax_10m, t_2m; all 35 regions (c1, c5, c25, N1, N2, N3, O)
+    det (icon-d2, runs 03/06/09 UTC):   ws10 (|u,v| 10 m per cell, then regional mean), u_10m, v_10m (regional
+                                         means, for Eiser's speed of the mean wind), aswdir_s, aswdifd_s, vmax_10m,
+                                         t_2m; 41 regions (c1, c5, c25, N1, N2, N3, O, population-weighted pop_c1/pop_c5)
     eps (icon-d2-eps, runs 00/03/06 UTC): ws10, aswdir_s, aswdifd_s per member; regions c1, c5, N1, N2, N3, O
 Radiation is stored as delivered by DWD (mean flux since run start, W/m2); de-accumulation happens in the
 feature build. Leads: only those covering the following Berlin delivery day plus one lead before it for the
@@ -62,12 +63,13 @@ class Kind:
     hours: tuple
     variables: tuple     # archive variable names
     region_prefixes: tuple
+    keep_uv: bool = False  # also store regional means of u and v (Eiser computes speed from mean u/v)
 
 
 KINDS = {
     "det": Kind("det", "icon-d2", ("03", "06", "09"),
                 ("u_10m", "v_10m", "aswdir_s", "aswdifd_s", "vmax_10m", "t_2m"),
-                ("c1_", "c5_", "c25_", "N1", "N2", "N3", "O")),
+                ("c1_", "c5_", "c25_", "N1", "N2", "N3", "O", "pop_c1_", "pop_c5_"), keep_uv=True),
     "eps": Kind("eps", "icon-d2-eps", ("00", "03", "06"),
                 ("u_10m", "v_10m", "aswdir_s", "aswdifd_s"),
                 ("c1_", "c5_", "N1", "N2", "N3", "O")),
@@ -195,7 +197,7 @@ def process_run(root: str, kind_name: str, day: str, hour: str, overwrite: bool 
         data[var], p = read_variable(zip_for(folder, kind, hour, var), stamp, leads)
         problems += p
     cols: dict[str, list] = {"lead": [], "member": []}
-    out_vars = ["ws10"] + [v for v in kind.variables if v not in ("u_10m", "v_10m")]
+    out_vars = ["ws10"] + [v for v in kind.variables if kind.keep_uv or v not in ("u_10m", "v_10m")]
     for v in out_vars:
         for r in regions:
             cols[f"{v}__{r}"] = []

@@ -43,5 +43,5 @@ def test_member_regex():
 def test_region_weights_sum_to_one():
     w = pd.read_csv(X.WEIGHTS)
     s = w.groupby("region").weight.sum()
-    assert len(s) == 35 and (abs(s - 1) < 1e-6).all()
+    assert len(s) == 41 and (abs(s - 1) < 1e-6).all()
     assert w.cell.between(0, X.N_CELLS - 1).all()

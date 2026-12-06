@@ -8,6 +8,9 @@ offshore regions N1, N2, N3, O. Weight definitions, analogous to the IFS 0.25 de
 - Offshore region: every cell whose centre lies within OFFSHORE_RADIUS_KM of a farm gets the farm's
   rated power split evenly over those cells (a farm covers roughly 5-15 km; one 2.2 km cell would be
   too local). Each region sums to 1.
+- Population-weighted pop_c1_00, pop_c5_NN (for temperature, as for IFS in regions.population_weights):
+  every 1 km census cell is assigned to the cluster of its nearest cluster point (<= 0.03 deg, i.e.
+  inside Germany) and to its nearest ICON-D2 cell; weight = inhabitants. Each region sums to 1.
 
 Grid: ICON-D2 R19B07, numberOfGridUsed 47, uuidOfHGrid c6b12daa91ad64045b26c1b6452a2a20, 542 040 cells.
 Coordinates (CLAT/CLON, time-invariant) from DWD Open Data, e.g.
@@ -33,7 +36,7 @@ import pandas as pd
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts" / "data"))
-from regions import OFFSHORE_FARMS  # noqa: E402
+from regions import OFFSHORE_FARMS, POPULATION_FILE  # noqa: E402
 
 OUT = REPO / "data" / "training" / "regions" / "icon_d2_region_weights.csv.gz"
 GRID_UUID = "c6b12daa91ad64045b26c1b6452a2a20"
@@ -100,6 +103,17 @@ def compute_weights(lat: np.ndarray, lon: np.ndarray) -> pd.DataFrame:
                 acc[c] = acc.get(c, 0.0) + f.mw / len(cells)
         s = pd.Series(acc)
         rows.append(pd.DataFrame({"region": region, "cell": s.index, "weight": s.values / s.sum()}))
+    pop = pd.read_parquet(POPULATION_FILE)
+    _, pcell = tree.query(unit_xyz(pop.lat.to_numpy(), pop.lon.to_numpy()))
+    for c in (1, 5):
+        pts = pd.read_parquet(REPO / "data" / "clustering" / f"icon_d2_clustering_c{c}.parquet")
+        dist, idx = cKDTree(pts[["lat", "lon"]].to_numpy()).query(pop[["lat", "lon"]].to_numpy())
+        ok = dist <= 0.03
+        df = pd.DataFrame({"cluster": pts.cluster_id.to_numpy()[idx[ok]], "cell": pcell[ok],
+                           "p": pop.population.to_numpy()[ok]})
+        for cid, g in df.groupby("cluster"):
+            w = g.groupby("cell").p.sum()
+            rows.append(pd.DataFrame({"region": f"pop_c{c}_{int(cid):02d}", "cell": w.index, "weight": w.values / w.sum()}))
     out = pd.concat(rows, ignore_index=True)
     out["cell"] = out.cell.astype(np.int32)
     return out
