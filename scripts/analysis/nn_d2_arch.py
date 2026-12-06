@@ -22,9 +22,10 @@ Teja's explicit decision (deviates from the decision of 02.12.2026: MLP, LSTM on
 Tests vs base on daily MSE: GW two-sided, Holm over the 2 variants per set.
 Diagnostics (descriptive, d2_error_anatomy.day_frame): MSE shares level / amplitude / shape, median ratio of the
 intraday standard deviation forecast / actual (amplitude, 1 = right), median daily correlation (shape).
-Base runs are reused from round 4 (results/nn_backtest/D-2/point/round4/base, identical config and 42 inputs;
-the slot-MLP code path is unchanged). evaluate checks that base and variants have identical actual prices and warns
-otherwise (a changed feature cache would not be detected beyond that).
+Base: re-run on the current feature cache with `run --only base,DM,BL` (results/nn_backtest/D-2/point/arch/base);
+if that run is absent for a period, the round-4 base is used (results/nn_backtest/D-2/point/round4/base, identical
+config and 42 inputs, slot-MLP code path unchanged, but possibly an older feature cache). evaluate checks that base and
+variants have identical actual prices and warns otherwise (a changed feature cache is not detected beyond that).
 Variant runs: results/nn_backtest/D-2/point/arch/<V>/{autumn,summer}. Output: reports/nn_tuning/D-2_point_arch.json
 The decision needs both periods; with autumn only (tune + check) it is reported as pending.
 
@@ -61,17 +62,18 @@ VARIANTS = {"base": {}, "DM": {"arch": "day"}, "BL": {"arch": "bilstm"}}
 PERIOD_SETS = {"autumn": ("tune", "check"), "summer": ("summer",)}
 
 
-def run_dir(v: str, period: str) -> Path:
-    if v == "base":
-        return NB / "point" / "round4" / "base" / period
-    return NB / "point" / "arch" / v / period
+def run_dir(v: str, period: str, fresh: bool = False) -> Path:
+    d = NB / "point" / "arch" / v / period
+    if v == "base" and not fresh and not (d / "meta.json").exists():
+        return NB / "point" / "round4" / "base" / period  # fallback: round-4 base
+    return d
 
 
 def run(jobs: int, only: list[str], periods: list[str]) -> None:
     for v in only:
         for period in periods:
             days = PERIOD_DAYS[period]
-            out = run_dir(v, period)
+            out = run_dir(v, period, fresh=True)
             if (out / "meta.json").exists():
                 print(f"skip {v} {period} (done)", flush=True)
                 continue
@@ -107,6 +109,8 @@ def evaluate() -> dict:
         sys.exit("no period with base, DM and BL runs: python scripts/analysis/nn_d2_arch.py run --periods autumn")
     names = list(VARIANTS)
     data = {v: _data(v, periods) for v in names}
+    res_base = {p: str(run_dir("base", p).relative_to(NB)) for p in periods}
+    print("base runs:", res_base)
     for v in names[1:]:
         common = data["base"].index.intersection(data[v].index)
         dy = (data["base"].loc[common, "y_true"] - data[v].loc[common, "y_true"]).abs().max()
@@ -116,7 +120,7 @@ def evaluate() -> dict:
            "fit_s_median": {v: json.loads((run_dir(v, periods[0]) / "meta.json").read_text())["fit_s_median"]
                             for v in names}}
     sets = [s for p in periods for s in PERIOD_SETS[p]]
-    res["periods"] = periods
+    res["periods"], res["base_runs"] = periods, res_base
     for s in sets:
         loss = {v: _daily("point", _period(d, s)) for v, d in data.items()}
         common = sorted(set.intersection(*(set(x.index) for x in loss.values())))
