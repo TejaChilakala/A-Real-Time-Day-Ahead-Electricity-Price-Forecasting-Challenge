@@ -1,0 +1,268 @@
+{
+ "rules": "Variant B1, block anchor (list and rule fixed 06.12.2026 before any run; Teja: \"ja mache B1\").\n\nMotivation: scripts/analysis/nn_night_anchor.py (the NN's excess night error over SQRA is a daily level error that\nfollows the anchor) and the block check of 06.12.: as a naive anchor, the anchor day's block mean beats its daily\nmean in the night (D-3 RMSE of the night mean 62.9 vs 73.8, D-2 53.6 vs 65.2; autumn, n = 91), not in the morning.\n\nVariant (one change vs the live configuration; everything else unchanged):\n  B1  target and price inputs relative to the anchor day's mean over the slot's hour block instead of its daily mean.\n      Blocks: night 22-6 h (MTU 1-24, 89-96), morning 6-11 (25-44), midday 11-16 (45-64), evening 16-22 (65-88).\n      Anchor source as in the live configuration: SDAC D-lead -> Config(level=\"block\");\n      D-2 quantile NN (live anchor EXAA D-1, level=\"exaa\") -> Config(level=\"exaa_block\").\nModels (bases = live configurations of 06.12.2026, re-run on the current feature cache):\n  D-3 point     reports/nn_tuning/D-3_point.json final_config\n  D-3 quantile  reports/nn_tuning/D-3.json live_config\n  D-2 point     reports/nn_tuning/D-2_point.json live_config\n  D-2 quantile  reports/nn_tuning/D-2.json live_config\nSets: tune 01.09.-31.10.2026 (n = 61), check November (n = 30), summer 05.06.-31.08.2026 (n = 88), as in D-2 round 4.\nAll three were used for earlier decisions: every number is in-sample; the live test from 10.12.2026 is the only\nindependent test.\nCriterion: point RMSE per day, quantile pinball per day (mean over days).\nRule (per model): eligible if tune gain >= 2 %, check gain >= -2 % and summer gain >= -2 %;\n      quantile additionally 95 % coverage >= 0.90 in all three sets. Eligible -> proposed for live, Teja decides.\nTests vs base on daily losses (point: daily MSE): GW two-sided, Holm over the 4 models per set.\nRuns: results/nn_backtest/<cutoff>/blockanchor/<kind>/<base|B1>/<autumn|summer>.\nOutput: reports/nn_tuning/block_anchor.json",
+ "configs": {
+  "D-3 point": {
+   "base": {
+    "target": "level",
+    "weight_decay": 0.001,
+    "loss": "mse",
+    "bias_shift": true,
+    "dropout": 0.1
+   },
+   "B1": {
+    "target": "level",
+    "weight_decay": 0.001,
+    "loss": "mse",
+    "bias_shift": true,
+    "dropout": 0.1,
+    "level": "block"
+   }
+  },
+  "D-3 quantile": {
+   "base": {
+    "target": "level",
+    "holdout": "last",
+    "half_life": null,
+    "weight_decay": 0.001,
+    "conformal": true,
+    "trend": true,
+    "gas": "level"
+   },
+   "B1": {
+    "target": "level",
+    "holdout": "last",
+    "half_life": null,
+    "weight_decay": 0.001,
+    "conformal": true,
+    "trend": true,
+    "gas": "level",
+    "level": "block"
+   }
+  },
+  "D-2 point": {
+   "base": {
+    "target": "level",
+    "weight_decay": 0.001,
+    "loss": "mse",
+    "bias_shift": true,
+    "dropout": 0.1,
+    "dwind": true,
+    "gas": "level"
+   },
+   "B1": {
+    "target": "level",
+    "weight_decay": 0.001,
+    "loss": "mse",
+    "bias_shift": true,
+    "dropout": 0.1,
+    "dwind": true,
+    "gas": "level",
+    "level": "block"
+   }
+  },
+  "D-2 quantile": {
+   "base": {
+    "target": "level",
+    "holdout": "last",
+    "half_life": null,
+    "weight_decay": 0.001,
+    "conformal": true,
+    "trend": true,
+    "gas": "level",
+    "level": "exaa",
+    "dwind": true
+   },
+   "B1": {
+    "target": "level",
+    "holdout": "last",
+    "half_life": null,
+    "weight_decay": 0.001,
+    "conformal": true,
+    "trend": true,
+    "gas": "level",
+    "level": "exaa_block",
+    "dwind": true
+   }
+  }
+ },
+ "D-3 point": {
+  "tune": {
+   "n_days": 61,
+   "rmse_daily_mean_base": 48.017,
+   "rmse_daily_mean_B1": 47.141,
+   "gain_vs_base": 0.0182,
+   "days_B1_better": 36,
+   "gw_two_sided_p": 0.2853,
+   "gw_holm_p": 0.9422
+  },
+  "check": {
+   "n_days": 30,
+   "rmse_daily_mean_base": 48.893,
+   "rmse_daily_mean_B1": 46.464,
+   "gain_vs_base": 0.0497,
+   "days_B1_better": 17,
+   "gw_two_sided_p": 0.4153,
+   "gw_holm_p": 1.0
+  },
+  "summer": {
+   "n_days": 88,
+   "rmse_daily_mean_base": 29.337,
+   "rmse_daily_mean_B1": 30.583,
+   "gain_vs_base": -0.0425,
+   "days_B1_better": 38,
+   "gw_two_sided_p": 0.1799,
+   "gw_holm_p": 0.7195
+  },
+  "decision": {
+   "eligible": false,
+   "proposal": "base"
+  }
+ },
+ "D-3 quantile": {
+  "tune": {
+   "n_days": 61,
+   "pinball_daily_mean_base": 10.472,
+   "pinball_daily_mean_B1": 10.584,
+   "gain_vs_base": -0.0107,
+   "days_B1_better": 27,
+   "coverage_50_base": 0.48,
+   "coverage_95_base": 0.942,
+   "width_50_base": 55.79,
+   "width_95_base": 198.31,
+   "coverage_50_B1": 0.491,
+   "coverage_95_B1": 0.938,
+   "width_50_B1": 57.2,
+   "width_95_B1": 205.66,
+   "gw_two_sided_p": 0.9725,
+   "gw_holm_p": 0.9725
+  },
+  "check": {
+   "n_days": 30,
+   "pinball_daily_mean_base": 12.592,
+   "pinball_daily_mean_B1": 12.225,
+   "gain_vs_base": 0.0291,
+   "days_B1_better": 20,
+   "coverage_50_base": 0.428,
+   "coverage_95_base": 0.921,
+   "width_50_base": 56.3,
+   "width_95_base": 209.81,
+   "coverage_50_B1": 0.4,
+   "coverage_95_B1": 0.924,
+   "width_50_B1": 47.5,
+   "width_95_B1": 194.82,
+   "gw_two_sided_p": 0.4004,
+   "gw_holm_p": 1.0
+  },
+  "summer": {
+   "n_days": 88,
+   "pinball_daily_mean_base": 6.962,
+   "pinball_daily_mean_B1": 6.867,
+   "gain_vs_base": 0.0136,
+   "days_B1_better": 51,
+   "coverage_50_base": 0.483,
+   "coverage_95_base": 0.929,
+   "width_50_base": 34.23,
+   "width_95_base": 119.88,
+   "coverage_50_B1": 0.49,
+   "coverage_95_B1": 0.933,
+   "width_50_B1": 34.53,
+   "width_95_B1": 119.36,
+   "gw_two_sided_p": 1.0,
+   "gw_holm_p": 1.0
+  },
+  "decision": {
+   "eligible": false,
+   "proposal": "base"
+  }
+ },
+ "D-2 point": {
+  "tune": {
+   "n_days": 61,
+   "rmse_daily_mean_base": 35.525,
+   "rmse_daily_mean_B1": 37.225,
+   "gain_vs_base": -0.0479,
+   "days_B1_better": 20,
+   "gw_two_sided_p": 0.2837,
+   "gw_holm_p": 0.9422
+  },
+  "check": {
+   "n_days": 30,
+   "rmse_daily_mean_base": 39.321,
+   "rmse_daily_mean_B1": 37.342,
+   "gain_vs_base": 0.0503,
+   "days_B1_better": 21,
+   "gw_two_sided_p": 0.543,
+   "gw_holm_p": 1.0
+  },
+  "summer": {
+   "n_days": 88,
+   "rmse_daily_mean_base": 25.08,
+   "rmse_daily_mean_B1": 25.815,
+   "gain_vs_base": -0.0293,
+   "days_B1_better": 39,
+   "gw_two_sided_p": 0.4488,
+   "gw_holm_p": 1.0
+  },
+  "decision": {
+   "eligible": false,
+   "proposal": "base"
+  }
+ },
+ "D-2 quantile": {
+  "tune": {
+   "n_days": 61,
+   "pinball_daily_mean_base": 8.214,
+   "pinball_daily_mean_B1": 8.613,
+   "gain_vs_base": -0.0486,
+   "days_B1_better": 24,
+   "coverage_50_base": 0.483,
+   "coverage_95_base": 0.948,
+   "width_50_base": 44.77,
+   "width_95_base": 151.4,
+   "coverage_50_B1": 0.481,
+   "coverage_95_B1": 0.949,
+   "width_50_B1": 45.0,
+   "width_95_B1": 162.42,
+   "gw_two_sided_p": 0.2355,
+   "gw_holm_p": 0.9422
+  },
+  "check": {
+   "n_days": 30,
+   "pinball_daily_mean_base": 9.027,
+   "pinball_daily_mean_B1": 8.562,
+   "gain_vs_base": 0.0515,
+   "days_B1_better": 22,
+   "coverage_50_base": 0.456,
+   "coverage_95_base": 0.91,
+   "width_50_base": 40.11,
+   "width_95_base": 138.54,
+   "coverage_50_B1": 0.467,
+   "coverage_95_B1": 0.937,
+   "width_50_B1": 39.77,
+   "width_95_B1": 142.33,
+   "gw_two_sided_p": 0.071,
+   "gw_holm_p": 0.2842
+  },
+  "summer": {
+   "n_days": 88,
+   "pinball_daily_mean_base": 5.941,
+   "pinball_daily_mean_B1": 5.881,
+   "gain_vs_base": 0.0102,
+   "days_B1_better": 48,
+   "coverage_50_base": 0.496,
+   "coverage_95_base": 0.942,
+   "width_50_base": 28.22,
+   "width_95_base": 104.19,
+   "coverage_50_B1": 0.484,
+   "coverage_95_B1": 0.944,
+   "width_50_B1": 27.96,
+   "width_95_B1": 100.09,
+   "gw_two_sided_p": 0.7251,
+   "gw_holm_p": 1.0
+  },
+  "decision": {
+   "eligible": false,
+   "proposal": "base"
+  }
+ }
+}
