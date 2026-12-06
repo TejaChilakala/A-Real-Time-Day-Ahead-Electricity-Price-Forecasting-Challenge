@@ -15,7 +15,7 @@ NOW = datetime(2026, 12, 6, 11, 33, tzinfo=notify.BERLIN)
 
 
 def args(**kw):
-    base = dict(cutoff="D-3", exit_code=0, log="", code="abc", pushed="True", prefit=False, tests_failed=False)
+    base = dict(cutoff="D-3", exit_code=0, log="", code="abc", pushed="True", prefit=False, tests_failed=False, target="")
     base.update(kw)
     return SimpleNamespace(**base)
 
@@ -79,3 +79,10 @@ def test_missing_log_is_a_problem(tmp_path, monkeypatch):
     _, _, info = notify.summary(args(), NOW)
     msg = notify.push_message(info, "t")
     assert not info["ok"] and msg["priority"] == 4 and "kein Log gefunden" in msg["message"]
+
+
+def test_explicit_target(tmp_path, monkeypatch):
+    monkeypatch.setattr(notify, "LIVE", tmp_path)
+    write_log(tmp_path, "D-2", "2026-12-08", "run_log.json", forecast_steps())
+    _, _, info = notify.summary(args(cutoff="D-2", target="2026-12-08"), NOW.replace(day=9))
+    assert info["ok"] and notify.push_message(info, "t")["title"] == "D-2 Abgabe fertig · Zieltag 08.12."
