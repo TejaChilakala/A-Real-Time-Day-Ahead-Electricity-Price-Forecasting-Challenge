@@ -285,6 +285,11 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   4 Pakete gegen die Schwächen (`reports/d2_live_nn/`): Spitzengewicht, Abendwind/Tagesmaxima, Punkt-Nachkalibrierung
   (Amplitude, Niveau, Werktags-Anker), CQR je Stundenblock. Regel Tuning >= +2 %, November und Sommer >= −2 %, Quantil cov95 >= 0,90:
   keine Variante zulässig -> beide D-2-NNs unverändert; Optionen im Code, Standard aus (Notion 10.3l).
+- Architektur-Experiment D-2 Punkt (06.12., Liste/Regel vorab, `scripts/analysis/nn_d2_arch.py` -> `reports/nn_tuning/D-2_point_arch.json`,
+  Abb. `reports/nn_tuning/d2_arch/`, Notion 10.3m): Tages-MLP (`Config(arch="day")`) und BiLSTM über die 96 Slots (`arch="bilstm"`),
+  gleiche Merkmale wie G1. Herbst, Regel wie Runde 4: Tuning DM −8,3 %, BL −0,8 %; November +0,5 % / +1,7 % (Holm p >= 0,23)
+  -> keine zulässig, Sommer nicht nötig, Slot-MLP bleibt. Formfehler steigt (367 -> 487 / 433), BiLSTM dämpft Spitzen stärker
+  (Amplitude 0,81 statt 0,90), Fit 18,3 s statt 1,3 s (Mac). Code bleibt, Standard `arch="mlp"`.
 - Wochenlast-Logger (05.12., `scripts/data/log_week_load.py`, VM alle 30 min über `scripts/live/register_logger.ps1`):
   misst Erstveröffentlichung und Revisionen der Wochenlast (VO 543/2013 Art. 6.1.c: freitags, Revision bei wesentlicher Änderung).
   Erst nach >= 1 Woche Log entscheiden, ob die Wochenlast in die Modelle darf.
