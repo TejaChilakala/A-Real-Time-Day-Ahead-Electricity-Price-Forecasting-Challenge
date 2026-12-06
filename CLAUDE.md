@@ -317,6 +317,13 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   - E5 zuerst ohne EPS-Streuung; Streuung später als vorab festgelegte Ablation.
   - E6 Wochenlast ohne Abwarten des Loggers (Revisionsrisiko ungeprüft, Logger läuft weiter).
   - E7 Slot-MLP. E8 Punkt-Einreichung (Ensemble ja/nein) erst nach dem Backtest.
+- Umsetzung 06.12. (`pipeline/features/icon_d1.py`, Tests `tests/test_features_icon_d1.py`): Cut-offs `D-1_07`, `D-1_08`,
+  `D-1_09` (lead 1, Lags 1/2/7) werden beim Import in `build.CUTOFFS` registriert (build.py unverändert, Wetter-Cache D-3/D-2 bleibt).
+  Je Cut-off zwei Tabellen: `features_<cutoff>.parquet` (Training, 06 UTC) und `features_<cutoff>_live.parquet` (Lauf des Cut-offs);
+  LEAR (`cutoff_backtest`) und NN (`nn.backtest`) trainieren auf der ersten und nehmen die Prognosetag-Zeile aus der zweiten.
+  Strahlung: Viertelstundenmittel exakt aus DWDs "Mittel seit Laufstart"; Läufe nur mit Stundenwerten -> Klarheitsindex wie IFS
+  (Test 10.11.: Tagesmittel gleich, max. 1,9 W/m2 Abweichung je Slot). LEAR D-1 mit dwind (wie NN), 1 090 Spalten (07) / 1 282 (08/09).
+  Cache: `python -m pipeline.features.icon_d1 --cutoff all` (ca. 15 s).
 
 ## Auswertung
 
