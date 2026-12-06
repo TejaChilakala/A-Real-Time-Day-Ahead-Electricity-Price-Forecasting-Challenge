@@ -302,6 +302,21 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 - Eiser live (Code gelesen 06.12.): SQRA aus LEAR d56 c1/c5/c25, ICON-D2 06 UTC live, Training auf 09-UTC-Historie (Laufmix);
   nur u/v 10 m + Strahlung direkt/diffus; ERA5 nur im Backtest (lange Fenster). DWD Open Data liegt jetzt unter
   `/weather/nwp/v1/m/<modell>/p/<VAR>/r/<lauf>/...`; der alte Pfad in `pipeline/operational/config.py` liefert 404.
+- Extraktion gemessen (VM, 06.12.): det je Lauf 38 s (alt) / 28 s (neu), EPS 276 s / 168 s; Strahlung det viertelstündlich
+  (Spalte `step_min`). det 03/06/09 UTC ab 04.10.2025 läuft (Nacht 06./07.12.), EPS später.
+- Modellentscheidungen Teja 06.12. (Plan vorher erklärt):
+  - E1 Laufmix wie Eiser: 07/08 Uhr trainieren auf der ICON-D2-06-UTC-Historie (ab 25.10.2025), live 03 UTC.
+    Bewusste Abweichung von "identisch in Training und live" (Trainingsläufe 3 h frischer -> Modell vertraut dem Wetter
+    eher zu stark); als Limitation berichten. Fehlt 06 UTC an einem Trainingstag: 03 UTC (ab 19.06.), sonst Tag ohne Wetter weglassen.
+  - E2 07 Uhr ohne, 08 Uhr mit ENTSO-E-Wochenlast (zwei Modelle). Achtung: die Wochenlast liegt zu beiden Cut-offs vor,
+    07 -> 08 ist damit eine Merkmals-Ablation, keine neue Information; Nulltest 07 = 08 entfällt.
+  - E3 NN-Konfiguration = D-2 live ohne EXAA, fest (Quantil: level, holdout last, wd 1e-3, CQR, trend, gas, dwind;
+    Punkt: level, mse, bias_shift, dropout 0.1, dwind, gas). Varianten nur vorab gelistet, 2-%-Regel.
+  - E4 Wetter: Wind 10 m (c5 + Offshore; LSDF hat keine 100 m), Globalstrahlung = direkt + diffus (c5, 15 min),
+    Temperatur pop_c1 (LEAR: Heizgradtage), keine Böen.
+  - E5 zuerst ohne EPS-Streuung; Streuung später als vorab festgelegte Ablation.
+  - E6 Wochenlast ohne Abwarten des Loggers (Revisionsrisiko ungeprüft, Logger läuft weiter).
+  - E7 Slot-MLP. E8 Punkt-Einreichung (Ensemble ja/nein) erst nach dem Backtest.
 
 ## Auswertung
 
