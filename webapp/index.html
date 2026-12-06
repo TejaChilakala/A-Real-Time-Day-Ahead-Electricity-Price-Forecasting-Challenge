@@ -3,37 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b1433">
+<meta name="theme-color" content="#f2f2f7">
 <title>DayAhead Monitor</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500&family=Inter:wght@400;500;600;800&family=IBM+Plex+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;700&family=Libre+Franklin:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=IBM+Plex+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;700&family=Libre+Franklin:wght@400;500;700;800&family=Arimo:wght@400;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: control room, the verdict readable in two seconds, details one tap away.
    IDEA: an operations board: one verdict, one tile per cut-off, then drill-down tabs (runs, logs, forecasts).
    PICTURE: per cut-off tile with a two-stage pipeline (training -> submission) and the forecast curve with its band.
-   COLOUR and TYPE: navy ground; status only in teal/yellow/red/blue from the weather scale; Red Hat Display/Text/Mono.
+   COLOUR and TYPE: four switchable proposals (Hell, Zeitung, KIT, Apple) as token sets; status colours carry meaning only.
    LAYOUT: phone-first column, sticky header, bottom tabs, run details in a bottom sheet; two columns from 760px. */
-:root{color-scheme:dark;--bg:#0b1433;--card:#121d45;--card2:#1a2760;--line:#24336f;--ink:#eef1ff;--mute:#9aa6d6;
---ok:#4fc1c6;--warn:#f7e463;--bad:#e8452c;--run:#6f82ff;--skip:#5d6aa3;--pad:16px;
---font-d:"Red Hat Display",system-ui,sans-serif;--font-t:"Red Hat Text",system-ui,sans-serif;--font-m:"Red Hat Mono",ui-monospace,monospace;
---r:16px;--r2:12px;--pill:999px;--shadow:none;--nav:#0a1230;--sheet:#101a42;--hero:linear-gradient(135deg,#1c2b70,#141f4e);--onc:#0b1433;--sw:#2a3876;
---logbg:#070d24;--log-s:#cfd6ff;--log-e:#ffd2ca;--log-t:#eef1ff;--grid:#24336f;
---m-ens:#eef1ff;--m-sqra:#4fc1c6;--m-nn:#ff9b7a;--c-d3:#6f82ff;--c-d2:#4fc1c6;--c-d1:#f7e463;--band:#6f82ff;--act:#f7e463}
-/* Proposal A "Hell": calm light system look, white cards with soft shadow, Inter */
+:root{color-scheme:light;--bg:#f2f2f7;--card:#fff;--card2:#f2f2f7;--line:#e2e2ea;--ink:#111114;--mute:#6b6b76;
+--pad:16px;--pill:999px;
+--ok:#1a9e5c;--warn:#d98f00;--bad:#e5484d;--run:#0a84ff;--skip:#a1a1aa;
+--font-d:"Inter",system-ui,sans-serif;--font-t:"Inter",system-ui,sans-serif;--font-m:"IBM Plex Mono",ui-monospace,monospace;
+--r:18px;--r2:12px;--shadow:0 1px 2px rgba(0,0,0,.05),0 6px 20px rgba(0,0,0,.05);--nav:rgba(255,255,255,.96);--sheet:#fff;--hero:#fff;--onc:#fff;--sw:#d4d4dc;
+--logbg:#f7f7fa;--log-s:#111114;--log-e:#9b1c1f;--log-t:#33333b;--grid:#e6e6ee;
+--m-ens:#111114;--m-sqra:#0a84ff;--m-nn:#ff6a3d;--c-d3:#a9c2ff;--c-d2:#3d7bff;--c-d1:#1b2fa8;--band:#0a84ff;--act:#e5a000}
+/* Proposal "Hell" (also the base tokens): calm light system look, white cards with soft shadow, Inter */
 :root[data-look=hell]{color-scheme:light;--bg:#f2f2f7;--card:#fff;--card2:#f2f2f7;--line:#e2e2ea;--ink:#111114;--mute:#6b6b76;
 --ok:#1a9e5c;--warn:#d98f00;--bad:#e5484d;--run:#0a84ff;--skip:#a1a1aa;
 --font-d:"Inter",system-ui,sans-serif;--font-t:"Inter",system-ui,sans-serif;--font-m:"IBM Plex Mono",ui-monospace,monospace;
 --r:18px;--r2:12px;--shadow:0 1px 2px rgba(0,0,0,.05),0 6px 20px rgba(0,0,0,.05);--nav:rgba(255,255,255,.96);--sheet:#fff;--hero:#fff;--onc:#fff;--sw:#d4d4dc;
 --logbg:#f7f7fa;--log-s:#111114;--log-e:#9b1c1f;--log-t:#33333b;--grid:#e6e6ee;
 --m-ens:#111114;--m-sqra:#0a84ff;--m-nn:#ff6a3d;--c-d3:#a9c2ff;--c-d2:#3d7bff;--c-d1:#1b2fa8;--band:#0a84ff;--act:#e5a000}
-/* Proposal B "Terminal": dense dark ops console, monospace figures, small radii */
-:root[data-look=terminal]{color-scheme:dark;--bg:#0d1117;--card:#161b22;--card2:#1f2630;--line:#30363d;--ink:#e6edf3;--mute:#8b949e;
---ok:#3fb950;--warn:#d29922;--bad:#f85149;--run:#58a6ff;--skip:#6e7681;
---font-d:"IBM Plex Mono",ui-monospace,monospace;--font-t:"IBM Plex Sans",system-ui,sans-serif;--font-m:"IBM Plex Mono",ui-monospace,monospace;
---r:6px;--r2:4px;--pill:6px;--nav:#010409;--sheet:#161b22;--hero:#161b22;--onc:#0d1117;--sw:#30363d;
---logbg:#010409;--log-s:#e6edf3;--log-e:#ffb4ad;--log-t:#c9d1d9;--grid:#21262d;
---m-ens:#e6edf3;--m-sqra:#58a6ff;--m-nn:#f0883e;--c-d3:#a371f7;--c-d2:#58a6ff;--c-d1:#39c5cf;--band:#58a6ff;--act:#e3b341}
-/* Proposal C "Zeitung": warm paper, ink rules instead of boxes, Libre Franklin like a newspaper graphics desk */
+/* Proposal "Zeitung": warm paper, ink rules instead of boxes, Libre Franklin like a newspaper graphics desk */
 :root[data-look=zeitung]{color-scheme:light;--bg:#fbefe6;--card:#fff8f2;--card2:#f3e2d6;--line:#e0cbbd;--ink:#1a1817;--mute:#6f6460;
 --ok:#0d7680;--warn:#c27a00;--bad:#990f3d;--run:#0f5499;--skip:#a39890;
 --font-d:"Libre Franklin",system-ui,sans-serif;--font-t:"Libre Franklin",system-ui,sans-serif;--font-m:"IBM Plex Mono",ui-monospace,monospace;
@@ -46,8 +40,41 @@
 :root[data-look=zeitung] .tile{background:transparent;border:0;border-top:4px solid var(--c);border-radius:0;padding-inline:0}
 :root[data-look=zeitung] .run{background:transparent;border:0;border-bottom:1px solid var(--line);border-left:4px solid var(--c);border-radius:0}
 :root[data-look=zeitung] h1,:root[data-look=zeitung] h2{letter-spacing:-.01em}
-:root[data-look=terminal] .tile,:root[data-look=terminal] .run{border-top-width:1px;border-left-width:3px;border-left-color:var(--c)}
-:root[data-look=terminal] .tile{border-top-color:var(--line)}
+/* Proposal "KIT": KIT corporate colours (green 0/150/130, blue 70/100/170), Helvetica/Arial, square boxes, green header band; no logo */
+:root[data-look=kit]{color-scheme:light;--bg:#fff;--card:#fff;--card2:#f2f2f2;--line:#d9d9d9;--ink:#000;--mute:#595959;
+--ok:#009682;--warn:#c98a10;--bad:#a22223;--run:#4664aa;--skip:#9a9a9a;
+--font-d:"Helvetica Neue",Helvetica,Arimo,Arial,sans-serif;--font-t:"Helvetica Neue",Helvetica,Arimo,Arial,sans-serif;--font-m:"IBM Plex Mono",ui-monospace,monospace;
+--r:0px;--r2:0px;--pill:0px;--shadow:none;--nav:#fff;--sheet:#fff;--hero:#f2f2f2;--onc:#fff;--sw:#cfcfcf;
+--logbg:#f7f7f7;--log-s:#000;--log-e:#a22223;--log-t:#333;--grid:#e5e5e5;
+--m-ens:#000;--m-sqra:#4664aa;--m-nn:#a3107c;--c-d3:#23a1e0;--c-d2:#4664aa;--c-d1:#009682;--band:#4664aa;--act:#8cb63c;
+--hd-bg:#009682;--hd-ink:#fff;--hd-mute:rgba(255,255,255,.8);--sel:#009682;--sel-ink:#fff}
+:root[data-look=kit] .card,:root[data-look=kit] .issues li,:root[data-look=kit] .next{border-color:var(--line)}
+:root[data-look=kit] h2{color:var(--ok)}
+:root[data-look=kit] nav button[aria-current=page]{color:var(--ok)}
+:root[data-look=kit] .big{border-radius:0 18px 0 18px}
+/* Proposal "Apple": iOS look after Apple's HIG: system font, grouped background, inset cards, translucent tab bar, follows system light/dark */
+:root[data-look=apple]{color-scheme:light dark;
+--bg:light-dark(#f2f2f7,#000);--card:light-dark(#fff,#1c1c1e);--card2:light-dark(#f2f2f7,#2c2c2e);--line:light-dark(rgba(60,60,67,.18),rgba(84,84,88,.6));
+--ink:light-dark(#000,#fff);--mute:light-dark(rgba(60,60,67,.62),rgba(235,235,245,.62));--fill:light-dark(rgba(120,120,128,.12),rgba(120,120,128,.24));
+--ok:light-dark(#248a3d,#30d158);--warn:light-dark(#b25000,#ff9f0a);--bad:light-dark(#d70015,#ff453a);--run:light-dark(#007aff,#0a84ff);--skip:light-dark(#8e8e93,#8e8e93);
+--font-d:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Inter,system-ui,sans-serif;--font-t:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Inter,system-ui,sans-serif;--font-m:ui-monospace,"SF Mono",Menlo,monospace;
+--r:12px;--r2:10px;--pill:999px;--shadow:none;--nav:light-dark(rgba(249,249,249,.78),rgba(22,22,24,.78));--sheet:light-dark(#fff,#1c1c1e);--hero:light-dark(#fff,#1c1c1e);--onc:#fff;--sw:light-dark(#e9e9ea,#39393d);
+--logbg:light-dark(#fff,#1c1c1e);--log-s:light-dark(#000,#fff);--log-e:light-dark(#d70015,#ff6961);--log-t:light-dark(#3c3c43,#ebebf5);--grid:light-dark(#e5e5ea,#38383a);
+--m-ens:light-dark(#000,#fff);--m-sqra:light-dark(#007aff,#0a84ff);--m-nn:light-dark(#af52de,#bf5af2);--c-d3:light-dark(#5ac8fa,#64d2ff);--c-d2:light-dark(#007aff,#0a84ff);--c-d1:light-dark(#5856d6,#5e5ce6);
+--band:light-dark(#007aff,#0a84ff);--act:light-dark(#ff2d55,#ff375f);--sel:var(--run);--sel-ink:#fff}
+:root[data-look=apple][data-theme=light]{color-scheme:light}:root[data-look=apple][data-theme=dark]{color-scheme:dark}
+:root[data-look=apple] .tile,:root[data-look=apple] .card,:root[data-look=apple] .issues li,:root[data-look=apple] .run,:root[data-look=apple] .next{border:0}
+:root[data-look=apple] .stage{border-left:0}:root[data-look=apple] .stage strong{color:var(--c)}
+:root[data-look=apple] .big{border-radius:50%}
+:root[data-look=apple] .verdict h1{font-size:34px;font-weight:700;letter-spacing:-.02em}
+:root[data-look=apple] h2{font-weight:700;letter-spacing:-.01em}
+:root[data-look=apple] .chip{border:0;background:var(--fill);color:var(--ink)}
+:root[data-look=apple] .chip[aria-pressed=true]{background:var(--run);color:#fff}
+:root[data-look=apple] nav{backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);border-top:.5px solid var(--line)}
+:root[data-look=apple] nav button[aria-current=page]{color:var(--run)}
+:root[data-look=apple] header{background:color-mix(in srgb,var(--bg) 80%,transparent);border-bottom:.5px solid var(--line)}
+:root[data-look=apple] .sw:checked{background:light-dark(#34c759,#30d158)}
+:root[data-look=apple] .run:active,:root[data-look=apple] .tile:active,:root[data-look=apple] .chip:active{transform:scale(.97)}
 .looks{flex:none;display:flex;gap:8px;align-items:center;padding:8px var(--pad);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none;background:var(--card)}
 .looks span{flex:none;font-size:13px;color:var(--mute);white-space:nowrap}
 *{box-sizing:border-box;min-width:0}
@@ -60,9 +87,9 @@ button{background:none;border:0;cursor:pointer}
 html,body{height:100%;overflow:hidden}
 .app{max-width:980px;margin:0 auto;height:100vh;height:100dvh;display:flex;flex-direction:column}
 main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:12px}
-header{flex:none;position:relative;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);
+header{flex:none;position:relative;z-index:5;background:var(--hd-bg,color-mix(in srgb,var(--bg) 92%,transparent));color:var(--hd-ink,inherit);backdrop-filter:blur(10px);
 padding:calc(env(safe-area-inset-top) + 10px) var(--pad) 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
-header b{font:800 17px var(--font-d)}header small{color:var(--mute);font-size:13px;white-space:nowrap;margin-left:auto}
+header b{font:800 17px var(--font-d)}header small{color:var(--hd-mute,var(--mute));font-size:13px;white-space:nowrap;margin-left:auto}
 .icon{width:44px;height:44px;display:grid;place-items:center;border-radius:12px}
 svg.i{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 section{padding:18px var(--pad) 4px}
@@ -115,7 +142,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 10px}
 .tag{font:700 12px var(--font-t);padding:2px 7px;border-radius:6px;background:var(--card2);white-space:nowrap;margin-right:4px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
 .chip{flex:none;border:1px solid var(--line);border-radius:var(--pill);padding:7px 13px;font-size:14px;color:var(--mute);min-height:38px}
-.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.chip[aria-pressed=true]{background:var(--sel,var(--ink));color:var(--sel-ink,var(--bg));border-color:var(--sel,var(--ink));font-weight:700}
 /* logs */
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 select,input[type=search]{font-size:16px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px;border-radius:var(--r2)}
@@ -262,7 +289,8 @@ function dash(){
  $('#src').textContent=`Daten aus results/live (VM-Logs und eingereichte Payloads), ${runs.length} Läufe der letzten Tage. Entwurf, noch ohne automatische Aktualisierung.`;
 }
 
-const cv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+const cv=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color;};
 const MOD={ensemble:['Ensemble'],sqra:['SQRA'],nn:['NN']},CUTC={},COL={};
 function applyLook(){MOD.ensemble[1]=cv('--m-ens');MOD.sqra[1]=cv('--m-sqra');MOD.nn[1]=cv('--m-nn');
  CUTC['D-3']=cv('--c-d3');CUTC['D-2']=cv('--c-d2');CUTC['D-1']=cv('--c-d1');
@@ -493,13 +521,15 @@ $('#logsel').innerHTML=days.slice().reverse().map(d=>`<optgroup label="${dm(d)}"
 $('#logf').innerHTML=[['all','Alles'],['steps','Schritte'],['prob','Probleme']].map(([k,l])=>`<button class="chip" aria-pressed="${k==='all'}" data-lf="${k}">${l}</button>`).join('');
 const bad=runs.filter(r=>r.day===today&&r.status==='bad').length;
 if(bad)document.querySelector('nav [data-v=runs]').insertAdjacentHTML('beforeend',`<span class="badge">${bad}</span>`);
-const LOOKS=[['nacht','Nacht (aktuell)'],['hell','A Hell'],['terminal','B Terminal'],['zeitung','C Zeitung']];
-let look='nacht';try{look=localStorage.getItem('look')||'nacht';}catch{}
-function setLook(l){look=l;l==='nacht'?document.documentElement.removeAttribute('data-look'):document.documentElement.setAttribute('data-look',l);
+const LOOKS=[['hell','Hell'],['zeitung','Zeitung'],['kit','KIT'],['apple','Apple']];
+let look='hell';try{look=localStorage.getItem('look')||'hell';}catch{}
+if(!LOOKS.some(x=>x[0]===look))look='hell';
+function setLook(l){look=l;document.documentElement.setAttribute('data-look',l);
  try{localStorage.setItem('look',l);}catch{}
  $('#looks').innerHTML='<span>Designvorschlag</span>'+LOOKS.map(([k,n])=>`<button class="chip" aria-pressed="${k===look}" data-look-btn="${k}">${n}</button>`).join('');
  applyLook();dash();fcView();}
 setLook(look);runsView();logView();
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>setLook(look));}catch{}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 $('#logsel').onchange=logView;$('#logq').oninput=logView;$('#fcsel').onchange=()=>{fcPick[fcP]=$('#fcsel').value;fcView();};$('#gear').onclick=settings;
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText([...$('#log').children].map(d=>d.textContent).join('\n'));$('#copy').textContent='Kopiert';}catch{$('#copy').textContent='Nicht möglich';}setTimeout(()=>$('#copy').textContent='Kopieren',1500);};
