@@ -115,9 +115,9 @@ def nn_train_rows(f: pd.DataFrame, cols: list, target: pd.Timestamp, lead: int):
 def fit_nn(f: pd.DataFrame, cols: list, cfg, target: pd.Timestamp, lead: int, seeds) -> dict:
     import torch
     torch.set_num_threads(1)
-    from pipeline.nn.model import QuantileMLP
+    from pipeline.nn.model import make_model
     X, y, days = nn_train_rows(f, cols, target, lead)
-    models = [QuantileMLP(s, cfg).fit(X, y, days) for s in seeds]
+    models = [make_model(s, cfg).fit(X, y, days) for s in seeds]
     return {"cols": cols, "cfg": cfg.as_dict(), "models": models, "n_train_rows": len(X),
             "best_epochs": [m.best_epoch for m in models],
             "fingerprint": fingerprint(X.assign(_y=y))}

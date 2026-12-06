@@ -50,7 +50,7 @@ def forecast_day(args):
     import torch
 
     torch.set_num_threads(1)
-    from pipeline.nn.model import QuantileMLP
+    from pipeline.nn.model import make_model
 
     f, cols, target, lead, seeds, cfg = args
     days = pd.DatetimeIndex(f.index.get_level_values("delivery_date"))
@@ -61,7 +61,7 @@ def forecast_day(args):
     per_seed, fits = [], []
     for s in seeds:
         t0 = time.perf_counter()
-        m = QuantileMLP(s, cfg).fit(X, y, days[tr])
+        m = make_model(s, cfg).fit(X, y, days[tr])
         q = m.predict_quantiles(f.loc[te, cols])
         per_seed.append(pd.DataFrame(q, index=f.index[te], columns=qcols).assign(seed=s))
         fits.append({"delivery_date": target.date(), "seed": s, "best_epoch": m.best_epoch,

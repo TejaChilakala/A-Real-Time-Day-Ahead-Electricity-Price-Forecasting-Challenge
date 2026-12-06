@@ -28,7 +28,18 @@ Tuning options (Config fields):
 - conformal=True: split-conformal widening of the 50 % and 95 % intervals (CQR, Romano et al. 2019)
   using the hold-out-phase model on the hold-out days; median unchanged.
 
-Interface: QuantileMLP(seed, config).fit(X_df, y, days) / .predict_quantiles(X_df) -> ndarray (n, 5)
+Day-level architectures (experiment 06.12.2026, D-2 point first; Config.arch, default "mlp" = the slot MLP above):
+- arch="day": day MLP. One example = one delivery day (96 x the same input columns). Layer 1 is a slot encoder
+  (Linear n_in -> DAY_ENC + ReLU) with weights shared across the 96 slots, the 96 encodings are concatenated
+  (96 * DAY_ENC) and passed through one dense hidden layer (DAY_HIDDEN, ReLU, dropout) to 96 x n_out outputs.
+- arch="bilstm": bidirectional LSTM over the 96 slots of the delivery day (MTU 1 -> 96, hidden LSTM_HIDDEN per
+  direction, 1 layer), then dropout and a linear head shared across slots (2 * LSTM_HIDDEN -> n_out).
+  Bidirectional is leakage-free: all inputs of all 96 slots are known at the cut-off, the target is never an input.
+Both use exactly the slot model's input columns, scaling, loss, hold-out/early stopping, refit, bias shift and CQR;
+only the network and the batching (DAY_BATCH days per mini-batch) differ. Rows must form complete days of 96 MTU.
+
+Interface: make_model(seed, config) -> QuantileMLP | DayModel; .fit(X_df, y, days) / .predict_quantiles(X_df)
+-> ndarray (n, 5), point model (n, 1)
 """
 
 from __future__ import annotations
@@ -47,6 +58,8 @@ BATCH, LR, PATIENCE, MAX_EPOCHS = 512, 1e-3, 10, 200
 Z_075 = 0.6744897501960817
 MINMAX_PREFIX = ("rad_", "ens_rel_sd_rad")
 RATIO_FLOOR = 10.0  # EUR/MWh; the 7-day level was never below 46 in the data (03.12.2026)
+N_MTU = 96
+DAY_BATCH, DAY_ENC, DAY_HIDDEN, LSTM_HIDDEN = 16, 16, 128, 64  # fixed before any run (06.12.2026), no tuning
 
 
 @dataclass(frozen=True)
@@ -74,9 +87,13 @@ class Config:
     amp_scale: bool = False      # point: rescale the intraday profile around the daily mean (factor from hold-out)
     level_shrink: bool = False   # point: shrink the daily mean towards the level anchor (factor from hold-out)
     peak_weight: float = 0.0     # training weight 1 + peak_weight for slots at or above their day's 90th percentile
+    arch: str = "mlp"            # "mlp" (slot MLP) | "day" (day MLP) | "bilstm" (BiLSTM over the 96 slots)
 
     def as_dict(self) -> dict:
-        return asdict(self)
+        d = asdict(self)
+        if d["arch"] == "mlp":  # keep dicts of existing configs unchanged (prefit bundles compare cfg.as_dict())
+            del d["arch"]
+        return d
 
 
 def _robust(x: np.ndarray) -> tuple[float, float]:
@@ -330,3 +347,102 @@ class QuantileMLP:
                 q[:, hi] += c[1, b]
             q = np.sort(q, axis=1)
         return q
+
+
+class _DayMLPNet(nn.Module):
+    def __init__(self, n_in: int, n_out: int, cfg: Config):
+        super().__init__()
+        self.n_out = n_out
+        self.enc = nn.Sequential(nn.Linear(n_in, DAY_ENC), nn.ReLU())
+        self.head = nn.Sequential(nn.Linear(N_MTU * DAY_ENC, DAY_HIDDEN), nn.ReLU(), nn.Dropout(cfg.dropout),
+                                  nn.Linear(DAY_HIDDEN, N_MTU * n_out))
+
+    def forward(self, x):  # x (B, 96, n_in) -> (B, 96, n_out)
+        z = self.enc(x).flatten(1)
+        return self.head(z).view(-1, N_MTU, self.n_out)
+
+
+class _BiLSTMNet(nn.Module):
+    def __init__(self, n_in: int, n_out: int, cfg: Config):
+        super().__init__()
+        self.lstm = nn.LSTM(n_in, LSTM_HIDDEN, batch_first=True, bidirectional=True)
+        self.drop = nn.Dropout(cfg.dropout)
+        self.head = nn.Linear(2 * LSTM_HIDDEN, n_out)
+
+    def forward(self, x):  # x (B, 96, n_in) -> (B, 96, n_out)
+        h, _ = self.lstm(x)
+        return self.head(self.drop(h))
+
+
+class DayModel(QuantileMLP):
+    """Day-level network (Config.arch "day" or "bilstm") on the slot model's rows; see the module docstring."""
+
+    def _order(self, X: pd.DataFrame) -> np.ndarray:
+        """Row order (delivery day, MTU); every day must have exactly 96 rows."""
+        idx = pd.DataFrame({"d": X.index.get_level_values(0), "m": np.asarray(X.index.get_level_values(1), int)})
+        n = idx.groupby("d").size()
+        if (n != N_MTU).any():
+            raise ValueError(f"day model needs {N_MTU} rows per day; incomplete: {list(n[n != N_MTU].index[:5])}")
+        return np.lexsort((idx["m"].to_numpy(), pd.factorize(idx["d"], sort=True)[0]))
+
+    def fit(self, X: pd.DataFrame, y: np.ndarray, days):
+        o = self._order(X)  # sorted rows: the inherited fit keeps this order, so _train can reshape to days
+        return super().fit(X.iloc[o], np.asarray(y)[o], pd.DatetimeIndex(days)[o])
+
+    def _make_net(self, n_in: int) -> nn.Module:
+        n_out = 1 if self.cfg.loss == "mse" else len(QUANTILES)
+        return (_BiLSTMNet if self.cfg.arch == "bilstm" else _DayMLPNet)(n_in, n_out, self.cfg)
+
+    @staticmethod
+    def _days(a: np.ndarray | None):
+        return None if a is None else torch.from_numpy(np.ascontiguousarray(a)).view(-1, N_MTU, *a.shape[1:])
+
+    def _train(self, Xt, yt, wt, Xv=None, yv=None, epochs=MAX_EPOCHS):
+        torch.manual_seed(self.seed)
+        rng = np.random.default_rng(self.seed)
+        net = self._make_net(Xt.shape[1])
+        opt = torch.optim.Adam(net.parameters(), lr=LR, weight_decay=self.cfg.weight_decay)
+        Xt_, yt_, wt_ = self._days(Xt), self._days(yt), self._days(wt)
+        Xv_, yv_ = self._days(Xv), self._days(yv)
+        best, best_ep, wait, best_state = np.inf, epochs, 0, None
+        for ep in range(1, epochs + 1):
+            net.train()
+            perm = rng.permutation(len(Xt_))
+            for i in range(0, len(perm), DAY_BATCH):
+                b = perm[i:i + DAY_BATCH]
+                opt.zero_grad()
+                out = net(Xt_[b])
+                loss = self._loss(out.reshape(-1, out.shape[-1]), yt_[b].reshape(-1),
+                                  wt_[b].reshape(-1) if wt_ is not None else None)
+                loss.backward()
+                opt.step()
+            if Xv_ is not None:
+                net.eval()
+                with torch.no_grad():
+                    out = net(Xv_)
+                    v = float(self._loss(out.reshape(-1, out.shape[-1]), yv_.reshape(-1)))
+                if v < best - 1e-6:
+                    best, best_ep, wait = v, ep, 0
+                    best_state = {k: t.clone() for k, t in net.state_dict().items()}
+                else:
+                    wait += 1
+                    if wait >= PATIENCE:
+                        break
+        if best_state is not None:
+            net.load_state_dict(best_state)
+        return net, best_ep, best
+
+    def _predict(self, net, scaler, X):
+        o = self._order(X)
+        Xs = scaler.transform_X(X.iloc[o])
+        net.eval()
+        with torch.no_grad():
+            z = net(self._days(Xs)).reshape(len(X), -1).numpy()
+        out = np.empty_like(z)
+        out[o] = z  # back to the caller's row order
+        return np.sort(scaler.inverse_y(out, X), axis=1)
+
+
+def make_model(seed: int = 0, config: Config = Config()) -> QuantileMLP:
+    """Slot MLP (arch "mlp") or day-level network (arch "day" / "bilstm")."""
+    return (DayModel if config.arch in ("day", "bilstm") else QuantileMLP)(seed, config)
