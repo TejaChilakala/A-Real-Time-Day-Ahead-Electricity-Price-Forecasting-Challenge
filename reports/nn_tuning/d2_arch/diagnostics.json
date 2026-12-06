@@ -1,0 +1,77 @@
+{
+ "n_days": 91,
+ "paired_BL_minus_base": {
+  "mean": -0.042,
+  "median": 0.717,
+  "BL_better_days": 40
+ },
+ "rmse_by_tercile_of_base": {
+  "base": {
+   "easy": 19.154,
+   "medium": 33.366,
+   "hard": 58.528
+  },
+  "DM": {
+   "easy": 26.279,
+   "medium": 34.961,
+   "hard": 55.402
+  },
+  "BL": {
+   "easy": 21.998,
+   "medium": 30.852,
+   "hard": 57.975
+  }
+ },
+ "BL_better_share_by_tercile": {
+  "easy": 0.258,
+  "medium": 0.567,
+  "hard": 0.5
+ },
+ "rmse_by_weekday_0_mon": {
+  "base": {
+   "0": 44.964,
+   "1": 37.39,
+   "2": 39.016,
+   "3": 41.776,
+   "4": 31.78,
+   "5": 34.049,
+   "6": 28.764
+  },
+  "DM": {
+   "0": 47.257,
+   "1": 37.892,
+   "2": 36.761,
+   "3": 44.788,
+   "4": 38.627,
+   "5": 34.81,
+   "6": 31.06
+  },
+  "BL": {
+   "0": 43.816,
+   "1": 40.477,
+   "2": 38.559,
+   "3": 41.991,
+   "4": 33.823,
+   "5": 33.483,
+   "6": 25.293
+  }
+ },
+ "mean_abs_change_15min": {
+  "y_true": 8.923,
+  "base": 5.789,
+  "DM": 8.941,
+  "BL": 4.219
+ },
+ "seed_sd_mean": {
+  "base": 9.657,
+  "DM": 18.135,
+  "BL": 11.59
+ },
+ "corr_errors": {
+  "base_BL": 0.937,
+  "base_DM": 0.824
+ },
+ "corr_daily_rmse_base_BL": 0.917,
+ "mean_base_BL_rmse_daily": 36.146,
+ "base_rmse_daily": 36.82
+}

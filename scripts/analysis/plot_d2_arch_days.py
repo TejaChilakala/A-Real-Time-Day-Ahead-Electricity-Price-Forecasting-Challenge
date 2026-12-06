@@ -1,6 +1,8 @@
 """D-2 point architecture experiment (nn_d2_arch.py, autumn 01.09.-30.11.2026, n = 91): descriptive figures.
 
 1. mtu.{png,svg}:   RMSE and bias (actual - forecast) per quarter-hour of the day, over all autumn days.
+4. diagnostics.json: paired daily RMSE difference BiLSTM - slot MLP, by difficulty tercile and weekday, profile
+   roughness (mean |change per 15 min|), seed spread, error correlation, descriptive mean of slot MLP and BiLSTM.
 2. weeks.{png,svg}: actual price and the three forecasts for the best and the worst full week (Mon-Sun).
 3. days.{png,svg}:  the same for the best and the worst day.
 Best/worst are ranked by the live model (slot MLP, mean of daily RMSE), so the reference is the model in use.
@@ -23,6 +25,8 @@ import pandas as pd  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts" / "analysis"))
+import json  # noqa: E402
+
 import nn_d2_arch as arch  # noqa: E402
 
 OUT = REPO / "reports" / "nn_tuning" / "d2_arch"
@@ -142,6 +146,30 @@ def plot_periods(f: pd.DataFrame, dr: pd.DataFrame) -> dict:
     return info
 
 
+def diagnostics(f: pd.DataFrame, dr: pd.DataFrame) -> dict:
+    dr = dr.copy()
+    dr.index = pd.DatetimeIndex(dr.index)
+    d = dr["BL"] - dr["base"]
+    terc = pd.qcut(dr["base"], 3, labels=["easy", "medium", "hard"])
+    seeds = {v: float(pd.read_csv(arch.run_dir(v, "autumn") / "mlp_seeds.csv.gz")
+                      .groupby(["delivery_date", "mtu"])["y_pred"].std().mean()) for v in MODELS}
+    e = {v: (f["y_true"] - f[v]).to_numpy() for v in MODELS}
+    avg = (f["base"] + f["BL"]) / 2
+    r_avg = ((f["y_true"] - avg) ** 2).groupby(level=0).mean() ** 0.5
+    out = {"n_days": int(len(dr)),
+           "paired_BL_minus_base": {"mean": d.mean(), "median": d.median(), "BL_better_days": int((d < 0).sum())},
+           "rmse_by_tercile_of_base": dr.groupby(terc, observed=True).mean().to_dict(),
+           "BL_better_share_by_tercile": (d < 0).groupby(terc, observed=True).mean().to_dict(),
+           "rmse_by_weekday_0_mon": dr.groupby(dr.index.dayofweek).mean().to_dict(),
+           "mean_abs_change_15min": {v: float(f[v].groupby(level=0).diff().abs().mean()) for v in ["y_true", *MODELS]},
+           "seed_sd_mean": seeds,
+           "corr_errors": {"base_BL": float(np.corrcoef(e["base"], e["BL"])[0, 1]),
+                           "base_DM": float(np.corrcoef(e["base"], e["DM"])[0, 1])},
+           "corr_daily_rmse_base_BL": float(dr["base"].corr(dr["BL"])),
+           "mean_base_BL_rmse_daily": float(r_avg.mean()), "base_rmse_daily": float(dr["base"].mean())}
+    return json.loads(json.dumps(out, default=lambda x: round(float(x), 3)), parse_float=lambda x: round(float(x), 3))
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     f = load()
@@ -156,6 +184,9 @@ def main() -> None:
     for name, (a, b) in hours.items():
         sl = t.loc[a:b]
         print(name, {v: round(float(np.sqrt((sl[(v, "rmse")] ** 2).mean())), 1) for v in MODELS})
+    diag = diagnostics(f, dr)
+    (OUT / "diagnostics.json").write_text(json.dumps(diag, indent=1, default=str))
+    print(json.dumps(diag)[:1500])
     print("wrote", OUT.relative_to(REPO))
 
 
