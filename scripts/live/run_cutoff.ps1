@@ -37,9 +37,11 @@ $Stamp = $Berlin.ToString("yyyy-MM-dd_HHmm")
 
 # 0. one run at a time: the retry task must not start while the main run is still busy (git, submission markers)
 $Lock = Join-Path $env:TEMP "dayahead_$Cutoff.lock"
+# cut-off hour (Berlin): 12 for D-3/D-2, 7/8/9 for D-1_07/08/09
+$CutHour = if ($Cutoff -match '^D-1_(\d{2})$') { [int]$Matches[1] } else { 12 }
 if ($Retry) {
-    # wait for a still active main run (at most until the cut-off 12:00 Berlin), then skip if it submitted everything
-    while ((Test-Path $Lock) -and ([TimeZoneInfo]::ConvertTimeBySystemTimeZoneId((Get-Date), "W. Europe Standard Time").Hour -lt 12)) {
+    # wait for a still active main run (at most until the cut-off), then skip if it submitted everything
+    while ((Test-Path $Lock) -and ([TimeZoneInfo]::ConvertTimeBySystemTimeZoneId((Get-Date), "W. Europe Standard Time").Hour -lt $CutHour)) {
         $other = Get-Content $Lock -ErrorAction SilentlyContinue
         if (-not ($other -and (Get-Process -Id ([int]$other) -ErrorAction SilentlyContinue))) { break }
         Start-Sleep -Seconds 20
@@ -86,7 +88,7 @@ $Head = (git rev-parse --short HEAD)
 Write-Host "code version $Head"
 
 # 2. health check
-& $Py -m pytest -q -p no:warnings tests/test_cutoff_backtest_leakage.py tests/test_gas_features.py tests/test_nn_mlp.py tests/test_features_ifs.py
+& $Py -m pytest -q -p no:warnings tests/test_cutoff_backtest_leakage.py tests/test_gas_features.py tests/test_nn_mlp.py tests/test_features_ifs.py tests/test_features_icon_d1.py
 $Healthy = ($LASTEXITCODE -eq 0)
 $Fallback = $false
 if (-not $Healthy) {

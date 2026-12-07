@@ -475,14 +475,17 @@ def main(argv=None) -> None:
         X, Y = cb.daily_matrix(a.cutoff, wl)
         X_live = cb.daily_matrix(a.cutoff, wl, live=True)[0] if d1 else None
         calib = pd.date_range(run - pd.Timedelta(days=cb.SQRA_DAYS - 1), run, freq="D")
-        hist = lear_history(a.cutoff)
-        missing = [d for d in calib if any(d not in h.index.get_level_values(0) for h in hist.values())]
-        missing = [d.tz_localize(cb.TZ) for d in missing if d.tz_localize(cb.TZ) in X.index
-                   and (X_live is None or d.tz_localize(cb.TZ) in X_live.index)]
-        log.step("history", calib_days=len(calib), missing=len(missing))
-        if missing:
-            append_live(a.cutoff, run_lear_days(X, Y, missing, lead, a.jobs, X_live))
-            log.step("backfill done", days=len(missing), sklearn_convergence_warnings=LEAR_WARNINGS["n"])
+        if (cb.OUT / a.cutoff / LEAR_BACKTEST_TAG.get(a.cutoff, "v2") / "meta.json").exists():
+            hist = lear_history(a.cutoff)
+            missing = [d for d in calib if any(d not in h.index.get_level_values(0) for h in hist.values())]
+            missing = [d.tz_localize(cb.TZ) for d in missing if d.tz_localize(cb.TZ) in X.index
+                       and (X_live is None or d.tz_localize(cb.TZ) in X_live.index)]
+            log.step("history", calib_days=len(calib), missing=len(missing))
+            if missing:
+                append_live(a.cutoff, run_lear_days(X, Y, missing, lead, a.jobs, X_live))
+                log.step("backfill done", days=len(missing), sklearn_convergence_warnings=LEAR_WARNINGS["n"])
+        else:
+            log.flags.append("no LEAR backtest for the SQRA calibration: history backfill skipped")
         prefit_models(a.cutoff, frame, X, Y, target, lead, a.jobs, log)
         (out / "prefit_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1,
                                                         default=str))
@@ -505,6 +508,11 @@ def main(argv=None) -> None:
 
     # LEAR/SQRA is only needed for the sqra and ensemble accounts; NN-only runs skip it (minutes vs. ~1 h).
     need_lear = bool({"sqra", "ensemble"} & set(selected))
+    bt_meta = cb.OUT / a.cutoff / LEAR_BACKTEST_TAG.get(a.cutoff, "v2") / "meta.json"
+    if need_lear and not bt_meta.exists():  # e.g. a new cut-off whose LEAR backtest (SQRA calibration) is not done
+        log.flags.append(f"no LEAR backtest {bt_meta.parent} for the SQRA calibration: NN only")
+        selected = [m for m in selected if m == "nn"]
+        need_lear = False
     q = None
     if not need_lear:
         log.step("LEAR/SQRA skipped", models=selected)
