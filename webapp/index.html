@@ -256,13 +256,13 @@ const todays=runs.filter(r=>r.day===today);
 const SCHED=[['02:00','D-3','Training'],['02:30','D-2','Training'],['11:00','D-2','Abgabe'],['11:15','D-2','Wiederholung'],['11:30','D-3','Abgabe'],['11:45','D-3','Wiederholung']];
 
 function stageOf(cut,kind){const l=todays.filter(r=>r.cutoff===cut&&r.kind===kind);
- return l.find(r=>r.status==='ok'||r.status==='warn')||l[l.length-1];}
+ const g=l.filter(r=>r.status==='ok'||r.status==='warn');return g[g.length-1]||l[l.length-1];}
 // payloads submitted for a cut-off on the current day, over all its runs (a retry can add the rest)
 function subsOf(cut){return [...new Set(todays.filter(r=>r.cutoff===cut&&r.kind==='forecast').flatMap(r=>r.submitted||[]))];}
 function fbOf(cut){return todays.find(r=>r.cutoff===cut&&r.fallback)?.fallback;}
 function fbReason(fb,subs){const m=fb&&fb.match(/EXAA of (\d{4}-\d{2}-\d{2}) missing/);
  return (m?`EXAA für ${dm(m[1])} fehlte · `:fb?fb+' · ':'')+'eingereicht: '+subs.map(x=>x.replace(' point',' Punkt').replace(' quantile',' Quantil').replace(/^nn/,'NN').replace(/^sqra/,'SQRA').replace(/^ensemble/,'Ensemble')).join(', ');}
-const runLab=r=>r.partial?`Fallback ${r.submitted.length}/6`:ST[r.status][1];
+const runLab=r=>r.waiting?'wartet auf EXAA':r.partial?`Fallback ${r.submitted.length}/6`:ST[r.status][1];
 function why(r){if(r.errors?.length)return r.errors[r.errors.length-1];if(r.warnings?.length)return r.warnings.join(' · ');return '';}
 
 function dash(){
@@ -272,25 +272,26 @@ function dash(){
  const fails=todays.filter(r=>r.status==='bad').length;
  // per cut-off: complete, partial (fallback), failed (forecast ran, nothing submitted) or pending (no forecast run yet)
  const pend=cuts.filter(c=>!todays.some(r=>r.cutoff===c&&r.kind==='forecast'));
- const failed=cuts.filter(c=>!pend.includes(c)&&!subsOf(c).length);
- const s=done.length===cuts.length?'ok':failed.length?'bad':part.length?'warn':'run';
+ const wait=cuts.filter(c=>!subsOf(c).length&&todays.some(r=>r.cutoff===c&&r.kind==='forecast')&&todays.filter(r=>r.cutoff===c&&r.kind==='forecast').every(r=>r.waiting));
+ const failed=cuts.filter(c=>!pend.includes(c)&&!wait.includes(c)&&!subsOf(c).length);
+ const s=done.length===cuts.length?'ok':failed.length?'bad':part.length||wait.length?'warn':'run';
  const head=done.length===cuts.length?'Alles eingereicht':[...done.map(c=>`${c} komplett`),...part.map(c=>`${c} nur ${subsOf(c).length}/6`),
-  ...failed.map(c=>`${c} fehlt`),...pend.map(c=>`${c} ausstehend`)].join(' · ').replace(/D-/g,'D\u2011');
+  ...wait.map(c=>`${c} wartet auf EXAA`),...failed.map(c=>`${c} fehlt`),...pend.map(c=>`${c} ausstehend`)].join(' · ').replace(/D-/g,'D\u2011');
  $('#verdict').style.setProperty('--c',ST[s][0]);
  $('#verdict').innerHTML=`<div class="big" style="--c:${ST[s][0]}"><svg class="i" viewBox="0 0 24 24">${ICON[s]}</svg></div>
  <div><h1>${head}</h1>
  <p>${dm(today)}: ${cuts.reduce((n,c)=>n+subsOf(c).length,0)} von ${cuts.length*6} Payloads${fails?` · ${fails} Fehlversuch${fails>1?'e':''}, ${done.length===cuts.length?'durch Wiederholung behoben':'offen'}`:' · keine Fehler'}</p></div>`;
  $('#tiles').innerHTML=cuts.map(c=>{
   const t=stageOf(c,'train'),f=stageOf(c,'forecast');
-  const ns=subsOf(c).length,fb=fbOf(c),ok=ns===6,part=ns>0&&ns<6;
-  const tc=ok?(todays.some(r=>r.cutoff===c&&(r.status==='bad'||r.status==='warn'))||t?.status==='warn'?'warn':'ok'):part?'warn':(f?'bad':'skip');
+  const ns=subsOf(c).length,fb=fbOf(c),ok=ns===6,part=ns>0&&ns<6,wt=!ns&&f?.waiting;
+  const tc=ok?(todays.some(r=>r.cutoff===c&&(r.status==='bad'||r.status==='warn'))||t?.status==='warn'?'warn':'ok'):part||wt?'warn':(f?'bad':'skip');
   const st=(r,lab)=>{const k=r?(r.kind==='forecast'&&part?'warn':r.status):'skip';
-   return `<div class="stage" style="--c:${ST[k][0]}"><small>${lab}</small><strong>${!r?'ausstehend':r.kind==='forecast'&&part?'Fallback':ST[k][1]}</strong>
+   return `<div class="stage" style="--c:${ST[k][0]}"><small>${lab}</small><strong>${!r?'ausstehend':r.kind==='forecast'&&part?'Fallback':r.waiting?'wartet auf EXAA':ST[k][1]}</strong>
    <div class="t">${r?`${r.time} · ${dur(r.duration_s)}${r.kind==='forecast'?` · ${ns}/6`:''}`:'–'}</div></div>`;};
   const P=D.forecasts[f?.target]?.[c];
   const fc=f?.forecast?.sqra!=null?f.forecast:P&&{sqra:mean(P.sqra_point?.values),nn_point:mean(P.nn_point?.values),sqra_w95:mean(P.sqra_quantile?.values.map(r=>r[4]-r[0]))};
-  return `<div class="tile" style="--c:${ST[tc][0]}" data-run="${f?.id||t?.id||''}"><div class="hd"><b>${c}</b><span>Zieltag ${dm(f?.target||t?.target)}</span><em>${ok?'eingereicht':part?`nur ${ns}/6`:'offen'}</em></div>
-  <div class="pipe">${st(t,'Training')}${st(f,'Abgabe')}</div>${part?`<p class="fb">${esc(fbReason(fb,subsOf(c)))}</p>`:''}
+  return `<div class="tile" style="--c:${ST[tc][0]}" data-run="${f?.id||t?.id||''}"><div class="hd"><b>${c}</b><span>Zieltag ${dm(f?.target||t?.target)}</span><em>${ok?'eingereicht':part?`nur ${ns}/6`:wt?'Wiederholung':'offen'}</em></div>
+  <div class="pipe">${st(t,'Training')}${st(f,'Abgabe')}</div>${part?`<p class="fb">${esc(fbReason(fb,subsOf(c)))}</p>`:ok&&fb?`<p class="fb">${esc(fbReason(fb,[]).replace(' · eingereicht: ',' · NN ohne EXAA eingereicht, SQRA/Ensemble mit EXAA'))}</p>`:''}
   <div class="nums"><div><small>SQRA-Median</small><b>${eur(fc?.sqra)} <span>€/MWh</span></b></div><div><small>NN Punkt</small><b>${eur(fc?.nn_point)} <span>€/MWh</span></b></div><div><small>95 % Breite</small><b>${eur(fc?.sqra_w95,0)} <span>€</span></b></div></div></div>`;}).join('');
  // next run, Berlin clock
  const now=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Berlin'}));const m=now.getHours()*60+now.getMinutes();
