@@ -324,6 +324,14 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   Strahlung: Viertelstundenmittel exakt aus DWDs "Mittel seit Laufstart"; Läufe nur mit Stundenwerten -> Klarheitsindex wie IFS
   (Test 10.11.: Tagesmittel gleich, max. 1,9 W/m2 Abweichung je Slot). LEAR D-1 mit dwind (wie NN), 1 090 Spalten (07) / 1 282 (08/09).
   Cache: `python -m pipeline.features.icon_d1 --cutoff all` (ca. 15 s).
+- Extraktion fertig 07.12.: det 03 UTC 170 Läufe (19.06.–05.12.2026), 06 UTC 403 (ab 25.10.2025, fehlt 21.01./18.06.), 09 UTC 425;
+  Trainingstabelle 405 Liefertage (26.10.2025–06.12.2026). 242 KB je Lauf, ca. 240 MB auf `claude/d-1`.
+- NN-Backtest D-1 (07.12., Cloud, `scripts/analysis/run_d1_backtests.sh nn`, Auswertung `scripts/analysis/eval_d1.py`
+  -> `reports/d1_backtest/summary.json`, 01.09.–30.11., n = 91, beschreibend): Punkt RMSE/Tag 07: 33,32, 08: 32,79, 09: 32,82
+  (D-2-NN live 36,78; naiv d-1 57,62). Quantil Pinball/Tag 07: 7,66, 08: 7,76, 09: 7,79 (D-2 8,47), Überdeckung 50/95 %
+  0,48/0,94, Breite 95 % 141–143. Nachbarn: 07 -> 08 Punkt +1,6 % (GW p = 0,86), Quantil −1,4 % (p = 0,65);
+  08 -> 09 Winter (n = 37) Punkt −0,2 %, Quantil −0,7 % (p = 1,0). Nulltest erfüllt: 08 und 09 an Sommertagen bitgleich.
+  Konfiguration von D-2 übernommen, die auf denselben Herbsttagen ausgewählt wurde -> In-Sample-Charakter, Live-Test zählt.
 
 ## Auswertung
 
