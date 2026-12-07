@@ -137,6 +137,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 10px}
 .key span.band::before{height:10px;opacity:.5}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}
 .dash2{display:grid;gap:14px}
+.mh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px;margin:14px 0 0}.mh small{font-weight:400;color:var(--mute);font-size:12px}
 @media(min-width:760px){.dash2{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
 /* runs */
 .day{font:700 14px var(--font-t);color:var(--mute);margin:16px 0 6px}
@@ -201,7 +202,7 @@ nav .badge{position:absolute;top:3px;left:calc(50% + 8px);background:var(--bad);
 <div class="next" id="next"></div>
 </section>
 <section class="dash2">
-<div class="card"><h2 id="mini-t">Prognose</h2><div class="key" id="mini-k"></div><div class="fig" id="mini"></div></div>
+<div class="card"><h2 id="mini-t">Abgaben</h2><div class="key" id="mini-k"></div><div id="minis"></div></div>
 <div><h2>Hinweise</h2><ul class="issues" id="issues"></ul></div>
 </section>
 <p class="note" style="padding:0 var(--pad)" id="src"></p>
@@ -241,6 +242,7 @@ nav .badge{position:absolute;top:3px;left:calc(50% + 8px);background:var(--bad);
 const D=window.DATA||{runs:[],forecasts:{}};
 const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const eur=(v,d=1)=>v==null?'–':Number(v).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const todayBerlin=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
 const dm=s=>s?`${s.slice(8,10)}.${s.slice(5,7)}.`:'';
 const dur=s=>s==null?'–':s<90?`${Math.round(s)} s`:`${Math.floor(s/60)}:${String(Math.round(s%60)).padStart(2,'0')} min`;
 const ST={ok:['var(--ok)','fertig'],warn:['var(--warn)','mit Hinweis'],bad:['var(--bad)','fehlgeschlagen'],run:['var(--run)','läuft'],skip:['var(--skip)','übersprungen']};
@@ -284,12 +286,17 @@ function dash(){
  // issues
  const iss=runs.filter(r=>r.status==='bad'||r.status==='warn').reverse().slice(0,4);
  $('#issues').innerHTML=iss.map(r=>`<li data-run="${r.id}" style="--c:${ST[r.status][0]}"><i></i><div><b>${r.cutoff} ${KIND[r.kind]} ${dm(r.day)} ${r.time}</b> · ${ST[r.status][1]}<small>${esc(why(r)).slice(0,140)}</small></div></li>`).join('')||'<li><div>Keine Hinweise</div></li>';
- // mini chart: latest D-3 target
- const k=stageOf('D-3','forecast')?.target||Object.keys(D.forecasts).filter(t=>D.forecasts[t]['D-3']).sort().pop(),P=D.forecasts[k]?.['D-3'];
- if(P){$('#mini-t').textContent=`D-3 · Zieltag ${dm(k)}`;
-  chart($('#mini'),{bands:P.ensemble_quantile?[{n:'Ensemble 50/95 %',c:COL.band,q:P.ensemble_quantile.values,op:.16}]:[],
-   lines:['ensemble','sqra','nn'].filter(m=>P[m+'_point']).map(m=>({n:MOD[m][0]+' Punkt',c:MOD[m][1],v:P[m+'_point'].values,w:m==='ensemble'?2.4:1.5}))},$('#mini-k'),null);
-  $('#mini').onclick=()=>{fcP='day';fcPick.day=k;fcC='D-3';fcView();go('fc');};}
+ // mini charts: what was submitted on the latest run day with a submission (today, else the day before)
+ const subDay=[...days].reverse().find(d=>runs.some(r=>r.day===d&&r.kind==='forecast'&&r.submitted?.length));
+ const subs2=['D-2','D-3'].map(c=>{const r=runs.filter(x=>x.day===subDay&&x.cutoff===c&&x.kind==='forecast'&&x.submitted?.length).pop();
+  return r&&D.forecasts[r.target]?.[c]?{c,t:r.target,P:D.forecasts[r.target][c],n:r.submitted.length,time:r.time}:null;}).filter(Boolean);
+ $('#mini-t').textContent=subDay?`Abgaben ${subDay===todayBerlin()?'heute':'vom '+dm(subDay)}`:'Noch keine Abgaben';
+ $('#minis').innerHTML=subs2.map((x,i)=>`<h3 class="mh">${x.c} · Zieltag ${dm(x.t)}<small>${x.time} · ${x.n}/6</small></h3><div class="fig" data-i="${i}"></div>`).join('');
+ subs2.forEach((x,i)=>{const P=x.P,box=$(`#minis .fig[data-i="${i}"]`);
+  chart(box,{bands:P.ensemble_quantile?[{n:'Ensemble 50/95 %',c:COL.band,q:P.ensemble_quantile.values,op:.16}]:[],
+   lines:['ensemble','sqra','nn'].filter(m=>P[m+'_point']).map(m=>({n:MOD[m][0]+' Punkt',c:MOD[m][1],v:P[m+'_point'].values,w:m==='ensemble'?2.4:1.5}))},
+   i?document.createElement('div'):$('#mini-k'),null);
+  box.onclick=()=>{fcP='day';fcPick.day=x.t;fcC=x.c;fcView();go('fc');};});
  $('#stamp').textContent='Stand '+dm(D.generated?.slice(0,10))+' '+(D.generated?.slice(11,16)||'');
  $('#src').textContent=`Daten aus results/live (VM-Logs und eingereichte Payloads), ${runs.length} Läufe der letzten Tage. Wird nach jedem VM-Lauf automatisch neu gebaut (GitHub Action).`;
 }
