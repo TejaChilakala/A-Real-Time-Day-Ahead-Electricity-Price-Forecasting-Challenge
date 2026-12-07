@@ -1,0 +1,501 @@
+{
+ "note": "Could the block anchor B1 pay off in the live challenge (10.12.2026-10.01.2027)? Exploratory, post hoc (07.12.2026).\n\nBackground: B1 (scripts/analysis/nn_block_anchor.py) failed the pre-registered rule for all four NNs, but gained in\nNovember for all four (+2.9 to +5.2 %), the only month where that happened. The challenge runs in winter, so the\nquestion is whether the November gain is a regime effect that should carry over, or noise.\n\nAnalyses (none of them is a pre-registered test; all backtest days are seen):\n  1. New days 01.-06.12.2026 (never used for any decision): B1 vs base, all four models (n = 6, spike 03./04.12.).\n  2. Regime: daily gain of B1 (loss_base - loss_B1, point RMSE per day, quantile pinball per day) over all days\n     05.06.-06.12. regressed (OLS, HC3) on ex-ante variables known at the cut-off:\n       trough  anchor day's night mean minus its daily mean (night 22-6 h), €/MWh\n       level   anchor day's daily mean, €/MWh\n       t2m     forecast temperature of the delivery day (population weighted daily mean), °C\n     plus the gain by tercile of the anchor trough.\n  3. Challenge proxy: D-3 point ensemble (mean of point NN and SQRA median, as submitted) with base vs B1,\n     November and 01.-06.12. (SQRA December rebuilt from the live LEAR history as live_cutoff does).",
+ "D-3 point": {
+  "dec_01_06": {
+   "n_days": 6,
+   "base": 127.382,
+   "B1": 129.963,
+   "gain": -0.0203,
+   "days_B1_better": 2,
+   "gw_two_sided_p": 1.0,
+   "per_day_base": {
+    "2026-12-01": 14.73,
+    "2026-12-02": 39.4,
+    "2026-12-03": 278.15,
+    "2026-12-04": 175.68,
+    "2026-12-05": 15.05,
+    "2026-12-06": 241.29
+   },
+   "per_day_B1": {
+    "2026-12-01": 20.41,
+    "2026-12-02": 35.87,
+    "2026-12-03": 299.21,
+    "2026-12-04": 180.32,
+    "2026-12-05": 15.07,
+    "2026-12-06": 228.9
+   }
+  },
+  "nov": {
+   "n_days": 30,
+   "base": 48.893,
+   "B1": 46.464,
+   "gain": 0.0497,
+   "days_B1_better": 17,
+   "gw_two_sided_p": 0.4153,
+   "per_day_base": null,
+   "per_day_B1": null
+  },
+  "nov_dec": {
+   "n_days": 36,
+   "base": 61.974,
+   "B1": 60.38,
+   "gain": 0.0257,
+   "days_B1_better": 19,
+   "gw_two_sided_p": 0.8704,
+   "per_day_base": null,
+   "per_day_B1": null
+  },
+  "regression_gain_on": {
+   "trough": {
+    "slope": -0.028,
+    "se_hc3": 0.013,
+    "p": 0.0345,
+    "r2": 0.032,
+    "n": 185
+   },
+   "level": {
+    "slope": 0.015,
+    "se_hc3": 0.008,
+    "p": 0.0861,
+    "r2": 0.028,
+    "n": 185
+   },
+   "t2m": {
+    "slope": -0.188,
+    "se_hc3": 0.08,
+    "p": 0.0203,
+    "r2": 0.051,
+    "n": 185
+   }
+  },
+  "gain_by_anchor_trough_tercile": {
+   "deep": {
+    "n": 62,
+    "mean_abs_gain": 1.565,
+    "trough_range": [
+     -302.0,
+     -6.5
+    ],
+    "share_B1_better": 0.58
+   },
+   "mid": {
+    "n": 61,
+    "mean_abs_gain": 0.016,
+    "trough_range": [
+     -6.2,
+     19.5
+    ],
+    "share_B1_better": 0.51
+   },
+   "shallow": {
+    "n": 62,
+    "mean_abs_gain": -1.56,
+    "trough_range": [
+     19.6,
+     68.0
+    ],
+    "share_B1_better": 0.42
+   }
+  },
+  "anchor_trough_mean": {
+   "summer": 25.8,
+   "sep_oct": -1.2,
+   "nov": -37.7,
+   "dec_01_06": -76.3
+  }
+ },
+ "D-3 quantile": {
+  "dec_01_06": {
+   "n_days": 6,
+   "base": 43.223,
+   "B1": 43.06,
+   "gain": 0.0038,
+   "days_B1_better": 4,
+   "gw_two_sided_p": 1.0,
+   "per_day_base": {
+    "2026-12-01": 7.14,
+    "2026-12-02": 11.12,
+    "2026-12-03": 104.71,
+    "2026-12-04": 70.5,
+    "2026-12-05": 5.55,
+    "2026-12-06": 60.31
+   },
+   "per_day_B1": {
+    "2026-12-01": 6.37,
+    "2026-12-02": 9.86,
+    "2026-12-03": 104.32,
+    "2026-12-04": 75.35,
+    "2026-12-05": 5.75,
+    "2026-12-06": 56.7
+   },
+   "coverage_50_base": 0.321,
+   "coverage_95_base": 0.736,
+   "width_95_base": 291.25,
+   "coverage_50_B1": 0.351,
+   "coverage_95_B1": 0.766,
+   "width_95_B1": 268.79
+  },
+  "nov": {
+   "n_days": 30,
+   "base": 12.592,
+   "B1": 12.225,
+   "gain": 0.0291,
+   "days_B1_better": 20,
+   "gw_two_sided_p": 0.4004,
+   "per_day_base": null,
+   "per_day_B1": null,
+   "coverage_50_base": 0.428,
+   "coverage_95_base": 0.921,
+   "width_95_base": 209.81,
+   "coverage_50_B1": 0.4,
+   "coverage_95_B1": 0.924,
+   "width_95_B1": 194.82
+  },
+  "nov_dec": {
+   "n_days": 36,
+   "base": 17.697,
+   "B1": 17.364,
+   "gain": 0.0188,
+   "days_B1_better": 24,
+   "gw_two_sided_p": 0.601,
+   "per_day_base": null,
+   "per_day_B1": null,
+   "coverage_50_base": 0.411,
+   "coverage_95_base": 0.89,
+   "width_95_base": 223.38,
+   "coverage_50_B1": 0.392,
+   "coverage_95_B1": 0.898,
+   "width_95_B1": 207.15
+  },
+  "regression_gain_on": {
+   "trough": {
+    "slope": -0.006,
+    "se_hc3": 0.004,
+    "p": 0.102,
+    "r2": 0.03,
+    "n": 185
+   },
+   "level": {
+    "slope": 0.004,
+    "se_hc3": 0.002,
+    "p": 0.0583,
+    "r2": 0.04,
+    "n": 185
+   },
+   "t2m": {
+    "slope": -0.011,
+    "se_hc3": 0.016,
+    "p": 0.476,
+    "r2": 0.004,
+    "n": 185
+   }
+  },
+  "gain_by_anchor_trough_tercile": {
+   "deep": {
+    "n": 62,
+    "mean_abs_gain": 0.135,
+    "trough_range": [
+     -302.0,
+     -6.5
+    ],
+    "share_B1_better": 0.55
+   },
+   "mid": {
+    "n": 61,
+    "mean_abs_gain": 0.092,
+    "trough_range": [
+     -6.2,
+     19.5
+    ],
+    "share_B1_better": 0.59
+   },
+   "shallow": {
+    "n": 62,
+    "mean_abs_gain": -0.008,
+    "trough_range": [
+     19.6,
+     68.0
+    ],
+    "share_B1_better": 0.52
+   }
+  },
+  "anchor_trough_mean": {
+   "summer": 25.8,
+   "sep_oct": -1.2,
+   "nov": -37.7,
+   "dec_01_06": -76.3
+  }
+ },
+ "D-2 point": {
+  "dec_01_06": {
+   "n_days": 6,
+   "base": 138.859,
+   "B1": 143.579,
+   "gain": -0.034,
+   "days_B1_better": 1,
+   "gw_two_sided_p": 0.4107,
+   "per_day_base": {
+    "2026-12-01": 10.14,
+    "2026-12-02": 30.91,
+    "2026-12-03": 298.47,
+    "2026-12-04": 178.35,
+    "2026-12-05": 188.93,
+    "2026-12-06": 126.35
+   },
+   "per_day_B1": {
+    "2026-12-01": 13.88,
+    "2026-12-02": 29.35,
+    "2026-12-03": 301.14,
+    "2026-12-04": 188.95,
+    "2026-12-05": 191.41,
+    "2026-12-06": 136.74
+   }
+  },
+  "nov": {
+   "n_days": 30,
+   "base": 39.321,
+   "B1": 37.342,
+   "gain": 0.0503,
+   "days_B1_better": 21,
+   "gw_two_sided_p": 0.543,
+   "per_day_base": null,
+   "per_day_B1": null
+  },
+  "nov_dec": {
+   "n_days": 36,
+   "base": 55.911,
+   "B1": 55.048,
+   "gain": 0.0154,
+   "days_B1_better": 22,
+   "gw_two_sided_p": 0.2875,
+   "per_day_base": null,
+   "per_day_B1": null
+  },
+  "regression_gain_on": {
+   "trough": {
+    "slope": 0.0,
+    "se_hc3": 0.011,
+    "p": 0.999,
+    "r2": 0.0,
+    "n": 185
+   },
+   "level": {
+    "slope": 0.001,
+    "se_hc3": 0.006,
+    "p": 0.83,
+    "r2": 0.0,
+    "n": 185
+   },
+   "t2m": {
+    "slope": -0.078,
+    "se_hc3": 0.056,
+    "p": 0.168,
+    "r2": 0.013,
+    "n": 185
+   }
+  },
+  "gain_by_anchor_trough_tercile": {
+   "deep": {
+    "n": 62,
+    "mean_abs_gain": -0.135,
+    "trough_range": [
+     -302.0,
+     -6.5
+    ],
+    "share_B1_better": 0.48
+   },
+   "mid": {
+    "n": 61,
+    "mean_abs_gain": -1.042,
+    "trough_range": [
+     -6.5,
+     19.5
+    ],
+    "share_B1_better": 0.43
+   },
+   "shallow": {
+    "n": 62,
+    "mean_abs_gain": -1.057,
+    "trough_range": [
+     19.6,
+     68.0
+    ],
+    "share_B1_better": 0.4
+   }
+  },
+  "anchor_trough_mean": {
+   "summer": 26.1,
+   "sep_oct": -2.9,
+   "nov": -35.3,
+   "dec_01_06": -111.1
+  }
+ },
+ "D-2 quantile": {
+  "dec_01_06": {
+   "n_days": 6,
+   "base": 30.605,
+   "B1": 29.769,
+   "gain": 0.0273,
+   "days_B1_better": 4,
+   "gw_two_sided_p": 0.5898,
+   "per_day_base": {
+    "2026-12-01": 3.89,
+    "2026-12-02": 14.34,
+    "2026-12-03": 91.74,
+    "2026-12-04": 35.6,
+    "2026-12-05": 31.27,
+    "2026-12-06": 6.79
+   },
+   "per_day_B1": {
+    "2026-12-01": 4.01,
+    "2026-12-02": 13.79,
+    "2026-12-03": 91.6,
+    "2026-12-04": 27.54,
+    "2026-12-05": 35.31,
+    "2026-12-06": 6.38
+   },
+   "coverage_50_base": 0.333,
+   "coverage_95_base": 0.714,
+   "width_95_base": 217.4,
+   "coverage_50_B1": 0.318,
+   "coverage_95_B1": 0.776,
+   "width_95_B1": 215.28
+  },
+  "nov": {
+   "n_days": 30,
+   "base": 9.027,
+   "B1": 8.562,
+   "gain": 0.0515,
+   "days_B1_better": 22,
+   "gw_two_sided_p": 0.071,
+   "per_day_base": null,
+   "per_day_B1": null,
+   "coverage_50_base": 0.456,
+   "coverage_95_base": 0.91,
+   "width_95_base": 138.54,
+   "coverage_50_B1": 0.467,
+   "coverage_95_B1": 0.937,
+   "width_95_B1": 142.33
+  },
+  "nov_dec": {
+   "n_days": 36,
+   "base": 12.623,
+   "B1": 12.097,
+   "gain": 0.0417,
+   "days_B1_better": 26,
+   "gw_two_sided_p": 0.0938,
+   "per_day_base": null,
+   "per_day_B1": null,
+   "coverage_50_base": 0.436,
+   "coverage_95_base": 0.877,
+   "width_95_base": 151.68,
+   "coverage_50_B1": 0.442,
+   "coverage_95_B1": 0.91,
+   "width_95_B1": 154.49
+  },
+  "regression_gain_on": {
+   "trough": {
+    "slope": 0.002,
+    "se_hc3": 0.005,
+    "p": 0.647,
+    "r2": 0.005,
+    "n": 185
+   },
+   "level": {
+    "slope": 0.001,
+    "se_hc3": 0.002,
+    "p": 0.62,
+    "r2": 0.005,
+    "n": 185
+   },
+   "t2m": {
+    "slope": 0.006,
+    "se_hc3": 0.017,
+    "p": 0.713,
+    "r2": 0.001,
+    "n": 185
+   }
+  },
+  "gain_by_anchor_trough_tercile": {
+   "deep": {
+    "n": 62,
+    "mean_abs_gain": -0.039,
+    "trough_range": [
+     -302.0,
+     -6.5
+    ],
+    "share_B1_better": 0.58
+   },
+   "mid": {
+    "n": 61,
+    "mean_abs_gain": -0.082,
+    "trough_range": [
+     -6.5,
+     19.5
+    ],
+    "share_B1_better": 0.46
+   },
+   "shallow": {
+    "n": 62,
+    "mean_abs_gain": 0.118,
+    "trough_range": [
+     19.6,
+     68.0
+    ],
+    "share_B1_better": 0.55
+   }
+  },
+  "anchor_trough_mean": {
+   "summer": 26.1,
+   "sep_oct": -2.9,
+   "nov": -35.3,
+   "dec_01_06": -111.1
+  }
+ },
+ "D-3 point ensemble": {
+  "nov": {
+   "n_days": 30,
+   "base": 36.816,
+   "B1": 36.109,
+   "gain": 0.0192,
+   "days_B1_better": 17,
+   "gw_two_sided_p": 0.9707,
+   "per_day_base": null,
+   "per_day_B1": null
+  },
+  "dec_01_06": {
+   "n_days": 6,
+   "base": 115.43,
+   "B1": 116.763,
+   "gain": -0.0115,
+   "days_B1_better": 2,
+   "gw_two_sided_p": 1.0,
+   "per_day_base": {
+    "2026-12-01": 17.59,
+    "2026-12-02": 28.17,
+    "2026-12-03": 300.53,
+    "2026-12-04": 183.27,
+    "2026-12-05": 14.59,
+    "2026-12-06": 148.44
+   },
+   "per_day_B1": {
+    "2026-12-01": 20.77,
+    "2026-12-02": 26.29,
+    "2026-12-03": 311.25,
+    "2026-12-04": 185.63,
+    "2026-12-05": 16.78,
+    "2026-12-06": 139.87
+   }
+  },
+  "nov_dec": {
+   "n_days": 36,
+   "base": 49.918,
+   "B1": 49.551,
+   "gain": 0.0074,
+   "days_B1_better": 19,
+   "gw_two_sided_p": 1.0,
+   "per_day_base": null,
+   "per_day_B1": null
+  }
+ }
+}
