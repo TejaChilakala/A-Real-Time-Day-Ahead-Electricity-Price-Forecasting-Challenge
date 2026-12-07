@@ -40,5 +40,41 @@
   }
  },
  "sqra_days": 0,
- "feature_commit": "d19bb6e1817ede0d0ad2f7f625b73ddf580347f6"
+ "feature_commit": "d19bb6e1817ede0d0ad2f7f625b73ddf580347f6",
+ "appended": [
+  {
+   "tag": "dec",
+   "script": "scripts/analysis/append_lear_days.py",
+   "feature_commit": "a3850e0814fd320393e62df85a5bed9b2dacdcbb",
+   "members": {
+    "56": {
+     "n_days": 43,
+     "added": [
+      "2026-12-03",
+      "2026-12-04",
+      "2026-12-05",
+      "2026-12-06"
+     ]
+    },
+    "112": {
+     "n_days": 43,
+     "added": [
+      "2026-12-03",
+      "2026-12-04",
+      "2026-12-05",
+      "2026-12-06"
+     ]
+    },
+    "364": {
+     "n_days": 43,
+     "added": [
+      "2026-12-03",
+      "2026-12-04",
+      "2026-12-05",
+      "2026-12-06"
+     ]
+    }
+   }
+  }
+ ]
 }

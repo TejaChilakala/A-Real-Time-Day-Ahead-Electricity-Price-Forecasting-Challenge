@@ -11,7 +11,12 @@ from pipeline.features import icon_d1 as I
 def test_cutoffs_registered_with_lead_one():
     for c in ("D-1_07", "D-1_08", "D-1_09"):
         assert fb.CUTOFFS[c].lead_days == 1 and fb.CUTOFFS[c].price_lags == (1, 2, 7)
-    assert I.WEEK_LOAD == {"D-1_08", "D-1_09"}          # E2: 07 without, 08 with week-ahead load
+    assert {c for c in I.WEEK_LOAD if len(c) == 6} == {"D-1_08", "D-1_09"}  # E2: 07 without, 08 with week load
+    for b in ("D-1_07", "D-1_08", "D-1_09"):            # wind variants (07.12.2026) copy everything but wind/runs
+        for s, w in (("a", "10m"), ("w", "120m"), ("p", "pc")):
+            v = I.D1[b + s]
+            assert (v.wind, v.train_hours, v.week_load, v.clock) == (w, ("06", "03", "09"), I.D1[b].week_load,
+                                                                     I.D1[b].clock)
     assert fb.CUTOFFS["D-3"].lead_days == 3              # D-3/D-2 untouched
 
 
@@ -72,3 +77,11 @@ def test_train_and_live_tables_differ_only_in_weather():
     assert (t.loc[common, "weather_run"].str[-2:] == "06").mean() > 0.95   # E1: 06 UTC history
     assert set(lv["weather_run"].str[-2:]) == {"03"}                       # 08:00 cut-off: 03 UTC run
     assert not t.loc[common, "ws_c5_00"].equals(lv.loc[common, "ws_c5_00"])
+
+
+def test_power_curve():
+    from pipeline.features import wind120 as W
+    import numpy as np
+    cf = W.capacity_factor(np.array([0.0, 2.9, 3.0, 7.5, 12.0, 20.0, 25.0, np.nan]))
+    assert cf[:3].tolist() == [0.0, 0.0, 0.0] and cf[4] == cf[5] == 1.0 and cf[6] == 0.0 and np.isnan(cf[7])
+    assert abs(cf[3] - (7.5 ** 3 - 27) / (1728 - 27)) < 1e-12

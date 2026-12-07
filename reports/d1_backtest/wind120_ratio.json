@@ -1,0 +1,124 @@
+{
+ "source": "scripts/analysis/fit_wind120_ratio.py",
+ "fit_days": [
+  "2026-04-03",
+  "2026-08-31"
+ ],
+ "check_days": [
+  "2026-08-31",
+  "2026-12-01"
+ ],
+ "check_hours": 2209,
+ "ratio_range": {
+  "c5_00": [
+   1.3728,
+   2.051
+  ],
+  "c5_01": [
+   1.4442,
+   2.4777
+  ],
+  "c5_02": [
+   1.4041,
+   2.4034
+  ],
+  "c5_03": [
+   1.4633,
+   2.6161
+  ],
+  "c5_04": [
+   1.4107,
+   2.7758
+  ],
+  "N1": [
+   1.2402,
+   1.3222
+  ],
+  "N2": [
+   1.2438,
+   1.3228
+  ],
+  "N3": [
+   1.2353,
+   1.2989
+  ],
+  "O": [
+   1.3186,
+   1.4874
+  ]
+ },
+ "out_of_sample": {
+  "c5_00": {
+   "corr": 0.942,
+   "bias_ms": -0.16,
+   "rmse_ms": 1.05,
+   "mean_120m_ms": 7.45,
+   "rmse_capacity_factor": 0.126,
+   "mean_capacity_factor": 0.318
+  },
+  "c5_01": {
+   "corr": 0.907,
+   "bias_ms": -0.25,
+   "rmse_ms": 1.26,
+   "mean_120m_ms": 6.86,
+   "rmse_capacity_factor": 0.143,
+   "mean_capacity_factor": 0.253
+  },
+  "c5_02": {
+   "corr": 0.911,
+   "bias_ms": -0.25,
+   "rmse_ms": 1.21,
+   "mean_120m_ms": 6.16,
+   "rmse_capacity_factor": 0.125,
+   "mean_capacity_factor": 0.197
+  },
+  "c5_03": {
+   "corr": 0.918,
+   "bias_ms": -0.36,
+   "rmse_ms": 0.97,
+   "mean_120m_ms": 4.5,
+   "rmse_capacity_factor": 0.083,
+   "mean_capacity_factor": 0.086
+  },
+  "c5_04": {
+   "corr": 0.898,
+   "bias_ms": -0.15,
+   "rmse_ms": 1.22,
+   "mean_120m_ms": 4.53,
+   "rmse_capacity_factor": 0.109,
+   "mean_capacity_factor": 0.109
+  },
+  "N1": {
+   "corr": 0.975,
+   "bias_ms": 1.15,
+   "rmse_ms": 1.55,
+   "mean_120m_ms": 9.92,
+   "rmse_capacity_factor": 0.177,
+   "mean_capacity_factor": 0.556
+  },
+  "N2": {
+   "corr": 0.966,
+   "bias_ms": 1.02,
+   "rmse_ms": 1.58,
+   "mean_120m_ms": 10.03,
+   "rmse_capacity_factor": 0.176,
+   "mean_capacity_factor": 0.553
+  },
+  "N3": {
+   "corr": 0.981,
+   "bias_ms": 1.1,
+   "rmse_ms": 1.44,
+   "mean_120m_ms": 10.11,
+   "rmse_capacity_factor": 0.163,
+   "mean_capacity_factor": 0.564
+  },
+  "O": {
+   "corr": 0.959,
+   "bias_ms": 1.53,
+   "rmse_ms": 2.06,
+   "mean_120m_ms": 9.46,
+   "rmse_capacity_factor": 0.203,
+   "mean_capacity_factor": 0.512
+  }
+ }
+}
