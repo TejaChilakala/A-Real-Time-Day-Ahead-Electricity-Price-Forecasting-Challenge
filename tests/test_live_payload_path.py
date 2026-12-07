@@ -24,3 +24,24 @@ def test_submitted_payload_is_kept(tmp_path):
     pp = load_payload_path()
     assert pp(tmp_path, "nn", "point") == tmp_path / "payload_nn_point.unsent.json"
     assert pp(tmp_path, "nn", "quantile") == tmp_path / "payload_nn_quantile.json"
+
+
+def load(name):
+    src = (ROOT / "pipeline" / "operational" / "live_cutoff.py").read_text(encoding="utf-8")
+    body = [n for n in ast.parse(src).body
+            if (isinstance(n, ast.FunctionDef) and n.name == name)
+            or (isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") in ("CUTOFF_TIME", "LAST_CHANCE_MIN"))]
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    ns = {"datetime": datetime, "BERLIN": ZoneInfo("Europe/Berlin")}
+    exec(compile(ast.Module(body=body, type_ignores=[]), "live_cutoff.py", "exec"), ns)
+    return ns[name], ns["BERLIN"], datetime
+
+
+def test_exaa_fallback_waits_for_the_retry():
+    """Decision 07.12.2026: the main run (11:00) with missing EXAA submits nothing; the retry or a late run does."""
+    last_chance, berlin, dt = load("last_chance")
+    run = dt(2026, 12, 7)
+    assert not last_chance(False, dt(2026, 12, 7, 11, 1, tzinfo=berlin), run)
+    assert last_chance(True, dt(2026, 12, 7, 11, 16, tzinfo=berlin), run)
+    assert last_chance(False, dt(2026, 12, 7, 11, 40, tzinfo=berlin), run)

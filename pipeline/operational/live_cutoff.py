@@ -341,6 +341,15 @@ def submissions_missing(out: Path, models: str) -> list[str]:
             if not (out / f"submitted_{m}_{k}.json").exists()]
 
 
+LAST_CHANCE_MIN = 25  # a run this close to the cut-off has no retry after it
+
+
+def last_chance(final_attempt: bool, now: datetime, run) -> bool:
+    """True if this run must submit the EXAA fallback itself: the retry task, or no time left for a retry."""
+    deadline = datetime(run.year, run.month, run.day, *CUTOFF_TIME, tzinfo=BERLIN)
+    return final_attempt or (deadline - now).total_seconds() <= LAST_CHANCE_MIN * 60
+
+
 def payload_path(out: Path, model: str, kind: str) -> Path:
     """Where a run writes its payload. payload_<model>_<kind>.json always holds what was submitted: once the
     submission marker exists, a later run (retry) writes its own, unsubmitted version next to it as
@@ -363,6 +372,9 @@ def main(argv=None) -> None:
                     help="night run: fetch prices/gas, backfill SQRA history, fit and store LEAR + NN for the "
                          "target of this run date, then stop (the cut-off run only predicts)")
     ap.add_argument("--submit", action="store_true", help="really submit to the Energy Arena")
+    ap.add_argument("--final-attempt", action="store_true",
+                    help="last scheduled run before the cut-off (retry task): submit the EXAA fallback if EXAA is "
+                         "still missing; without it a run with missing EXAA waits for the retry (decision 07.12.2026)")
     ap.add_argument("--models", default="ensemble,sqra,nn",
                     help="models to submit, each to its own account (ACCOUNT_KEYS)")
     ap.add_argument("--check-done", action="store_true",
@@ -430,6 +442,14 @@ def main(argv=None) -> None:
 
     selected = [x.strip() for x in a.models.split(",") if x.strip()]
     tz_target = target.tz_localize(cb.TZ)
+    if exaa_fallback and a.submit and not last_chance(a.final_attempt, datetime.now(BERLIN), run):
+        # decision Teja 07.12.2026: do not submit the NN without EXAA from the main run; the retry (11:15) submits
+        # all models with EXAA, or the NN fallback if EXAA is still missing (07.12.: EXAA complete only at 11:16)
+        log.flags.append("EXAA missing at the main run: nothing submitted, waiting for the retry")
+        log.step("EXAA wait", final_attempt=False)
+        (out / "run_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1, default=str))
+        print("FLAGS:", log.flags)
+        return
     if exaa_fallback:
         selected = [m for m in selected if m == "nn"]
         log.step("EXAA fallback", models=selected)

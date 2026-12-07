@@ -10,7 +10,8 @@ Live run of one cut-off on the Windows VM (Task Scheduler entry point, decided 0
 -Retry (retry task, decision Teja 05.12.2026): runs only if the main run failed. It waits while the main run of
   this cut-off is still active (lock file), then asks live_cutoff --check-done; if every submission marker for
   the target exists it exits at once (no git, no log, no mail), otherwise it does a full run (which submits only
-  the missing model/kind pairs, never after the cut-off).
+  the missing model/kind pairs, never after the cut-off). The retry passes --final-attempt: only then is the D-2
+  NN fallback without EXAA submitted; a main run with missing EXAA submits nothing and leaves it to the retry.
 
 Usage (from the repository root):
   powershell -ExecutionPolicy Bypass -File scripts\live\run_cutoff.ps1 -Cutoff D-3            # probe, no submission
@@ -103,6 +104,7 @@ if (-not $Healthy) {
 # 3. forecast (and submission)
 $PyArgs = @("-m", "pipeline.operational.live_cutoff", "--cutoff", $Cutoff, "--jobs", $Jobs)
 if ($Prefit) { $PyArgs += "--prefit" } elseif ($Submit) { $PyArgs += "--submit" }
+if ($Retry -and -not $Prefit) { $PyArgs += "--final-attempt" }  # D-2: EXAA fallback only in the retry (07.12.2026)
 & $Py @PyArgs
 $RunCode = $LASTEXITCODE
 Write-Host "live_cutoff exit code $RunCode"

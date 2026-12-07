@@ -136,7 +136,7 @@ def parse_run(f: Path) -> dict | None:
         flags = [] if raw == "none" else [str(x) for x in ast.literal_eval(raw)]
     except (ValueError, SyntaxError):
         flags = [raw]
-    fallback = next((x for x in flags if "fallback" in x or "missing" in x), None)
+    fallback = next((x for x in flags if "fallback" in x or ("missing" in x and "waiting" not in x)), None)
     partial = not prefit and 0 < len(subs) and len(subs) + len(skipped) < 6
     warn = []
     if partial:
@@ -147,7 +147,10 @@ def parse_run(f: Path) -> dict | None:
              for s in steps if s.get("sklearn_convergence_warnings")]
     errors = [x for x in lines if re.search(r"Traceback|Error|incomplete|stop\.$|failed", x)
               and "passed" not in x]
-    if not prefit and exit_code == 0 and not subs and (skipped or no_submit):
+    waiting = any(s["step"] == "EXAA wait" for s in steps)  # D-2 main run without EXAA leaves it to the retry
+    if waiting and exit_code == 0:
+        status = "warn"
+    elif not prefit and exit_code == 0 and not subs and (skipped or no_submit):
         status = "skip"  # retry after a successful run, or a test run without --submit
     elif exit_code not in (None, 0) or (not prefit and exit_code == 0 and not subs):
         status = "bad"
@@ -166,7 +169,7 @@ def parse_run(f: Path) -> dict | None:
     return {"id": f.stem, "cutoff": cutoff, "kind": "train" if prefit else ("test" if no_submit else "forecast"), "day": day,
             "time": f"{hhmm[:2]}:{hhmm[2:]}", "target": target, "status": status, "exit_code": exit_code,
             "tests": tests, "duration_s": steps[-1]["t_s"] if steps else None, "steps": steps,
-            "submitted": subs, "skipped": len(skipped), "flags": flags, "fallback": fallback, "partial": partial, "warnings": warn, "errors": errors[-5:], "forecast": fc, "log": lines}
+            "submitted": subs, "skipped": len(skipped), "flags": flags, "fallback": fallback, "partial": partial, "waiting": waiting, "warnings": warn, "errors": errors[-5:], "forecast": fc, "log": lines}
 
 
 MODELS = ("ensemble", "sqra", "nn")
