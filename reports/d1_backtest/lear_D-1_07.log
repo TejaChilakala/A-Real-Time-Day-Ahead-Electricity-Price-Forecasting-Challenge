@@ -11619,3 +11619,69 @@
   2026-11-21  LARS  456.6s
 /usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:726: ConvergenceWarning: Regressors in active set degenerate. Dropping a regressor, after 449 iterations, i.e. alpha=4.163e-04, with an active set of 189 regressors, and the smallest cholesky pivot element being 5.960e-08. Reduce max_iter or increase eps parameters.
   warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 620 iterations, alpha=1.461e-04, previous alpha=1.459e-04, with an active set of 253 regressors.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 441 iterations, alpha=5.025e-04, previous alpha=5.016e-04, with an active set of 192 regressors.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 813 iterations, alpha=2.712e-05, previous alpha=2.711e-05, with an active set of 280 regressors.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:726: ConvergenceWarning: Regressors in active set degenerate. Dropping a regressor, after 586 iterations, i.e. alpha=1.687e-04, with an active set of 248 regressors, and the smallest cholesky pivot element being 5.960e-08. Reduce max_iter or increase eps parameters.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:726: ConvergenceWarning: Regressors in active set degenerate. Dropping a regressor, after 587 iterations, i.e. alpha=1.687e-04, with an active set of 249 regressors, and the smallest cholesky pivot element being 5.960e-08. Reduce max_iter or increase eps parameters.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:726: ConvergenceWarning: Regressors in active set degenerate. Dropping a regressor, after 453 iterations, i.e. alpha=3.575e-04, with an active set of 207 regressors, and the smallest cholesky pivot element being 8.429e-08. Reduce max_iter or increase eps parameters.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 563 iterations, alpha=1.788e-04, previous alpha=1.788e-04, with an active set of 242 regressors.
+  warnings.warn(
+  2026-11-24  LARS  474.3s
+  2026-11-26  LARS  499.2s
+  2026-11-25  LARS  460.7s
+  2026-11-27  LARS  477.2s
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 640 iterations, alpha=8.579e-05, previous alpha=8.563e-05, with an active set of 251 regressors.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:726: ConvergenceWarning: Regressors in active set degenerate. Dropping a regressor, after 924 iterations, i.e. alpha=5.572e-06, with an active set of 284 regressors, and the smallest cholesky pivot element being 2.220e-16. Reduce max_iter or increase eps parameters.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:726: ConvergenceWarning: Regressors in active set degenerate. Dropping a regressor, after 925 iterations, i.e. alpha=5.534e-06, with an active set of 285 regressors, and the smallest cholesky pivot element being 2.220e-16. Reduce max_iter or increase eps parameters.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 927 iterations, alpha=5.513e-06, previous alpha=5.485e-06, with an active set of 286 regressors.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:726: ConvergenceWarning: Regressors in active set degenerate. Dropping a regressor, after 480 iterations, i.e. alpha=3.089e-04, with an active set of 216 regressors, and the smallest cholesky pivot element being 5.960e-08. Reduce max_iter or increase eps parameters.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:726: ConvergenceWarning: Regressors in active set degenerate. Dropping a regressor, after 481 iterations, i.e. alpha=3.081e-04, with an active set of 217 regressors, and the smallest cholesky pivot element being 5.960e-08. Reduce max_iter or increase eps parameters.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:726: ConvergenceWarning: Regressors in active set degenerate. Dropping a regressor, after 481 iterations, i.e. alpha=3.080e-04, with an active set of 217 regressors, and the smallest cholesky pivot element being 5.960e-08. Reduce max_iter or increase eps parameters.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 612 iterations, alpha=1.540e-04, previous alpha=1.540e-04, with an active set of 249 regressors.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 779 iterations, alpha=7.276e-05, previous alpha=7.264e-05, with an active set of 266 regressors.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 361 iterations, alpha=7.900e-04, previous alpha=7.869e-04, with an active set of 168 regressors.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:726: ConvergenceWarning: Regressors in active set degenerate. Dropping a regressor, after 413 iterations, i.e. alpha=6.471e-04, with an active set of 185 regressors, and the smallest cholesky pivot element being 5.960e-08. Reduce max_iter or increase eps parameters.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 549 iterations, alpha=3.236e-04, previous alpha=3.236e-04, with an active set of 216 regressors.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 339 iterations, alpha=8.024e-04, previous alpha=8.011e-04, with an active set of 158 regressors.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 389 iterations, alpha=6.767e-04, previous alpha=6.389e-04, with an active set of 184 regressors.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:726: ConvergenceWarning: Regressors in active set degenerate. Dropping a regressor, after 428 iterations, i.e. alpha=5.181e-04, with an active set of 190 regressors, and the smallest cholesky pivot element being 5.960e-08. Reduce max_iter or increase eps parameters.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:726: ConvergenceWarning: Regressors in active set degenerate. Dropping a regressor, after 429 iterations, i.e. alpha=5.155e-04, with an active set of 191 regressors, and the smallest cholesky pivot element being 5.960e-08. Reduce max_iter or increase eps parameters.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 592 iterations, alpha=2.580e-04, previous alpha=2.577e-04, with an active set of 229 regressors.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 369 iterations, alpha=6.422e-04, previous alpha=6.411e-04, with an active set of 182 regressors.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:726: ConvergenceWarning: Regressors in active set degenerate. Dropping a regressor, after 753 iterations, i.e. alpha=4.866e-05, with an active set of 273 regressors, and the smallest cholesky pivot element being 5.960e-08. Reduce max_iter or increase eps parameters.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:726: ConvergenceWarning: Regressors in active set degenerate. Dropping a regressor, after 755 iterations, i.e. alpha=4.859e-05, with an active set of 273 regressors, and the smallest cholesky pivot element being 8.429e-08. Reduce max_iter or increase eps parameters.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:726: ConvergenceWarning: Regressors in active set degenerate. Dropping a regressor, after 756 iterations, i.e. alpha=4.856e-05, with an active set of 274 regressors, and the smallest cholesky pivot element being 8.429e-08. Reduce max_iter or increase eps parameters.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:726: ConvergenceWarning: Regressors in active set degenerate. Dropping a regressor, after 757 iterations, i.e. alpha=4.813e-05, with an active set of 275 regressors, and the smallest cholesky pivot element being 8.429e-08. Reduce max_iter or increase eps parameters.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 868 iterations, alpha=2.409e-05, previous alpha=2.409e-05, with an active set of 283 regressors.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 956 iterations, alpha=4.359e-06, previous alpha=4.359e-06, with an active set of 287 regressors.
+  warnings.warn(
