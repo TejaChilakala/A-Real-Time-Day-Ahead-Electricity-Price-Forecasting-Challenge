@@ -2,8 +2,8 @@
 # D-1 backtests (decisions 06.12.2026): NN quantile + point for D-1_07/08/09 on the test period 01.09.-30.11.2026,
 # configs = D-2 live without EXAA (E3), then LEAR/SQRA (3 windows, DEFAULT_DAYS for the SQRA lead-in).
 # Usage: bash scripts/analysis/run_d1_backtests.sh [nn|lear|all] [cutoffs...]
-#   env: LEAR_DAYS=start:end (default 2026-09-01:2026-11-30), LEAR_TAG=subfolder, JOBS=n (LEAR)
-#   D-1_09 equals D-1_08 until 24.10. (same inputs): LEAR_DAYS=2026-10-25:2026-11-30 LEAR_TAG=winter ... lear D-1_09
+#   env: LEAR_DAYS=start:end (default 2026-09-01:2026-12-06, last delivery day with LSDF weather; needed for the live SQRA calibration), LEAR_TAG=subfolder, JOBS=n (LEAR)
+#   D-1_09 equals D-1_08 until 24.10. (same inputs): LEAR_DAYS=2026-10-25:2026-12-06 LEAR_TAG=winter ... lear D-1_09
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 what=${1:-all}; shift || true
@@ -19,7 +19,7 @@ fi
 if [[ $what == lear || $what == all ]]; then
   for c in $cutoffs; do
     # decision 07.12.2026 (Teja, time): LEAR only from 01.09. (SQRA from 31.10. after 60 calibration days)
-    days=${LEAR_DAYS:-2026-09-01:2026-11-30}
+    days=${LEAR_DAYS:-2026-09-01:2026-12-06}
     python -m pipeline.lear.cutoff_backtest --cutoff "$c" --jobs "${JOBS:-4}" --days "$days" ${LEAR_TAG:+--out-tag "$LEAR_TAG"}
   done
 fi
