@@ -102,22 +102,72 @@
       }
      }
     }
+   },
+   "D-1_09": {
+    "autumn": {
+     "n_days": 91,
+     "loss": {
+      "a": 32.766,
+      "w": 32.513,
+      "p": 33.606
+     },
+     "vs_a": {
+      "w": {
+       "gain_pct": 0.77,
+       "gw_p": 0.7455,
+       "t_p": 0.2318,
+       "share_days_better": 0.571,
+       "gw_p_holm": 1.0
+      },
+      "p": {
+       "gain_pct": -2.56,
+       "gw_p": 0.6732,
+       "t_p": 0.1668,
+       "share_days_better": 0.407,
+       "gw_p_holm": 1.0
+      }
+     }
+    },
+    "december": {
+     "n_days": 6,
+     "loss": {
+      "a": 100.701,
+      "w": 107.925,
+      "p": 108.154
+     },
+     "vs_a": {
+      "w": {
+       "gain_pct": -7.17,
+       "gw_p": null,
+       "t_p": 0.159,
+       "share_days_better": 0.333,
+       "gw_p_holm": 1.0
+      },
+      "p": {
+       "gain_pct": -7.4,
+       "gw_p": null,
+       "t_p": 0.126,
+       "share_days_better": 0.167,
+       "gw_p_holm": 1.0
+      }
+     }
+    }
    }
   },
   "pooled": {
    "w": {
-    "gain_autumn": 0.93,
-    "gain_december": -8.45,
+    "gain_autumn": 0.87,
+    "gain_december": -8.03,
     "passes": false
    },
    "p": {
-    "gain_autumn": -1.51,
-    "gain_december": -7.43,
+    "gain_autumn": -1.86,
+    "gain_december": -7.42,
     "passes": false
    }
   },
   "adopt": "a (10 m, unchanged)",
-  "n_cutoffs": 2
+  "n_cutoffs": 3
  },
  "quantile_nn": {
   "per_cutoff": {
@@ -336,24 +386,132 @@
       }
      }
     }
+   },
+   "D-1_09": {
+    "autumn": {
+     "n_days": 91,
+     "loss": {
+      "a": 7.733,
+      "w": 7.875,
+      "p": 7.946
+     },
+     "summary": {
+      "a": {
+       "n_days": 91,
+       "pinball_mean": 7.733,
+       "MAE_median": 25.54,
+       "coverage_50": 0.481,
+       "coverage_95": 0.937,
+       "width_50": 38.51,
+       "width_95": 142.86
+      },
+      "w": {
+       "n_days": 91,
+       "pinball_mean": 7.875,
+       "MAE_median": 26.27,
+       "coverage_50": 0.478,
+       "coverage_95": 0.942,
+       "width_50": 39.76,
+       "width_95": 143.93
+      },
+      "p": {
+       "n_days": 91,
+       "pinball_mean": 7.946,
+       "MAE_median": 26.3,
+       "coverage_50": 0.484,
+       "coverage_95": 0.937,
+       "width_50": 40.24,
+       "width_95": 148.67
+      }
+     },
+     "vs_a": {
+      "w": {
+       "gain_pct": -1.84,
+       "gw_p": 0.9093,
+       "t_p": 0.2568,
+       "share_days_better": 0.44,
+       "gw_p_holm": 1.0
+      },
+      "p": {
+       "gain_pct": -2.76,
+       "gw_p": 0.8667,
+       "t_p": 0.2326,
+       "share_days_better": 0.418,
+       "gw_p_holm": 1.0
+      }
+     }
+    },
+    "december": {
+     "n_days": 6,
+     "loss": {
+      "a": 29.341,
+      "w": 30.97,
+      "p": 30.401
+     },
+     "summary": {
+      "a": {
+       "n_days": 6,
+       "pinball_mean": 29.341,
+       "MAE_median": 90.92,
+       "coverage_50": 0.312,
+       "coverage_95": 0.856,
+       "width_50": 48.66,
+       "width_95": 264.11
+      },
+      "w": {
+       "n_days": 6,
+       "pinball_mean": 30.97,
+       "MAE_median": 92.73,
+       "coverage_50": 0.363,
+       "coverage_95": 0.833,
+       "width_50": 49.76,
+       "width_95": 254.4
+      },
+      "p": {
+       "n_days": 6,
+       "pinball_mean": 30.401,
+       "MAE_median": 90.53,
+       "coverage_50": 0.408,
+       "coverage_95": 0.821,
+       "width_50": 55.76,
+       "width_95": 262.06
+      }
+     },
+     "vs_a": {
+      "w": {
+       "gain_pct": -5.55,
+       "gw_p": null,
+       "t_p": 0.2137,
+       "share_days_better": 0.333,
+       "gw_p_holm": 1.0
+      },
+      "p": {
+       "gain_pct": -3.61,
+       "gw_p": null,
+       "t_p": 0.4619,
+       "share_days_better": 0.5,
+       "gw_p_holm": 1.0
+      }
+     }
+    }
    }
   },
   "pooled": {
    "w": {
-    "gain_autumn": -1.89,
-    "gain_december": -5.33,
-    "gain_autumn_cov95": 0.938,
+    "gain_autumn": -1.87,
+    "gain_december": -5.4,
+    "gain_autumn_cov95": 0.939,
     "passes": false
    },
    "p": {
-    "gain_autumn": -3.51,
-    "gain_december": -4.39,
-    "gain_autumn_cov95": 0.936,
+    "gain_autumn": -3.26,
+    "gain_december": -4.14,
+    "gain_autumn_cov95": 0.937,
     "passes": false
    }
   },
   "adopt": "a (10 m, unchanged)",
-  "n_cutoffs": 2
+  "n_cutoffs": 3
  },
  "lear_08": {
   "per_cutoff": {},
