@@ -9,8 +9,12 @@ fall into each c25 cluster (the clusterings are not nested); offshore N1, N2, N3
 park centroid. The LSDF columns are area means (c5) and park-cell means (offshore), so the ratio also absorbs the
 point-vs-area difference.
 
-Ratio (fixed, pre-specified 07.12.2026): sum(120 m) / sum(10 m) per region and UTC hour over the overlap of
-06 UTC runs with delivery days 03.04.-31.08.2026 (before the autumn test period, weather only, no prices).
+Ratio (fixed, decision B 07.12.2026, Teja): sum(120 m) / sum(10 m) per region, calendar month and UTC hour over
+the overlap of 06 UTC runs with delivery days 03.04.-30.11.2026; December to March take the November values
+(no overlap in winter). The offshore ratio is seasonal (1.3-1.5 in spring, 1.1 in November: stable marine layer
+over a cold sea); a single April-August ratio overstated autumn offshore wind by 1.0-1.5 m/s out of sample
+(variant A, reports/d1_backtest/wind120_ratio.json "variant_A_check"). Limitation: the ratio of the filled days
+(10.2025-04.2026) uses 2026 weather statistics, i.e. weather after those days; no prices enter.
 Stored in RATIO_FILE so backtests and live use the same numbers; refit only by an explicit decision.
 
 Power curve (fixed, generic, not fitted): capacity factor 0 below 3 m/s, (v^3 - 3^3) / (12^3 - 3^3) from 3 to
@@ -32,7 +36,8 @@ OM_DIR = fb.DATA / "open_meteo" / "icon_d2_wind120"
 OM_FILE = OM_DIR / "wind120_runs.parquet"
 RATIO_FILE = OM_DIR / "ratio_120m_10m.csv"
 CLUSTERS = fb.REPO / "data" / "clustering"
-RATIO_DAYS = (pd.Timestamp("2026-04-03"), pd.Timestamp("2026-08-31"))  # delivery days used for the ratio
+RATIO_DAYS = (pd.Timestamp("2026-04-03"), pd.Timestamp("2026-11-30"))  # delivery days used for the ratio
+WINTER_MONTH = {12: 11, 1: 11, 2: 11, 3: 11}  # months without overlap take November
 REGIONS = list(fb.LAND) + list(fb.OFFSHORE)
 CUT_IN, RATED, CUT_OUT = 3.0, 12.0, 25.0
 
@@ -80,14 +85,16 @@ def om_runs() -> dict:
 
 @lru_cache(maxsize=1)
 def ratio() -> pd.DataFrame:
-    """Fixed ratio table (24 UTC hours x regions) from RATIO_FILE."""
-    r = pd.read_csv(RATIO_FILE, index_col="hour_utc")
+    """Fixed ratio table ((month, UTC hour) x regions) from RATIO_FILE."""
+    r = pd.read_csv(RATIO_FILE, index_col=["month", "hour_utc"])
     return r[REGIONS]
 
 
 def convert(ws10_hourly: pd.DataFrame) -> pd.DataFrame:
-    """10 m hourly wind (valid time UTC x regions) -> 120 m with the fixed ratio."""
-    r = ratio().reindex(ws10_hourly.index.hour).to_numpy()
+    """10 m hourly wind (valid time UTC x regions) -> 120 m with the fixed ratio of its month and hour."""
+    month = [WINTER_MONTH.get(m, m) for m in ws10_hourly.index.month]
+    r = ratio().reindex(pd.MultiIndex.from_arrays([month, ws10_hourly.index.hour])).to_numpy()
+    assert not np.isnan(r).any(), "ratio table incomplete"
     return pd.DataFrame(ws10_hourly[REGIONS].to_numpy() * r, index=ws10_hourly.index, columns=REGIONS)
 
 
@@ -104,8 +111,9 @@ def fit_ratio(lsdf_hourly: dict, write: bool = True) -> pd.DataFrame:
         num.append(o.loc[t])
         den.append(ws10.loc[t, REGIONS])
     a, b = pd.concat(num), pd.concat(den)
-    r = a.groupby(a.index.hour).sum() / b.groupby(b.index.hour).sum()
-    r.index.name = "hour_utc"
+    keys = [a.index.month, a.index.hour]
+    r = a.groupby(keys).sum() / b.groupby(keys).sum()
+    r.index.names = ["month", "hour_utc"]
     r = r.round(4)
     if write:
         r.to_csv(RATIO_FILE)

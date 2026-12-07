@@ -1,8 +1,9 @@
-"""Fit the fixed 120 m / 10 m wind ratio (wind120.RATIO_FILE) and check it out of sample (07.12.2026).
+"""Fit the fixed 120 m / 10 m wind ratio (wind120.RATIO_FILE) and check it (07.12.2026).
 
-Fit: 06 UTC runs, delivery days 03.04.-31.08.2026 (wind120.RATIO_DAYS), sum ratio per region and UTC hour.
-Check: delivery days from 01.09.2026 (not used in the fit), converted 10 m vs Open-Meteo 120 m, hourly values of
-the delivery day: correlation, bias, RMSE in m/s and of the capacity factor (power curve), per region.
+Fit (decision B): 06 UTC runs, delivery days 03.04.-30.11.2026 (wind120.RATIO_DAYS), sum ratio per region,
+month and UTC hour. Check: converted 10 m vs Open-Meteo 120 m on the delivery days from 01.09.2026, hourly values:
+correlation, bias, RMSE in m/s and of the capacity factor, per region. Since B fits on these days too the check is
+in-sample; the out-of-sample check of the April-August ratio (variant A) is kept as "variant_A_check".
 Output: data/training/open_meteo/icon_d2_wind120/ratio_120m_10m.csv, reports/d1_backtest/wind120_ratio.json
 """
 
@@ -42,7 +43,7 @@ def main() -> None:
     a, b = [], []
     for (day, h), ws10 in ls.items():
         d = day + pd.Timedelta(days=1)
-        if d < pd.Timestamp("2026-09-01") or (day, h) not in om:
+        if not (pd.Timestamp("2026-09-01") <= d <= wind120.RATIO_DAYS[1]) or (day, h) not in om:
             continue
         o = om[(day, h)]
         t = o.index.intersection(ws10.index)
@@ -59,11 +60,13 @@ def main() -> None:
                     "mean_120m_ms": round(float(a[c].mean()), 2),
                     "rmse_capacity_factor": round(float(np.sqrt((ce ** 2).mean())), 3),
                     "mean_capacity_factor": round(float(wind120.capacity_factor(a[c]).mean()), 3)}
+    prev = json.loads(OUT.read_text()) if OUT.exists() else {}
     res = {"source": "scripts/analysis/fit_wind120_ratio.py",
            "fit_days": [str(x.date()) for x in wind120.RATIO_DAYS],
            "check_days": [str(a.index.min().date()), str(a.index.max().date())],
            "check_hours": len(a), "ratio_range": {c: [float(r[c].min()), float(r[c].max())] for c in r.columns},
-           "out_of_sample": check}
+           "in_sample_check": check,
+           "variant_A_check": prev.get("variant_A_check", prev.get("out_of_sample"))}
     OUT.write_text(json.dumps(res, indent=1))
     print(json.dumps(res, indent=1))
 

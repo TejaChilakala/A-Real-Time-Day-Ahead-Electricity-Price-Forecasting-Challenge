@@ -73,6 +73,7 @@ for _b in list(D1):
     for _s, _w in (("a", "10m"), ("w", "120m"), ("p", "pc")):
         D1[_b + _s] = D1Cutoff(_b + _s, D1[_b].clock, D1[_b].winter_hour, D1[_b].summer_hour, D1[_b].week_load,
                                _w, VARIANT_HOURS)
+
 WEEK_LOAD = {k for k, v in D1.items() if v.week_load}
 for _k in D1:
     fb.CUTOFFS.setdefault(_k, fb.Cutoff(_k, 1, (1, 2, 7)))
