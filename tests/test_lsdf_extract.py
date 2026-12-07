@@ -72,3 +72,15 @@ def test_step_minutes():
     assert X._step_minutes("900m", 1) == 900
     assert X._step_minutes("15", 1) == 900
     assert X._step_minutes("900", 0) == 900
+
+
+def test_dwd_fetch_steps_and_url():
+    sys.path.insert(0, str(REPO / "scripts" / "data"))
+    import fetch_icon_d2_dwd as F
+
+    leads = X.leads_for("03")
+    assert F.wanted_steps("u_10m", "03") == [ld * 60 for ld in leads]
+    rad = F.wanted_steps("aswdir_s", "03")
+    assert rad[0] == leads[0] * 60 and rad[-1] == leads[-1] * 60 and len(rad) == 4 * (len(leads) - 1) + 1
+    assert F.run_url("aswdir_s", pd.Timestamp("2026-12-07"), "06").endswith(
+        "/ASWDIR_S/r/2026-12-07T06%3A00/s/")

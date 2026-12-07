@@ -315,9 +315,19 @@ def process_run(root: str, kind_name: str, day: str, hour: str, overwrite: bool 
         problems += p
         fmts.add(fmt)
         grids.add(grid)
+    return write_run(kind, day, hour, data, grids, problems, fmts, rec, t0, target)
+
+
+def write_run(kind: Kind, day: pd.Timestamp, hour: str, data: dict, grids: set, problems: list, fmts: set,
+              rec: dict, t0: float, target: Path) -> dict:
+    """Regional means of {var: {step_min: {member: values}}} -> one Parquet per run; also used by the live DWD
+    fetch (scripts/data/fetch_icon_d2_dwd.py), so archive and live runs share one format."""
+    leads = leads_for(hour)
+    folder_name = rec["folder"]
+    grids = set(grids)
     grids.discard(None)
     if len(grids) > 1:
-        raise RuntimeError(f"{folder.name}: variables on different grids {grids}")
+        raise RuntimeError(f"{folder_name}: variables on different grids {grids}")
     grid = grids.pop() if grids else "ico"
     n_cells = N_CELLS if grid == "ico" else len(_GRID_WEIGHTS[("coords", grid[1])][0])
     mat, regions = region_matrix(kind.region_prefixes, grid_key_full(grid), n_cells)
