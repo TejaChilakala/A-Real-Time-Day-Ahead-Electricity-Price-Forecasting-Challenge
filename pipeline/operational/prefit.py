@@ -20,10 +20,10 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.linear_model import LassoCV, LassoLarsCV
+
 
 from pipeline.lear import cutoff_backtest as cb
-from pipeline.lear.lear_model import inverse_vst_bias_corrected, scale_fold_point
+from pipeline.lear.lear_model import fit_lasso, inverse_vst_bias_corrected, scale_fold_point
 
 REPO = Path(__file__).resolve().parents[2]
 MODELS = REPO / "data" / "models"
@@ -62,9 +62,7 @@ def fit_lear(X: pd.DataFrame, Y: pd.DataFrame, day: pd.Timestamp, window: int, l
     for mtu in range(MTUS):
         y_tr = Y_tr[mtu]
         X_tr_s, _, y_tr_s, _, _ = scale_fold_point(X_tr=X_tr, X_va=X_tr.iloc[:1], y_tr=y_tr, y_va=None, use_vst=True)
-        model = LassoLarsCV(cv=5, max_iter=1000, n_jobs=1) if use_lars else \
-            LassoCV(cv=5, tol=1e-3, max_iter=10_000, n_jobs=1)
-        model.fit(X_tr_s.values, y_tr_s)
+        model = fit_lasso(X_tr_s.values, y_tr_s, use_lars, f"prefit {day.date()} MTU {mtu + 1}")
         coefs.append(np.asarray(model.coef_, float))
         intercepts.append(float(model.intercept_))
         alphas.append(float(model.alpha_))
