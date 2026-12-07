@@ -154,9 +154,39 @@
     "gw_holm_p": 0.7195
    }
   },
+  "B2": {
+   "tune": {
+    "n_days": 61,
+    "rmse_daily_mean_base": 48.017,
+    "rmse_daily_mean_B2": 47.107,
+    "gain_vs_base": 0.019,
+    "days_B2_better": 35,
+    "gw_two_sided_p": 0.0875,
+    "gw_holm_p": 0.3499
+   },
+   "check": {
+    "n_days": 30,
+    "rmse_daily_mean_base": 48.893,
+    "rmse_daily_mean_B2": 47.916,
+    "gain_vs_base": 0.02,
+    "days_B2_better": 16,
+    "gw_two_sided_p": 0.3407,
+    "gw_holm_p": 1.0
+   },
+   "summer": {
+    "n_days": 88,
+    "rmse_daily_mean_base": 29.337,
+    "rmse_daily_mean_B2": 29.634,
+    "gain_vs_base": -0.0101,
+    "days_B2_better": 41,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   }
+  },
   "decision": {
    "eligible": {
-    "B1": false
+    "B1": false,
+    "B2": false
    },
    "proposal": "base"
   }
@@ -215,9 +245,63 @@
     "gw_holm_p": 1.0
    }
   },
+  "B2": {
+   "tune": {
+    "n_days": 61,
+    "pinball_daily_mean_base": 10.472,
+    "pinball_daily_mean_B2": 10.477,
+    "gain_vs_base": -0.0005,
+    "days_B2_better": 28,
+    "coverage_50_base": 0.48,
+    "coverage_95_base": 0.942,
+    "width_50_base": 55.79,
+    "width_95_base": 198.31,
+    "coverage_50_B2": 0.483,
+    "coverage_95_B2": 0.943,
+    "width_50_B2": 55.66,
+    "width_95_B2": 206.23,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "check": {
+    "n_days": 30,
+    "pinball_daily_mean_base": 12.592,
+    "pinball_daily_mean_B2": 12.445,
+    "gain_vs_base": 0.0117,
+    "days_B2_better": 19,
+    "coverage_50_base": 0.428,
+    "coverage_95_base": 0.921,
+    "width_50_base": 56.3,
+    "width_95_base": 209.81,
+    "coverage_50_B2": 0.428,
+    "coverage_95_B2": 0.911,
+    "width_50_B2": 53.38,
+    "width_95_B2": 195.48,
+    "gw_two_sided_p": 0.7966,
+    "gw_holm_p": 1.0
+   },
+   "summer": {
+    "n_days": 88,
+    "pinball_daily_mean_base": 6.962,
+    "pinball_daily_mean_B2": 7.008,
+    "gain_vs_base": -0.0066,
+    "days_B2_better": 35,
+    "coverage_50_base": 0.483,
+    "coverage_95_base": 0.929,
+    "width_50_base": 34.23,
+    "width_95_base": 119.88,
+    "coverage_50_B2": 0.494,
+    "coverage_95_B2": 0.933,
+    "width_50_B2": 36.11,
+    "width_95_B2": 121.94,
+    "gw_two_sided_p": 0.6333,
+    "gw_holm_p": 1.0
+   }
+  },
   "decision": {
    "eligible": {
-    "B1": false
+    "B1": false,
+    "B2": false
    },
    "proposal": "base"
   }
@@ -252,9 +336,39 @@
     "gw_holm_p": 1.0
    }
   },
+  "B2": {
+   "tune": {
+    "n_days": 61,
+    "rmse_daily_mean_base": 35.525,
+    "rmse_daily_mean_B2": 35.597,
+    "gain_vs_base": -0.002,
+    "days_B2_better": 28,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "check": {
+    "n_days": 30,
+    "rmse_daily_mean_base": 39.321,
+    "rmse_daily_mean_B2": 38.455,
+    "gain_vs_base": 0.022,
+    "days_B2_better": 17,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "summer": {
+    "n_days": 88,
+    "rmse_daily_mean_base": 25.08,
+    "rmse_daily_mean_B2": 25.168,
+    "gain_vs_base": -0.0035,
+    "days_B2_better": 45,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   }
+  },
   "decision": {
    "eligible": {
-    "B1": false
+    "B1": false,
+    "B2": false
    },
    "proposal": "base"
   }
@@ -313,9 +427,63 @@
     "gw_holm_p": 1.0
    }
   },
+  "B2": {
+   "tune": {
+    "n_days": 61,
+    "pinball_daily_mean_base": 8.214,
+    "pinball_daily_mean_B2": 8.108,
+    "gain_vs_base": 0.0129,
+    "days_B2_better": 30,
+    "coverage_50_base": 0.483,
+    "coverage_95_base": 0.948,
+    "width_50_base": 44.77,
+    "width_95_base": 151.4,
+    "coverage_50_B2": 0.491,
+    "coverage_95_B2": 0.953,
+    "width_50_B2": 45.17,
+    "width_95_B2": 161.54,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "check": {
+    "n_days": 30,
+    "pinball_daily_mean_base": 9.027,
+    "pinball_daily_mean_B2": 8.957,
+    "gain_vs_base": 0.0078,
+    "days_B2_better": 13,
+    "coverage_50_base": 0.456,
+    "coverage_95_base": 0.91,
+    "width_50_base": 40.11,
+    "width_95_base": 138.54,
+    "coverage_50_B2": 0.422,
+    "coverage_95_B2": 0.903,
+    "width_50_B2": 38.68,
+    "width_95_B2": 136.34,
+    "gw_two_sided_p": 0.4331,
+    "gw_holm_p": 1.0
+   },
+   "summer": {
+    "n_days": 88,
+    "pinball_daily_mean_base": 5.941,
+    "pinball_daily_mean_B2": 5.974,
+    "gain_vs_base": -0.0054,
+    "days_B2_better": 44,
+    "coverage_50_base": 0.496,
+    "coverage_95_base": 0.942,
+    "width_50_base": 28.22,
+    "width_95_base": 104.19,
+    "coverage_50_B2": 0.499,
+    "coverage_95_B2": 0.945,
+    "width_50_B2": 28.81,
+    "width_95_B2": 104.99,
+    "gw_two_sided_p": 0.2574,
+    "gw_holm_p": 1.0
+   }
+  },
   "decision": {
    "eligible": {
-    "B1": false
+    "B1": false,
+    "B2": false
    },
    "proposal": "base"
   }
