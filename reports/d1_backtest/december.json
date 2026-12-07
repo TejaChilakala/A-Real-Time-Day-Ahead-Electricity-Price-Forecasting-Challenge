@@ -1,0 +1,652 @@
+{
+ "source": "scripts/analysis/eval_d1_december.py",
+ "note": "descriptive, n <= 6; SQRA/LEAR December days are true out-of-sample backtest days, NN configuration copied from D-2 (E3)",
+ "D-1_07": {
+  "days": [
+   "2026-12-01",
+   "2026-12-02",
+   "2026-12-03",
+   "2026-12-04",
+   "2026-12-05",
+   "2026-12-06"
+  ],
+  "n_days": 6,
+  "price": {
+   "2026-12-01": {
+    "mean": 217.6,
+    "min": 170.3,
+    "max": 273.5,
+    "std": 31.0
+   },
+   "2026-12-02": {
+    "mean": 237.8,
+    "min": 169.0,
+    "max": 324.4,
+    "std": 47.3
+   },
+   "2026-12-03": {
+    "mean": 558.0,
+    "min": 224.9,
+    "max": 994.2,
+    "std": 262.3
+   },
+   "2026-12-04": {
+    "mean": 491.0,
+    "min": 257.0,
+    "max": 742.0,
+    "std": 176.6
+   },
+   "2026-12-05": {
+    "mean": 272.4,
+    "min": 229.6,
+    "max": 347.9,
+    "std": 34.3
+   },
+   "2026-12-06": {
+    "mean": 259.3,
+    "min": 214.5,
+    "max": 333.9,
+    "std": 38.0
+   }
+  },
+  "point": {
+   "nn_point": {
+    "n_days": 6,
+    "RMSE_daily_mean": 108.335,
+    "RMSE_pooled": 145.64,
+    "MAE": 91.957,
+    "bias_true_minus_pred": 17.899,
+    "bias": -17.9
+   },
+   "sqra_median": {
+    "n_days": 6,
+    "RMSE_daily_mean": 80.12,
+    "RMSE_pooled": 118.904,
+    "MAE": 63.258,
+    "bias_true_minus_pred": 26.425,
+    "bias": -26.43
+   },
+   "lear_mean3": {
+    "n_days": 6,
+    "RMSE_daily_mean": 80.206,
+    "RMSE_pooled": 122.194,
+    "MAE": 62.296,
+    "bias_true_minus_pred": 35.098,
+    "bias": -35.1
+   },
+   "ensemble_point": {
+    "n_days": 6,
+    "RMSE_daily_mean": 83.544,
+    "RMSE_pooled": 126.86,
+    "MAE": 69.359,
+    "bias_true_minus_pred": 22.162,
+    "bias": -22.16
+   },
+   "naive_d1": {
+    "n_days": 6,
+    "RMSE_daily_mean": 148.502,
+    "RMSE_pooled": 202.602,
+    "MAE": 119.433,
+    "bias_true_minus_pred": 1.164,
+    "bias": -1.16
+   }
+  },
+  "quantile": {
+   "nn_quantile": {
+    "n_days": 6,
+    "pinball_mean": 30.395,
+    "MAE_median": 90.94,
+    "coverage_50": 0.34,
+    "coverage_95": 0.811,
+    "width_50": 50.56,
+    "width_95": 259.19
+   },
+   "sqra": {
+    "n_days": 6,
+    "pinball_mean": 23.745,
+    "MAE_median": 63.26,
+    "coverage_50": 0.408,
+    "coverage_95": 0.847,
+    "width_50": 43.07,
+    "width_95": 182.13
+   },
+   "ensemble_quantile": {
+    "n_days": 6,
+    "pinball_mean": 26.488,
+    "MAE_median": 75.81,
+    "coverage_50": 0.373,
+    "coverage_95": 0.809,
+    "width_50": 46.81,
+    "width_95": 220.66
+   }
+  },
+  "per_day": {
+   "nn_point": {
+    "2026-12-01": {
+     "rmse": 23.08,
+     "bias": -20.82
+    },
+    "2026-12-02": {
+     "rmse": 19.37,
+     "bias": -4.34
+    },
+    "2026-12-03": {
+     "rmse": 297.41,
+     "bias": -223.37
+    },
+    "2026-12-04": {
+     "rmse": 86.15,
+     "bias": 40.41
+    },
+    "2026-12-05": {
+     "rmse": 163.94,
+     "bias": 158.91
+    },
+    "2026-12-06": {
+     "rmse": 60.06,
+     "bias": -58.18
+    }
+   },
+   "sqra_median": {
+    "2026-12-01": {
+     "rmse": 11.82,
+     "bias": 6.17
+    },
+    "2026-12-02": {
+     "rmse": 16.21,
+     "bias": 0.81
+    },
+    "2026-12-03": {
+     "rmse": 268.37,
+     "bias": -198.57
+    },
+    "2026-12-04": {
+     "rmse": 87.73,
+     "bias": -52.98
+    },
+    "2026-12-05": {
+     "rmse": 52.86,
+     "bias": 45.56
+    },
+    "2026-12-06": {
+     "rmse": 43.73,
+     "bias": 40.47
+    }
+   },
+   "lear_mean3": {
+    "2026-12-01": {
+     "rmse": 11.15,
+     "bias": 0.13
+    },
+    "2026-12-02": {
+     "rmse": 17.17,
+     "bias": -7.88
+    },
+    "2026-12-03": {
+     "rmse": 277.56,
+     "bias": -209.95
+    },
+    "2026-12-04": {
+     "rmse": 93.8,
+     "bias": -62.3
+    },
+    "2026-12-05": {
+     "rmse": 39.36,
+     "bias": 31.58
+    },
+    "2026-12-06": {
+     "rmse": 42.19,
+     "bias": 37.83
+    }
+   },
+   "ensemble_point": {
+    "2026-12-01": {
+     "rmse": 11.33,
+     "bias": -7.32
+    },
+    "2026-12-02": {
+     "rmse": 16.39,
+     "bias": -1.77
+    },
+    "2026-12-03": {
+     "rmse": 282.53,
+     "bias": -210.97
+    },
+    "2026-12-04": {
+     "rmse": 68.11,
+     "bias": -6.29
+    },
+    "2026-12-05": {
+     "rmse": 107.0,
+     "bias": 102.24
+    },
+    "2026-12-06": {
+     "rmse": 15.91,
+     "bias": -8.86
+    }
+   },
+   "naive_d1": {
+    "2026-12-01": {
+     "rmse": 43.36,
+     "bias": 34.68
+    },
+    "2026-12-02": {
+     "rmse": 40.96,
+     "bias": -20.25
+    },
+    "2026-12-03": {
+     "rmse": 393.3,
+     "bias": -320.21
+    },
+    "2026-12-04": {
+     "rmse": 125.17,
+     "bias": 67.06
+    },
+    "2026-12-05": {
+     "rmse": 268.29,
+     "bias": 218.54
+    },
+    "2026-12-06": {
+     "rmse": 19.94,
+     "bias": 13.19
+    }
+   },
+   "nn_quantile": {
+    "2026-12-01": {
+     "pinball": 4.733
+    },
+    "2026-12-02": {
+     "pinball": 5.501
+    },
+    "2026-12-03": {
+     "pinball": 83.293
+    },
+    "2026-12-04": {
+     "pinball": 22.692
+    },
+    "2026-12-05": {
+     "pinball": 56.992
+    },
+    "2026-12-06": {
+     "pinball": 9.157
+    }
+   },
+   "sqra": {
+    "2026-12-01": {
+     "pinball": 3.579
+    },
+    "2026-12-02": {
+     "pinball": 4.083
+    },
+    "2026-12-03": {
+     "pinball": 89.861
+    },
+    "2026-12-04": {
+     "pinball": 19.481
+    },
+    "2026-12-05": {
+     "pinball": 13.886
+    },
+    "2026-12-06": {
+     "pinball": 11.578
+    }
+   },
+   "ensemble_quantile": {
+    "2026-12-01": {
+     "pinball": 3.498
+    },
+    "2026-12-02": {
+     "pinball": 4.523
+    },
+    "2026-12-03": {
+     "pinball": 86.302
+    },
+    "2026-12-04": {
+     "pinball": 19.789
+    },
+    "2026-12-05": {
+     "pinball": 34.688
+    },
+    "2026-12-06": {
+     "pinball": 10.131
+    }
+   }
+  }
+ },
+ "D-1_08": {
+  "days": [
+   "2026-12-01",
+   "2026-12-02"
+  ],
+  "n_days": 2,
+  "price": {
+   "2026-12-01": {
+    "mean": 217.6,
+    "min": 170.3,
+    "max": 273.5,
+    "std": 31.0
+   },
+   "2026-12-02": {
+    "mean": 237.8,
+    "min": 169.0,
+    "max": 324.4,
+    "std": 47.3
+   }
+  },
+  "point": {
+   "nn_point": {
+    "n_days": 2,
+    "RMSE_daily_mean": 21.326,
+    "RMSE_pooled": 21.593,
+    "MAE": 18.381,
+    "bias_true_minus_pred": 3.951,
+    "bias": -3.95
+   },
+   "sqra_median": {
+    "n_days": 2,
+    "RMSE_daily_mean": 16.761,
+    "RMSE_pooled": 16.811,
+    "MAE": 13.19,
+    "bias_true_minus_pred": -8.028,
+    "bias": 8.03
+   },
+   "lear_mean3": {
+    "n_days": 2,
+    "RMSE_daily_mean": 15.019,
+    "RMSE_pooled": 15.166,
+    "MAE": 11.296,
+    "bias_true_minus_pred": -1.86,
+    "bias": 1.86
+   },
+   "ensemble_point": {
+    "n_days": 2,
+    "RMSE_daily_mean": 14.558,
+    "RMSE_pooled": 15.607,
+    "MAE": 11.967,
+    "bias_true_minus_pred": -2.038,
+    "bias": 2.04
+   },
+   "naive_d1": {
+    "n_days": 2,
+    "RMSE_daily_mean": 42.159,
+    "RMSE_pooled": 42.176,
+    "MAE": 31.411,
+    "bias_true_minus_pred": -7.215,
+    "bias": 7.22
+   }
+  },
+  "quantile": {
+   "nn_quantile": {
+    "n_days": 2,
+    "pinball_mean": 4.664,
+    "MAE_median": 14.03,
+    "coverage_50": 0.719,
+    "coverage_95": 1.0,
+    "width_50": 37.1,
+    "width_95": 166.06
+   },
+   "sqra": {
+    "n_days": 2,
+    "pinball_mean": 4.24,
+    "MAE_median": 13.19,
+    "coverage_50": 0.708,
+    "coverage_95": 1.0,
+    "width_50": 35.96,
+    "width_95": 127.03
+   },
+   "ensemble_quantile": {
+    "n_days": 2,
+    "pinball_mean": 4.01,
+    "MAE_median": 11.46,
+    "coverage_50": 0.812,
+    "coverage_95": 1.0,
+    "width_50": 36.53,
+    "width_95": 146.55
+   }
+  },
+  "per_day": {
+   "nn_point": {
+    "2026-12-01": {
+     "rmse": 17.94,
+     "bias": -14.7
+    },
+    "2026-12-02": {
+     "rmse": 24.71,
+     "bias": 6.8
+    }
+   },
+   "sqra_median": {
+    "2026-12-01": {
+     "rmse": 15.47,
+     "bias": 11.17
+    },
+    "2026-12-02": {
+     "rmse": 18.05,
+     "bias": 4.89
+    }
+   },
+   "lear_mean3": {
+    "2026-12-01": {
+     "rmse": 12.92,
+     "bias": 5.03
+    },
+    "2026-12-02": {
+     "rmse": 17.12,
+     "bias": -1.31
+    }
+   },
+   "ensemble_point": {
+    "2026-12-01": {
+     "rmse": 8.93,
+     "bias": -1.77
+    },
+    "2026-12-02": {
+     "rmse": 20.18,
+     "bias": 5.85
+    }
+   },
+   "naive_d1": {
+    "2026-12-01": {
+     "rmse": 43.36,
+     "bias": 34.68
+    },
+    "2026-12-02": {
+     "rmse": 40.96,
+     "bias": -20.25
+    }
+   },
+   "nn_quantile": {
+    "2026-12-01": {
+     "pinball": 4.039
+    },
+    "2026-12-02": {
+     "pinball": 5.289
+    }
+   },
+   "sqra": {
+    "2026-12-01": {
+     "pinball": 4.038
+    },
+    "2026-12-02": {
+     "pinball": 4.441
+    }
+   },
+   "ensemble_quantile": {
+    "2026-12-01": {
+     "pinball": 3.432
+    },
+    "2026-12-02": {
+     "pinball": 4.589
+    }
+   }
+  }
+ },
+ "D-1_09": {
+  "days": [
+   "2026-12-01",
+   "2026-12-02"
+  ],
+  "n_days": 2,
+  "price": {
+   "2026-12-01": {
+    "mean": 217.6,
+    "min": 170.3,
+    "max": 273.5,
+    "std": 31.0
+   },
+   "2026-12-02": {
+    "mean": 237.8,
+    "min": 169.0,
+    "max": 324.4,
+    "std": 47.3
+   }
+  },
+  "point": {
+   "nn_point": {
+    "n_days": 2,
+    "RMSE_daily_mean": 21.438,
+    "RMSE_pooled": 21.893,
+    "MAE": 18.076,
+    "bias_true_minus_pred": 1.763,
+    "bias": -1.76
+   },
+   "sqra_median": {
+    "n_days": 2,
+    "RMSE_daily_mean": 17.772,
+    "RMSE_pooled": 17.811,
+    "MAE": 14.086,
+    "bias_true_minus_pred": -9.762,
+    "bias": 9.76
+   },
+   "lear_mean3": {
+    "n_days": 2,
+    "RMSE_daily_mean": 15.37,
+    "RMSE_pooled": 15.486,
+    "MAE": 11.519,
+    "bias_true_minus_pred": -2.934,
+    "bias": 2.93
+   },
+   "ensemble_point": {
+    "n_days": 2,
+    "RMSE_daily_mean": 15.127,
+    "RMSE_pooled": 16.348,
+    "MAE": 12.337,
+    "bias_true_minus_pred": -4.0,
+    "bias": 4.0
+   },
+   "naive_d1": {
+    "n_days": 2,
+    "RMSE_daily_mean": 42.159,
+    "RMSE_pooled": 42.176,
+    "MAE": 31.411,
+    "bias_true_minus_pred": -7.215,
+    "bias": 7.22
+   }
+  },
+  "quantile": {
+   "nn_quantile": {
+    "n_days": 2,
+    "pinball_mean": 4.555,
+    "MAE_median": 13.67,
+    "coverage_50": 0.755,
+    "coverage_95": 1.0,
+    "width_50": 37.01,
+    "width_95": 165.95
+   },
+   "sqra": {
+    "n_days": 2,
+    "pinball_mean": 4.419,
+    "MAE_median": 14.09,
+    "coverage_50": 0.682,
+    "coverage_95": 1.0,
+    "width_50": 35.71,
+    "width_95": 129.18
+   },
+   "ensemble_quantile": {
+    "n_days": 2,
+    "pinball_mean": 4.054,
+    "MAE_median": 11.73,
+    "coverage_50": 0.76,
+    "coverage_95": 1.0,
+    "width_50": 36.36,
+    "width_95": 147.56
+   }
+  },
+  "per_day": {
+   "nn_point": {
+    "2026-12-01": {
+     "rmse": 17.0,
+     "bias": -13.71
+    },
+    "2026-12-02": {
+     "rmse": 25.88,
+     "bias": 10.18
+    }
+   },
+   "sqra_median": {
+    "2026-12-01": {
+     "rmse": 16.6,
+     "bias": 12.25
+    },
+    "2026-12-02": {
+     "rmse": 18.95,
+     "bias": 7.28
+    }
+   },
+   "lear_mean3": {
+    "2026-12-01": {
+     "rmse": 13.48,
+     "bias": 5.48
+    },
+    "2026-12-02": {
+     "rmse": 17.26,
+     "bias": 0.39
+    }
+   },
+   "ensemble_point": {
+    "2026-12-01": {
+     "rmse": 8.93,
+     "bias": -0.73
+    },
+    "2026-12-02": {
+     "rmse": 21.33,
+     "bias": 8.73
+    }
+   },
+   "naive_d1": {
+    "2026-12-01": {
+     "rmse": 43.36,
+     "bias": 34.68
+    },
+    "2026-12-02": {
+     "rmse": 40.96,
+     "bias": -20.25
+    }
+   },
+   "nn_quantile": {
+    "2026-12-01": {
+     "pinball": 3.924
+    },
+    "2026-12-02": {
+     "pinball": 5.186
+    }
+   },
+   "sqra": {
+    "2026-12-01": {
+     "pinball": 4.221
+    },
+    "2026-12-02": {
+     "pinball": 4.617
+    }
+   },
+   "ensemble_quantile": {
+    "2026-12-01": {
+     "pinball": 3.463
+    },
+    "2026-12-02": {
+     "pinball": 4.644
+    }
+   }
+  }
+ }
+}
