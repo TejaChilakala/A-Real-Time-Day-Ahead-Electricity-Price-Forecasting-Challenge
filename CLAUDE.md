@@ -332,6 +332,13 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   0,48/0,94, Breite 95 % 141–143. Nachbarn: 07 -> 08 Punkt +1,6 % (GW p = 0,86), Quantil −1,4 % (p = 0,65);
   08 -> 09 Winter (n = 37) Punkt −0,2 %, Quantil −0,7 % (p = 1,0). Nulltest erfüllt: 08 und 09 an Sommertagen bitgleich.
   Konfiguration von D-2 übernommen, die auf denselben Herbsttagen ausgewählt wurde -> In-Sample-Charakter, Live-Test zählt.
+- Live D-1 (07.12., Branch `claude/d-1`, noch nicht auf `main`): `scripts/data/fetch_icon_d2_dwd.py` holt ICON-D2 03/06 UTC
+  von DWD Open Data (v1-Pfad, ca. 50 s je Lauf) im LSDF-Format (`extract_lsdf_icon_d2.write_run`, Manifest `folder=dwd-opendata`);
+  `live_cutoff --cutoff D-1_07|08|09`: Abruf SDAC, Gas, DWD (Lauf R und R-1), Wochenlast (08/09); Trainings- und Live-Tabelle,
+  Zielzeile aus der Live-Tabelle (LEAR `X_live`, NN `f_live`), Rückfall Live-Lauf 06 -> 03 UTC mit Flag, Frist 07/08/09 Uhr,
+  NN-Konfigurationen `reports/nn_tuning/D-1_0x[_point].json` (E3). Replay 29.11. -> 30.11. gleich dem Backtest (max. Diff 0,0).
+  Ohne LEAR-Backtest (`meta.json`) nur NN. VM-Zeiten (`register_tasks.ps1 -Cutoff D-1_07` usw.): Training 03:00/03:30/04:00,
+  Abgabe 05:20/05:45/08:10, Wiederholung 06:15/07:00/08:35 Berlin. DWD-Verfügbarkeit (n = 1, Winter): 03 UTC 05:06, 06 UTC 08:05.
 
 ## Auswertung
 
