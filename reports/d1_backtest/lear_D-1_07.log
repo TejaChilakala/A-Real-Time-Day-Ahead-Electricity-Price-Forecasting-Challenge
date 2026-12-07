@@ -11709,3 +11709,43 @@
   warnings.warn(
 /usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 399 iterations, alpha=6.968e-04, previous alpha=6.968e-04, with an active set of 170 regressors.
   warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:726: ConvergenceWarning: Regressors in active set degenerate. Dropping a regressor, after 264 iterations, i.e. alpha=1.188e-03, with an active set of 138 regressors, and the smallest cholesky pivot element being 5.960e-08. Reduce max_iter or increase eps parameters.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 382 iterations, alpha=6.061e-04, previous alpha=5.907e-04, with an active set of 185 regressors.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:726: ConvergenceWarning: Regressors in active set degenerate. Dropping a regressor, after 783 iterations, i.e. alpha=5.010e-05, with an active set of 273 regressors, and the smallest cholesky pivot element being 8.429e-08. Reduce max_iter or increase eps parameters.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 844 iterations, alpha=2.208e-05, previous alpha=2.208e-05, with an active set of 287 regressors.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:726: ConvergenceWarning: Regressors in active set degenerate. Dropping a regressor, after 618 iterations, i.e. alpha=1.483e-04, with an active set of 242 regressors, and the smallest cholesky pivot element being 5.960e-08. Reduce max_iter or increase eps parameters.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 735 iterations, alpha=8.056e-05, previous alpha=8.056e-05, with an active set of 260 regressors.
+  warnings.warn(
+  2026-12-02  LARS  481.1s
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 972 iterations, alpha=1.221e-07, previous alpha=1.216e-07, with an active set of 287 regressors.
+  warnings.warn(
+  2026-12-04  LARS  483.0s
+  2026-12-05  LARS  480.2s
+  2026-12-03  LARS  505.3s
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 515 iterations, alpha=1.938e-04, previous alpha=1.938e-04, with an active set of 224 regressors.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 632 iterations, alpha=1.696e-04, previous alpha=1.696e-04, with an active set of 247 regressors.
+  warnings.warn(
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 582 iterations, alpha=1.541e-04, previous alpha=1.540e-04, with an active set of 243 regressors.
+  warnings.warn(
+  2026-12-06  LARS  454.4s
+364 {'X_shape': [402, 1090], 'n_days': 97, 'wall_s': 10852.4, 'cpu_s_per_day_median': 451.16, 'median_nonzero_coef': 54.0}
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/user/A-Real-Time-Day-Ahead-Electricity-Price-Forecasting-Challenge/pipeline/lear/cutoff_backtest.py", line 350, in <module>
+    (out / "validation_summary.json").write_text(json.dumps(summary, indent=1))
+    ^^^^^^
+  File "/home/user/A-Real-Time-Day-Ahead-Electricity-Price-Forecasting-Challenge/pipeline/lear/cutoff_backtest.py", line 337, in main
+    meta["members"][w] = {"X_shape": list(shape), "n_days": int(fc.index.get_level_values(0).nunique()),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/A-Real-Time-Day-Ahead-Electricity-Price-Forecasting-Challenge/pipeline/lear/cutoff_backtest.py", line 204, in run_sqra
+    rt = pd.concat([p[1] for p in parts])
+  File "/home/user/A-Real-Time-Day-Ahead-Electricity-Price-Forecasting-Challenge/pipeline/sqra/sqra_model.py", line 12, in <module>
+    from remodels.qra import SQRA
+ModuleNotFoundError: No module named 'remodels'
