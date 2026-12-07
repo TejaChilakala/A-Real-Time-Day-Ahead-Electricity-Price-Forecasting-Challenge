@@ -59,20 +59,24 @@ def without_dwind(cfg: Config, compact: pd.DataFrame, target: pd.Timestamp | Non
 
 
 def forecast(cutoff: str, frame: pd.DataFrame, target: pd.Timestamp, lead: int,
-             kind: str = "quantile") -> tuple[pd.DataFrame, dict]:
+             kind: str = "quantile", frame_live: pd.DataFrame | None = None) -> tuple[pd.DataFrame, dict]:
     """Forecast for `target` (tz-naive day); info dict for the run log.
 
     kind="quantile": SQRA format (q0.025 ... q0.975, y_true); kind="point": column y_pred, y_true.
+    frame_live (D-1 run mix): table of the cut-off's own weather run; the target row comes from it, training
+    from `frame`, as in pipeline.nn.backtest.
     """
     cfg, source = tuned_config(cutoff, kind)
     cfg = without_exaa(cfg, frame)
     f = compact_frame(cutoff, frame=frame)
-    cfg = without_dwind(cfg, f, target)
+    f_live = compact_frame(cutoff, frame=frame_live) if frame_live is not None else f
+    cfg = without_dwind(cfg, f_live, target)
     f, cols = apply_config(f, cfg)
-    if (pd.DatetimeIndex(f.index.get_level_values(0)) == target).sum() == 0:
+    f_live = apply_config(f_live, cfg)[0] if frame_live is not None else f
+    if (pd.DatetimeIndex(f_live.index.get_level_values(0)) == target).sum() == 0:
         raise ValueError(f"NN: target {target.date()} has incomplete compact features")
     t0 = time.perf_counter()
-    q, seeds, fits = forecast_day((f, cols, target, lead, SEEDS, cfg))
+    q, seeds, fits = forecast_day((f, cols, target, lead, SEEDS, cfg, f_live))
     info = {"config_from": source, "config": cfg.as_dict(), "seeds": list(SEEDS),
             "fit_s": round(time.perf_counter() - t0, 1),
             "best_epochs": [x["best_epoch"] for x in fits], "n_train_rows": fits[0]["n_train_rows"],

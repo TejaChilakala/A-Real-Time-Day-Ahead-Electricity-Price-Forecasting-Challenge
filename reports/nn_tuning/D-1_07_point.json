@@ -1,0 +1,14 @@
+{
+ "source": "decision E3 (Teja 06.12.2026): D-2 live configuration without EXAA, fixed, no own tuning",
+ "copied_from": "reports/nn_tuning/D-2_point.json live_config minus level='exaa'",
+ "backtest": "scripts/analysis/run_d1_backtests.sh nn -> results/nn_backtest/D-1_07/point/final",
+ "final_config": {
+  "target": "level",
+  "weight_decay": 0.001,
+  "loss": "mse",
+  "bias_shift": true,
+  "dropout": 0.1,
+  "dwind": true,
+  "gas": "level"
+ }
+}

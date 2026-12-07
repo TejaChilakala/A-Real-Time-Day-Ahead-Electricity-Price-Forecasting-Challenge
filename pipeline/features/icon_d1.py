@@ -151,7 +151,11 @@ def weather_table(cutoff: str, version: str, start=None, end=None, log=print) ->
         d = run + pd.Timedelta(days=1)
         if (start and d < pd.Timestamp(start)) or (end and d > pd.Timestamp(end)):
             continue
-        hours = TRAIN_HOURS if version == "train" else (live_hour(cutoff, run),)
+        if version == "train":
+            hours = TRAIN_HOURS
+        else:  # cut-off run; if it is missing, the next older run of the same model (CLAUDE.md fallback rule)
+            h0 = live_hour(cutoff, run)
+            hours = (h0,) + tuple(x for x in ("06", "03") if int(x) < int(h0))
         slots = fb.physical_slots(d)
         for h in hours:
             w = weather_slots(run, h, slots)

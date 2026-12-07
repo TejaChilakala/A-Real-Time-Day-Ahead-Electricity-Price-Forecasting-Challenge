@@ -165,11 +165,15 @@ def _run_chunk(args):
         # Drop the unpublished days and widen the window, so that exactly `window` days
         # ending at D-lead are used (rolling_point_forecast itself trains up to D-1).
         keep = ~X.index.isin(unknown_days(day, lead))
-        Xd = X.loc[keep]
+        Xd, Yd = X.loc[keep], Y.loc[keep]
         if X_live is not None:
+            # Live: the training table has no row for the target yet (its 06 UTC run comes later); the
+            # reindex is the identity in the backtest, where the row exists.
             Xd = Xd.copy()
             Xd.loc[day] = X_live.loc[day, Xd.columns]
-        res = list(rolling_point_forecast(Xd, Y.loc[keep], [day], train_days=window + lead - 1,
+            Xd = Xd.sort_index()
+            Yd = Yd.reindex(Xd.index)
+        res = list(rolling_point_forecast(Xd, Yd, [day], train_days=window + lead - 1,
                                           lars_start_date=pd.Timestamp(LARS_START.get(window, "2200-01-01"), tz=TZ),
                                           use_vst=True, progress=True))
         res[0], n = clip_forecast(res[0], *train_range(Y, day, window, lead))
