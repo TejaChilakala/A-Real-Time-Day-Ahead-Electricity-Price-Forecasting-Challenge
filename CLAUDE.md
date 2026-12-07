@@ -254,6 +254,10 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 - LEAR-Backtest D-2 nur für die SQRA-Kalibrierung (07.10.–03.12., `results/cutoff_backtest/D-2/v2`), kein LEAR-Test
   über 01.09.–30.11. -> Ablation mit/ohne EXAA nur für das NN (2 Vergleiche, GW + Holm).
 - Rückfall live: EXAA(D-1) fehlt -> nur NN ohne EXAA, keine SQRA/Ensemble-Einreichung, Flag im Log.
+  Neu (Teja 07.12.): fehlt EXAA im Hauptlauf 11:00, reicht er nichts ein; erst die Wiederholung 11:15
+  (`-Retry` -> `--final-attempt`) reicht alles mit EXAA oder den NN-Rückfall ein (Notion 10.3n). Ein späterer Lauf
+  überschreibt nie ein eingereichtes Payload (`payload_*.unsent.json`), Marker speichern das Payload.
+  09.12. (D-2): NN-Account ohne EXAA, Ensemble mit EXAA-NN -> in der Live-Auswertung kennzeichnen.
   Abrufzeit und Vollständigkeit von EXAA werden je Lauf protokolliert (ENTSO-E-Verfügbarkeit bisher ungemessen).
 - Live ab ca. 10.12. auf der VM, direkt nach D-3 im selben Task (noch nicht umgesetzt; Sperrdatei ist je Cut-off).
 - NN-Varianten D-2 (04.12., Liste und Regel vorab committet `ed4dee5`, Läufe Mac, `scripts/analysis/nn_d2_variants.py`
