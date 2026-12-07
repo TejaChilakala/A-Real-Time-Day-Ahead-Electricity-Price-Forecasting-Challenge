@@ -1,0 +1,152 @@
+{
+ "source": "scripts/analysis/eval_d1.py",
+ "period": [
+  "2026-09-01",
+  "2026-11-30"
+ ],
+ "point": {
+  "D-1_07": {
+   "n_days": 91,
+   "RMSE_daily_mean": 33.324,
+   "RMSE_pooled": 37.651,
+   "MAE": 26.864,
+   "bias_true_minus_pred": -1.356
+  },
+  "D-1_08": {
+   "n_days": 91,
+   "RMSE_daily_mean": 32.786,
+   "RMSE_pooled": 37.329,
+   "MAE": 26.334,
+   "bias_true_minus_pred": -1.028
+  },
+  "D-1_09": {
+   "n_days": 91,
+   "RMSE_daily_mean": 32.817,
+   "RMSE_pooled": 37.347,
+   "MAE": 26.459,
+   "bias_true_minus_pred": -0.943
+  },
+  "D-2_reference": {
+   "n_days": 91,
+   "RMSE_daily_mean": 36.776,
+   "RMSE_pooled": 41.135,
+   "MAE": 30.504,
+   "bias_true_minus_pred": -1.59
+  },
+  "naive_d1": {
+   "n_days": 91,
+   "RMSE_daily_mean": 57.619,
+   "RMSE_pooled": 66.141,
+   "MAE": 46.66,
+   "bias_true_minus_pred": 1.543
+  },
+  "neighbours_descriptive": {
+   "D-1_07->D-1_08": {
+    "mean_daily_loss": [
+     33.324,
+     32.786
+    ],
+    "gain_pct": 1.61,
+    "gw_p_two_sided": 0.8581,
+    "share_days_better": 0.527
+   },
+   "D-1_08->D-1_09": {
+    "mean_daily_loss": [
+     32.786,
+     32.817
+    ],
+    "gain_pct": -0.1,
+    "gw_p_two_sided": 1.0,
+    "share_days_better": 0.22
+   },
+   "D-1_07->D-1_09": {
+    "mean_daily_loss": [
+     33.324,
+     32.817
+    ],
+    "gain_pct": 1.52,
+    "gw_p_two_sided": 1.0,
+    "share_days_better": 0.484
+   },
+   "D-1_08->D-1_09_winter_only": {
+    "n_days": 37,
+    "gain_pct": -0.24,
+    "gw_p_two_sided": 1.0,
+    "summer_days_identical_input": true
+   }
+  }
+ },
+ "quantile": {
+  "D-1_07": {
+   "n_days": 91,
+   "pinball_mean": 7.655,
+   "MAE_median": 25.37,
+   "coverage_50": 0.479,
+   "coverage_95": 0.94,
+   "width_50": 38.15,
+   "width_95": 140.63
+  },
+  "D-1_08": {
+   "n_days": 91,
+   "pinball_mean": 7.763,
+   "MAE_median": 25.63,
+   "coverage_50": 0.486,
+   "coverage_95": 0.936,
+   "width_50": 38.94,
+   "width_95": 142.87
+  },
+  "D-1_09": {
+   "n_days": 91,
+   "pinball_mean": 7.786,
+   "MAE_median": 25.69,
+   "coverage_50": 0.486,
+   "coverage_95": 0.937,
+   "width_50": 39.01,
+   "width_95": 142.99
+  },
+  "D-2_reference": {
+   "n_days": 91,
+   "pinball_mean": 8.466,
+   "MAE_median": 28.58,
+   "coverage_50": 0.475,
+   "coverage_95": 0.936,
+   "width_50": 43.21,
+   "width_95": 147.23
+  },
+  "neighbours_descriptive": {
+   "D-1_07->D-1_08": {
+    "mean_daily_loss": [
+     7.655,
+     7.763
+    ],
+    "gain_pct": -1.41,
+    "gw_p_two_sided": 0.6482,
+    "share_days_better": 0.505
+   },
+   "D-1_08->D-1_09": {
+    "mean_daily_loss": [
+     7.763,
+     7.786
+    ],
+    "gain_pct": -0.3,
+    "gw_p_two_sided": 1.0,
+    "share_days_better": 0.22
+   },
+   "D-1_07->D-1_09": {
+    "mean_daily_loss": [
+     7.655,
+     7.786
+    ],
+    "gain_pct": -1.71,
+    "gw_p_two_sided": 0.7977,
+    "share_days_better": 0.505
+   },
+   "D-1_08->D-1_09_winter_only": {
+    "n_days": 37,
+    "gain_pct": -0.68,
+    "gw_p_two_sided": 1.0,
+    "summer_days_identical_input": true
+   }
+  }
+ }
+}

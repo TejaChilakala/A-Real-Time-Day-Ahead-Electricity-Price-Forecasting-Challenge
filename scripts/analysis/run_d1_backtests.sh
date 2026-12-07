@@ -10,8 +10,8 @@ Q='{"target":"level","holdout":"last","weight_decay":0.001,"conformal":true,"tre
 P='{"target":"level","weight_decay":0.001,"loss":"mse","bias_shift":true,"dropout":0.1,"dwind":true,"gas":"level"}'
 if [[ $what == nn || $what == all ]]; then
   for c in $cutoffs; do
-    python -m pipeline.nn.backtest --cutoff "$c" --days 2026-09-01:2026-11-30 --jobs 3 --seeds 5 --config "$P" --out-tag point/final
-    python -m pipeline.nn.backtest --cutoff "$c" --days 2026-09-01:2026-11-30 --jobs 3 --seeds 5 --config "$Q" --out-tag final
+    python -m pipeline.nn.backtest --cutoff "$c" --days 2026-09-01:2026-11-30 --jobs 4 --seeds 5 --config "$P" --out-tag point/final
+    python -m pipeline.nn.backtest --cutoff "$c" --days 2026-09-01:2026-11-30 --jobs 4 --seeds 5 --config "$Q" --out-tag final
   done
 fi
 if [[ $what == lear || $what == all ]]; then
