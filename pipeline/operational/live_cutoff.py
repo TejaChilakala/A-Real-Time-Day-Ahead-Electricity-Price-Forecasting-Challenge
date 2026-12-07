@@ -231,6 +231,8 @@ def lear_backtest_dir(cutoff: str) -> Path:
         raise SystemExit(f"LEAR backtest {d} gas={meta.get('gas')} differs from live LEAR_GAS={cb.LEAR_GAS}; stop.")
     if bool(meta.get("dwind", False)) != (cutoff in cb.LEAR_DWIND):
         raise SystemExit(f"LEAR backtest {d} dwind={meta.get('dwind')} differs from live LEAR_DWIND; stop.")
+    if bool(meta.get("week_load", False)) != (cutoff in icon_d1.WEEK_LOAD):
+        raise SystemExit(f"LEAR backtest {d} week_load={meta.get('week_load')} differs from live; stop.")
     return d
 
 

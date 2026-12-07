@@ -93,7 +93,7 @@ def daily_matrix(cutoff: str, use_week_load: bool = False, keep_days=(),
     f = (icon_d1.load_cache(cutoff, live=live) if frame is None else frame).copy()
     f["hdd"] = np.clip(15.0 - f["t2m"], 0.0, None)
     lags = [c for c in f.columns if c.startswith(("price_lag", "exaa_lag"))]  # exaa_lag only in D-2 caches
-    per_mtu = PER_MTU + lags + (["load_week_min", "load_week_max"] if use_week_load else [])
+    per_mtu = PER_MTU + lags
     wide = f[per_mtu].unstack("mtu")
     wide.columns = [f"{_rename(c)}_mtu_{m}" for c, m in wide.columns]
     w = f[WIND_HOURLY].unstack("mtu")
@@ -102,7 +102,10 @@ def daily_matrix(cutoff: str, use_week_load: bool = False, keep_days=(),
     wide = pd.concat([wide, hourly], axis=1)
     day = f.groupby(level="delivery_date")
     cal = pd.DataFrame(index=wide.index)
-    for c in DAILY + (["gas"] if (LEAR_GAS if use_gas is None else use_gas) else []):
+    # Week-ahead load (D-1_08/09): one minimum and one maximum per delivery day, so two daily columns (07.12.2026,
+    # Teja). As 96 per-MTU copies the 192 identical columns made LassoLarsCV crash (exact ties in lars_path).
+    week = ["load_week_min", "load_week_max"] if use_week_load else []
+    for c in DAILY + (["gas"] if (LEAR_GAS if use_gas is None else use_gas) else []) + week:
         cal[c] = day[c].mean()
     if cutoff in LEAR_DWIND:
         days = pd.DatetimeIndex(cal.index)

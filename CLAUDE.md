@@ -322,7 +322,8 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   Je Cut-off zwei Tabellen: `features_<cutoff>.parquet` (Training, 06 UTC) und `features_<cutoff>_live.parquet` (Lauf des Cut-offs);
   LEAR (`cutoff_backtest`) und NN (`nn.backtest`) trainieren auf der ersten und nehmen die Prognosetag-Zeile aus der zweiten.
   Strahlung: Viertelstundenmittel exakt aus DWDs "Mittel seit Laufstart"; Läufe nur mit Stundenwerten -> Klarheitsindex wie IFS
-  (Test 10.11.: Tagesmittel gleich, max. 1,9 W/m2 Abweichung je Slot). LEAR D-1 mit dwind (wie NN), 1 090 Spalten (07) / 1 282 (08/09).
+  (Test 10.11.: Tagesmittel gleich, max. 1,9 W/m2 Abweichung je Slot). LEAR D-1 mit dwind (wie NN), 1 090 Spalten (07) / 1 092 (08/09; Wochenlast als 2 Tagesspalten, 07.12.: als 96 identische
+  Kopien je MTU brach LassoLarsCV ab, Rückfall `lear_model.fit_lasso` auf LassoCV nur bei diesem sklearn-Fehler).
   Cache: `python -m pipeline.features.icon_d1 --cutoff all` (ca. 15 s).
 - Extraktion fertig 07.12.: det 03 UTC 170 Läufe (19.06.–05.12.2026), 06 UTC 403 (ab 25.10.2025, fehlt 21.01./18.06.), 09 UTC 425;
   Trainingstabelle 405 Liefertage (26.10.2025–06.12.2026). 242 KB je Lauf, ca. 240 MB auf `claude/d-1`.
