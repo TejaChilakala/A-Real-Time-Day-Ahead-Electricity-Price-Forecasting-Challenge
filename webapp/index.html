@@ -137,6 +137,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 10px}
 .key span.band::before{height:10px;opacity:.5}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}
 .dash2{display:grid;gap:14px}
+.fb{margin:8px 0 0;font-size:13px;color:var(--warn)}
 .mh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px;margin:14px 0 0}.mh small{font-weight:400;color:var(--mute);font-size:12px}
 @media(min-width:760px){.dash2{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
 /* runs */
@@ -156,7 +157,7 @@ select{flex:1 1 220px}input[type=search]{flex:1 1 160px}
 .btn{min-height:44px;padding:0 14px;border-radius:var(--r2);border:1px solid var(--line);font-weight:700}
 .btn.full{display:block;width:100%;background:var(--ink);color:var(--bg);margin-top:10px;border:0}
 .log{background:var(--logbg);color:var(--log-t);border:1px solid var(--line);border-radius:var(--r2);padding:10px 0;font:13px/1.55 var(--font-m);overflow-x:auto;max-height:65dvh;overflow-y:auto}
-.log div{padding:0 12px;white-space:pre}
+.log div{padding:0 12px 0 28px;text-indent:-16px;white-space:pre-wrap;overflow-wrap:anywhere}
 .log .s{color:var(--log-s)}.log .s b{color:var(--ok);font-weight:500}
 .log .e{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--log-e)}
 .log .w{color:var(--warn)}.log .h{color:var(--mute)}
@@ -247,7 +248,7 @@ const dm=s=>s?`${s.slice(8,10)}.${s.slice(5,7)}.`:'';
 const dur=s=>s==null?'–':s<90?`${Math.round(s)} s`:`${Math.floor(s/60)}:${String(Math.round(s%60)).padStart(2,'0')} min`;
 const ST={ok:['var(--ok)','fertig'],warn:['var(--warn)','mit Hinweis'],bad:['var(--bad)','fehlgeschlagen'],run:['var(--run)','läuft'],skip:['var(--skip)','übersprungen']};
 const KIND={train:'Training',forecast:'Abgabe',test:'Probelauf'};
-const ICON={ok:'<path d="M5 12l5 5 9-11"/>',warn:'<path d="M12 7v6M12 17v.5"/>',bad:'<path d="M7 7l10 10M17 7L7 17"/>'};
+const ICON={ok:'<path d="M5 12l5 5 9-11"/>',warn:'<path d="M12 7v6M12 17v.5"/>',bad:'<path d="M7 7l10 10M17 7L7 17"/>',run:'<path d="M12 6v6l4 2"/>'};
 const runs=D.runs.slice().sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time));
 const days=[...new Set(runs.map(r=>r.day))].sort();
 const today=days[days.length-1];
@@ -256,27 +257,40 @@ const SCHED=[['02:00','D-3','Training'],['02:30','D-2','Training'],['11:00','D-2
 
 function stageOf(cut,kind){const l=todays.filter(r=>r.cutoff===cut&&r.kind===kind);
  return l.find(r=>r.status==='ok'||r.status==='warn')||l[l.length-1];}
+// payloads submitted for a cut-off on the current day, over all its runs (a retry can add the rest)
+function subsOf(cut){return [...new Set(todays.filter(r=>r.cutoff===cut&&r.kind==='forecast').flatMap(r=>r.submitted||[]))];}
+function fbOf(cut){return todays.find(r=>r.cutoff===cut&&r.fallback)?.fallback;}
+function fbReason(fb,subs){const m=fb&&fb.match(/EXAA of (\d{4}-\d{2}-\d{2}) missing/);
+ return (m?`EXAA für ${dm(m[1])} fehlte · `:fb?fb+' · ':'')+'eingereicht: '+subs.map(x=>x.replace(' point',' Punkt').replace(' quantile',' Quantil').replace(/^nn/,'NN').replace(/^sqra/,'SQRA').replace(/^ensemble/,'Ensemble')).join(', ');}
+const runLab=r=>r.partial?`Fallback ${r.submitted.length}/6`:ST[r.status][1];
 function why(r){if(r.errors?.length)return r.errors[r.errors.length-1];if(r.warnings?.length)return r.warnings.join(' · ');return '';}
 
 function dash(){
  const subs=todays.filter(r=>r.kind==='forecast');
  const cuts=['D-3','D-2'];
- const done=cuts.filter(c=>stageOf(c,'forecast')?.submitted?.length===6);
+ const done=cuts.filter(c=>subsOf(c).length===6),part=cuts.filter(c=>subsOf(c).length&&subsOf(c).length<6);
  const fails=todays.filter(r=>r.status==='bad').length;
- const s=done.length===cuts.length?'ok':'bad';
+ // per cut-off: complete, partial (fallback), failed (forecast ran, nothing submitted) or pending (no forecast run yet)
+ const pend=cuts.filter(c=>!todays.some(r=>r.cutoff===c&&r.kind==='forecast'));
+ const failed=cuts.filter(c=>!pend.includes(c)&&!subsOf(c).length);
+ const s=done.length===cuts.length?'ok':failed.length?'bad':part.length?'warn':'run';
+ const head=done.length===cuts.length?'Alles eingereicht':[...done.map(c=>`${c} komplett`),...part.map(c=>`${c} nur ${subsOf(c).length}/6`),
+  ...failed.map(c=>`${c} fehlt`),...pend.map(c=>`${c} ausstehend`)].join(' · ').replace(/D-/g,'D\u2011');
  $('#verdict').style.setProperty('--c',ST[s][0]);
  $('#verdict').innerHTML=`<div class="big" style="--c:${ST[s][0]}"><svg class="i" viewBox="0 0 24 24">${ICON[s]}</svg></div>
- <div><h1>${done.length===cuts.length?'Alles eingereicht':done.length?'Nur '+done.join(', ')+' eingereicht':'Noch nichts eingereicht'}</h1>
- <p>${dm(today)}: ${subs.reduce((n,r)=>n+r.submitted.length,0)} von ${cuts.length*6} Payloads${fails?` · ${fails} Fehlversuch${fails>1?'e':''}, ${done.length===cuts.length?'durch Wiederholung behoben':'offen'}`:' · keine Fehler'}</p></div>`;
+ <div><h1>${head}</h1>
+ <p>${dm(today)}: ${cuts.reduce((n,c)=>n+subsOf(c).length,0)} von ${cuts.length*6} Payloads${fails?` · ${fails} Fehlversuch${fails>1?'e':''}, ${done.length===cuts.length?'durch Wiederholung behoben':'offen'}`:' · keine Fehler'}</p></div>`;
  $('#tiles').innerHTML=cuts.map(c=>{
   const t=stageOf(c,'train'),f=stageOf(c,'forecast');
-  const ok=f?.submitted?.length===6, tc=ok?(todays.some(r=>r.cutoff===c&&r.status==='bad')||t?.status==='warn'?'warn':'ok'):(f?'bad':'skip');
-  const st=(r,lab)=>{const k=r?r.status:'skip';return `<div class="stage" style="--c:${ST[k][0]}"><small>${lab}</small><strong>${r?ST[k][1]:'ausstehend'}</strong>
-   <div class="t">${r?`${r.time} · ${dur(r.duration_s)}${r.kind==='forecast'?` · ${r.submitted.length}/6`:''}`:'–'}</div></div>`;};
+  const ns=subsOf(c).length,fb=fbOf(c),ok=ns===6,part=ns>0&&ns<6;
+  const tc=ok?(todays.some(r=>r.cutoff===c&&(r.status==='bad'||r.status==='warn'))||t?.status==='warn'?'warn':'ok'):part?'warn':(f?'bad':'skip');
+  const st=(r,lab)=>{const k=r?(r.kind==='forecast'&&part?'warn':r.status):'skip';
+   return `<div class="stage" style="--c:${ST[k][0]}"><small>${lab}</small><strong>${!r?'ausstehend':r.kind==='forecast'&&part?'Fallback':ST[k][1]}</strong>
+   <div class="t">${r?`${r.time} · ${dur(r.duration_s)}${r.kind==='forecast'?` · ${ns}/6`:''}`:'–'}</div></div>`;};
   const P=D.forecasts[f?.target]?.[c];
   const fc=f?.forecast?.sqra!=null?f.forecast:P&&{sqra:mean(P.sqra_point?.values),nn_point:mean(P.nn_point?.values),sqra_w95:mean(P.sqra_quantile?.values.map(r=>r[4]-r[0]))};
-  return `<div class="tile" style="--c:${ST[tc][0]}" data-run="${f?.id||t?.id||''}"><div class="hd"><b>${c}</b><span>Zieltag ${dm(f?.target||t?.target)}</span><em>${ok?'eingereicht':'offen'}</em></div>
-  <div class="pipe">${st(t,'Training')}${st(f,'Abgabe')}</div>
+  return `<div class="tile" style="--c:${ST[tc][0]}" data-run="${f?.id||t?.id||''}"><div class="hd"><b>${c}</b><span>Zieltag ${dm(f?.target||t?.target)}</span><em>${ok?'eingereicht':part?`nur ${ns}/6`:'offen'}</em></div>
+  <div class="pipe">${st(t,'Training')}${st(f,'Abgabe')}</div>${part?`<p class="fb">${esc(fbReason(fb,subsOf(c)))}</p>`:''}
   <div class="nums"><div><small>SQRA-Median</small><b>${eur(fc?.sqra)} <span>€/MWh</span></b></div><div><small>NN Punkt</small><b>${eur(fc?.nn_point)} <span>€/MWh</span></b></div><div><small>95 % Breite</small><b>${eur(fc?.sqra_w95,0)} <span>€</span></b></div></div></div>`;}).join('');
  // next run, Berlin clock
  const now=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Berlin'}));const m=now.getHours()*60+now.getMinutes();
@@ -285,7 +299,7 @@ function dash(){
  $('#next').innerHTML=`<div class="cd">${dd>=60?Math.floor(dd/60)+' h ':''}${dd%60} min</div><div><small>Nächster Lauf</small><strong>${t} · ${c} ${kk}</strong><small>auf der KIT-VM, Berliner Zeit</small></div>`;
  // issues
  const iss=runs.filter(r=>r.status==='bad'||r.status==='warn').reverse().slice(0,4);
- $('#issues').innerHTML=iss.map(r=>`<li data-run="${r.id}" style="--c:${ST[r.status][0]}"><i></i><div><b>${r.cutoff} ${KIND[r.kind]} ${dm(r.day)} ${r.time}</b> · ${ST[r.status][1]}<small>${esc(why(r)).slice(0,140)}</small></div></li>`).join('')||'<li><div>Keine Hinweise</div></li>';
+ $('#issues').innerHTML=iss.map(r=>`<li data-run="${r.id}" style="--c:${ST[r.status][0]}"><i></i><div><b>${r.cutoff} ${KIND[r.kind]} ${dm(r.day)} ${r.time}</b> · ${runLab(r)}<small>${esc(why(r)).slice(0,140)}</small></div></li>`).join('')||'<li><div>Keine Hinweise</div></li>';
  // mini charts: what was submitted on the latest run day with a submission (today, else the day before)
  const subDay=[...days].reverse().find(d=>runs.some(r=>r.day===d&&r.kind==='forecast'&&r.submitted?.length));
  const subs2=['D-2','D-3'].map(c=>{const r=runs.filter(x=>x.day===subDay&&x.cutoff===c&&x.kind==='forecast'&&x.submitted?.length).pop();
@@ -491,7 +505,7 @@ function runsView(f='all'){
  $('#runs').innerHTML=by.map(d=>`<div class="day">${new Date(d+'T12:00').toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'2-digit'})}</div>`+
   l.filter(r=>r.day===d).reverse().map(r=>`<button class="run" data-run="${r.id}" style="--c:${ST[r.status][0]}"><time>${r.time}</time>
   <div><span class="tag">${r.cutoff}</span><span class="tag">${KIND[r.kind]}</span><small>Zieltag ${dm(r.target)}${r.skipped?' · war bereits eingereicht':r.kind==='forecast'?` · ${r.submitted.length}/6 eingereicht`:''}</small></div>
-  <em>${ST[r.status][1]}<small>${dur(r.duration_s)}</small></em></button>`).join('')).join('')||'<p class="mute">Keine Läufe.</p>';
+  <em>${runLab(r)}<small>${dur(r.duration_s)}</small></em></button>`).join('')).join('')||'<p class="mute">Keine Läufe.</p>';
 }
 
 function openRun(id){
@@ -499,7 +513,7 @@ function openRun(id){
  const fc=r.forecast;
  const rows=fc?[['SQRA-Median',fc.sqra,fc.sqra_w95],['NN Punkt',fc.nn_point,null],['NN Quantil-Median',fc.nn_q,fc.nn_w95]]:[];
  const info=s=>Object.entries(s).filter(([k])=>!['step','t_s'].includes(k)).map(([k,v])=>`${k}=${Array.isArray(v)?v.join('/'):v}`).join(', ');
- $('#sheetIn').innerHTML=`<div class="grab"></div><span class="tag">${r.cutoff}</span><span class="tag">${KIND[r.kind]}</span><span class="tag" style="color:${ST[r.status][0]}">${ST[r.status][1]}</span>
+ $('#sheetIn').innerHTML=`<div class="grab"></div><span class="tag">${r.cutoff}</span><span class="tag">${KIND[r.kind]}</span><span class="tag" style="color:${ST[r.status][0]}">${runLab(r)}</span>
  <h2 style="font-size:26px;margin-top:10px">${dm(r.day)} ${r.time} · Zieltag ${dm(r.target)}</h2>
  <p class="mute sm">Laufzeit ${dur(r.duration_s)} · Exit-Code ${r.exit_code??'–'} · Tests ${r.tests?`${r.tests.passed} ok${r.tests.failed?', '+r.tests.failed+' fehlgeschlagen':''}`:'–'}${r.kind==='forecast'?` · ${r.submitted.length}/6 eingereicht`:''}</p>
  ${r.errors?.length?`<div class="err">${r.errors.map(esc).join('<br>')}</div>`:''}
@@ -535,7 +549,7 @@ function settings(){
  $('#sheet').classList.add('on');}
 
 // init
-$('#logsel').innerHTML=days.slice().reverse().map(d=>`<optgroup label="${dm(d)}">${runs.filter(r=>r.day===d).reverse().map(r=>`<option value="${r.id}">${r.time} ${r.cutoff} ${KIND[r.kind]} · ${ST[r.status][1]}</option>`).join('')}</optgroup>`).join('');
+$('#logsel').innerHTML=days.slice().reverse().map(d=>`<optgroup label="${dm(d)}">${runs.filter(r=>r.day===d).reverse().map(r=>`<option value="${r.id}">${r.time} ${r.cutoff} ${KIND[r.kind]} · ${runLab(r)}</option>`).join('')}</optgroup>`).join('');
 $('#logf').innerHTML=[['all','Alles'],['steps','Schritte'],['prob','Probleme']].map(([k,l])=>`<button class="chip" aria-pressed="${k==='all'}" data-lf="${k}">${l}</button>`).join('');
 const bad=runs.filter(r=>r.day===today&&r.status==='bad').length;
 if(bad)document.querySelector('nav [data-v=runs]').insertAdjacentHTML('beforeend',`<span class="badge">${bad}</span>`);

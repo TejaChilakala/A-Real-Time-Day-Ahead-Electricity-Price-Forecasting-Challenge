@@ -23,22 +23,26 @@ REPO = Path(__file__).resolve().parents[1]
 LIVE = REPO / "results" / "live"
 OUT = Path(__file__).resolve().parent / "data.js"
 NAME = re.compile(r"^(D-\d)_(\d{4}-\d{2}-\d{2})_(\d{4})(_prefit)?\.log$")
-STEP = re.compile(r"^\[\s*([\d.]+)s\]\s+(.+?)\s+(\{.*\})\s*$")
+STEP = re.compile(r"^\[\s*([\d.]+)s\]\s+(.+?)(?:\s+(\{.*\}))?\s*$")
 PATH = re.compile(r"[A-Z]:(\\{1,2})Users\1[^\\]+\1[Dd]ocuments\1dayahead\1")
 USER = re.compile(r"Users(\\{1,2})[^\\\s]+")
+STEP_START = re.compile(r"^\[\s*[\d.]+s\]")
 WRAP = 120  # PowerShell transcript line width
 
 
 def read_lines(f: Path) -> list[str]:
     raw = f.read_text(encoding="utf-8-sig", errors="replace").splitlines()
     out: list[str] = []
-    cont = False
+    cont = ""
     for line in raw:
         if cont and out:
-            out[-1] += line
+            out[-1] += ("" if cont == "x" else " ") + line
         else:
             out.append(line)
-        cont = len(line) == WRAP
+        # wrapped at the transcript width; a wrap at a blank leaves 119 characters (blank trimmed) inside a step dict
+        cont = "x" if len(line) == WRAP else ""
+        if len(line) == WRAP - 1 and STEP_START.match(out[-1]) and not out[-1].endswith("}"):
+            cont = " "
     body = []
     for line in out:  # drop the transcript header and footer
         if line.startswith("*****"):
@@ -70,6 +74,26 @@ def json_steps(cutoff: str, day: str, prefit: bool, steps: list[dict]) -> list[d
     return steps
 
 
+def fmt_step(s: dict) -> str:
+    info = {k: v for k, v in s.items() if k not in ("step", "t_s", "response")}
+    return f"[{s['t_s']:>8.1f}s] {s['step']}" + (f" {info}" if info else "")
+
+
+def merge_log(lines: list[str], steps: list[dict]) -> list[str]:
+    """Transcript lines with the step lines replaced by the complete step list (JSON log), in time order.
+
+    Non-step lines (test summary, fit times, FLAGS, exit code) keep their place after the step they followed."""
+    keyed, last = [], -1.0
+    for i, line in enumerate(lines):
+        m = STEP.match(line)
+        if m:
+            last = float(m.group(1))
+        else:
+            keyed.append((last, 1, i, line))
+    keyed += [(s["t_s"], 0, i, fmt_step(s)) for i, s in enumerate(steps)]
+    return [x[3] for x in sorted(keyed)]
+
+
 def parse_run(f: Path) -> dict | None:
     m = NAME.match(f.name)
     if not m:
@@ -81,7 +105,7 @@ def parse_run(f: Path) -> dict | None:
         s = STEP.match(line)
         if s:
             try:
-                info = ast.literal_eval(s.group(3))
+                info = ast.literal_eval(s.group(3)) if s.group(3) else {}
             except (ValueError, SyntaxError):
                 info = {}
             info.pop("response", None)
@@ -94,17 +118,31 @@ def parse_run(f: Path) -> dict | None:
         t = re.search(r"(\d+) passed(?:, (\d+) failed)?", line)
         if t:
             tests = {"passed": int(t.group(1)), "failed": int(t.group(2) or 0)}
+    n_transcript = len(steps)
     steps = json_steps(cutoff, day, bool(prefit), steps)
+    if len(steps) > n_transcript:  # transcript missed steps (console buffering): show the complete list
+        lines = merge_log(lines, steps)
     start = next((s for s in steps if s["step"] == "start"), {})
     target = start.get("target")
     if not target:  # derive from run date and lead
         target = str(date.fromisoformat(day) + timedelta(days=int(cutoff[2])))
     subs = [s["step"][10:] for s in steps if s["step"].startswith("submitted ")]
-    skipped = [x for x in lines if "already submitted" in x]
+    skipped = [s["step"] for s in steps if s["step"].startswith("skip ") and "already submitted" in s["step"]]
+    if not skipped:
+        skipped = [x for x in lines if "already submitted" in x]
     no_submit = any("submit=False" in x for x in lines[:3])
-    flags = next((x[7:] for x in lines if x.startswith("FLAGS: ")), "none")
-    flags = [] if flags == "none" else [flags]
-    warn = [s["step"] for s in steps if s["step"] == "history" and s.get("missing")]
+    raw = next((x[7:] for x in lines if x.startswith("FLAGS: ")), "none")
+    try:
+        flags = [] if raw == "none" else [str(x) for x in ast.literal_eval(raw)]
+    except (ValueError, SyntaxError):
+        flags = [raw]
+    fallback = next((x for x in flags if "fallback" in x or "missing" in x), None)
+    partial = not prefit and 0 < len(subs) and len(subs) + len(skipped) < 6
+    warn = []
+    if partial:
+        warn.append(f"nur {len(subs)}/6 eingereicht" + (f": {fallback}" if fallback else ""))
+    warn += [x for x in flags if x != fallback or not partial]
+    warn += [s["step"] for s in steps if s["step"] == "history" and s.get("missing")]
     warn += [f"{s['step']}: {s.get('sklearn_convergence_warnings')} Konvergenzwarnungen"
              for s in steps if s.get("sklearn_convergence_warnings")]
     errors = [x for x in lines if re.search(r"Traceback|Error|incomplete|stop\.$|failed", x)
@@ -128,7 +166,7 @@ def parse_run(f: Path) -> dict | None:
     return {"id": f.stem, "cutoff": cutoff, "kind": "train" if prefit else ("test" if no_submit else "forecast"), "day": day,
             "time": f"{hhmm[:2]}:{hhmm[2:]}", "target": target, "status": status, "exit_code": exit_code,
             "tests": tests, "duration_s": steps[-1]["t_s"] if steps else None, "steps": steps,
-            "submitted": subs, "skipped": len(skipped), "flags": flags, "warnings": warn, "errors": errors[-5:], "forecast": fc, "log": lines}
+            "submitted": subs, "skipped": len(skipped), "flags": flags, "fallback": fallback, "partial": partial, "warnings": warn, "errors": errors[-5:], "forecast": fc, "log": lines}
 
 
 MODELS = ("ensemble", "sqra", "nn")
