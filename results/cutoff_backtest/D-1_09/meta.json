@@ -4,7 +4,7 @@
  "switch_day": "2026-10-25",
  "days": [
   "2026-09-01",
-  "2026-12-02"
+  "2026-12-06"
  ],
  "week_load": true,
  "gas": true,
@@ -12,18 +12,18 @@
  "members": {
   "56": {
    "days_from_D-1_08": 54,
-   "days_from_winter": 39
+   "days_from_winter": 43
   },
   "112": {
    "days_from_D-1_08": 54,
-   "days_from_winter": 39
+   "days_from_winter": 43
   },
   "364": {
    "days_from_D-1_08": 54,
-   "days_from_winter": 39
+   "days_from_winter": 43
   }
  },
- "sqra_days": 33,
+ "sqra_days": 37,
  "sources": {
   "D-1_08": "24c5824b7f9352ec758c43436f6ba4f0f56eb709",
   "D-1_09/winter": "d19bb6e1817ede0d0ad2f7f625b73ddf580347f6"

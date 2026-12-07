@@ -1,0 +1,16 @@
+  2026-12-04  LARS  40.0s
+  2026-12-03  LARS  41.6s
+  2026-12-06  LARS  42.2s
+  2026-12-05  LARS  41.2s
+56 {'X_shape': [395, 1092], 'n_days': 4, 'wall_s': 83.2, 'cpu_s_per_day_median': 41.41, 'median_nonzero_coef': 26.0}
+  2026-12-04  LARS  73.8s
+  2026-12-03  LARS  74.9s
+  2026-12-06  LARS  79.0s
+  2026-12-05  LARS  81.7s
+112 {'X_shape': [395, 1092], 'n_days': 4, 'wall_s': 157.0, 'cpu_s_per_day_median': 76.93, 'median_nonzero_coef': 31.0}
+  2026-12-03  LARS  441.3s
+  2026-12-04  LARS  449.0s
+  2026-12-05  LARS  457.5s
+  2026-12-06  LARS  463.4s
+364 {'X_shape': [395, 1092], 'n_days': 4, 'wall_s': 912.9, 'cpu_s_per_day_median': 453.26, 'median_nonzero_coef': 54.0}
+VALIDATION SUMMARY {"days": ["2026-08-04", "2026-08-31"], "lear_d56": {"n_days": 0, "MAE": NaN, "RMSE": NaN}, "lear_d112": {"n_days": 0, "MAE": NaN, "RMSE": NaN}, "lear_d364": {"n_days": 0, "MAE": NaN, "RMSE": NaN}}

@@ -4,7 +4,7 @@
   "2026-12-01",
   "2026-12-06"
  ],
- "n_days": 2,
+ "n_days": 6,
  "n_features": 43,
  "features": [
   "ws_c5_00",
@@ -59,8 +59,8 @@
   4
  ],
  "window": 364,
- "wall_s": 11.1,
- "fit_s_median": 1.82,
+ "wall_s": 21.1,
+ "fit_s_median": 1.89,
  "best_epoch_median": 4.0,
  "config": {
   "hidden": [
@@ -90,5 +90,5 @@
   "peak_weight": 0.0
  },
  "exaa": "full",
- "feature_commit": "6508924b1bbd0f40c7002d8518a488c30203b2bb"
+ "feature_commit": "a3850e0814fd320393e62df85a5bed9b2dacdcbb"
 }
