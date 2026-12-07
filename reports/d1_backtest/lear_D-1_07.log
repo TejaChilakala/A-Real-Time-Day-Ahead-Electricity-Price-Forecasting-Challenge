@@ -11685,3 +11685,6 @@
   warnings.warn(
 /usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 956 iterations, alpha=4.359e-06, previous alpha=4.359e-06, with an active set of 287 regressors.
   warnings.warn(
+  2026-11-28  LARS  487.2s
+/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_least_angle.py:756: ConvergenceWarning: Early stopping the lars path, as the residues are small and the current value of alpha is no longer well controlled. 876 iterations, alpha=2.357e-07, previous alpha=2.331e-07, with an active set of 287 regressors.
+  warnings.warn(
