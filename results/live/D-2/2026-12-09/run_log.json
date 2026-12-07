@@ -1,0 +1,199 @@
+{
+ "steps": [
+  {
+   "step": "start",
+   "t_s": 0.0,
+   "cutoff": "D-2",
+   "run_date": "2026-12-07",
+   "target": "2026-12-09",
+   "jobs": 2
+  },
+  {
+   "step": "fetch prices",
+   "t_s": 31.9,
+   "returncode": 0
+  },
+  {
+   "step": "fetch EXAA",
+   "t_s": 63.9,
+   "returncode": 0,
+   "fetched_at": "2026-12-07T11:01:51+01:00",
+   "delivery_day": "2026-12-08",
+   "complete": false
+  },
+  {
+   "step": "fetch IFS",
+   "t_s": 253.8,
+   "start": "2026-12-07",
+   "end": "2026-12-07",
+   "rc_oper": 0,
+   "rc_ens": 0
+  },
+  {
+   "step": "fetch gas",
+   "t_s": 264.5,
+   "rc_final": 0,
+   "rc_preliminary": 0
+  },
+  {
+   "step": "inputs ok",
+   "t_s": 264.5,
+   "ifs_run": "2026-12-07"
+  },
+  {
+   "step": "features",
+   "t_s": 268.0,
+   "n_days": 428
+  },
+  {
+   "step": "EXAA check",
+   "t_s": 268.0,
+   "target_complete": false
+  },
+  {
+   "step": "EXAA fallback",
+   "t_s": 268.0,
+   "models": [
+    "nn"
+   ]
+  },
+  {
+   "step": "LEAR/SQRA skipped",
+   "t_s": 268.0,
+   "models": [
+    "nn"
+   ]
+  },
+  {
+   "step": "NN point",
+   "t_s": 309.8,
+   "mean": 261.61,
+   "source": "fitted now",
+   "config_from": "D-2",
+   "config": {
+    "hidden": [
+     128,
+     64
+    ],
+    "dropout": 0.1,
+    "weight_decay": 0.001,
+    "target": "level",
+    "level": "d",
+    "trend": false,
+    "gas": "level",
+    "holdout": "last",
+    "holdout_days": 28,
+    "epochs": 30,
+    "half_life": null,
+    "conformal": false,
+    "loss": "mse",
+    "dwind": true,
+    "bias_shift": true,
+    "cq_blocks": "",
+    "cq_asym": false,
+    "evening": false,
+    "peak": false,
+    "amp_scale": false,
+    "level_shrink": false,
+    "peak_weight": 0.0
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "fit_s": 39.2,
+   "best_epochs": [
+    16,
+    13,
+    10,
+    8,
+    10
+   ],
+   "n_train_rows": 34944,
+   "seed_sd_mean": 10.72
+  },
+  {
+   "step": "NN",
+   "t_s": 322.1,
+   "q_mean": 262.34,
+   "width95": 451.55,
+   "source": "fitted now",
+   "config_from": "D-2",
+   "config": {
+    "hidden": [
+     128,
+     64
+    ],
+    "dropout": 0.0,
+    "weight_decay": 0.001,
+    "target": "level",
+    "level": "d",
+    "trend": true,
+    "gas": "level",
+    "holdout": "last",
+    "holdout_days": 28,
+    "epochs": 30,
+    "half_life": null,
+    "conformal": true,
+    "loss": "pinball",
+    "dwind": true,
+    "bias_shift": false,
+    "cq_blocks": "",
+    "cq_asym": false,
+    "evening": false,
+    "peak": false,
+    "amp_scale": false,
+    "level_shrink": false,
+    "peak_weight": 0.0
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "fit_s": 12.0,
+   "best_epochs": [
+    5,
+    3,
+    4,
+    3,
+    3
+   ],
+   "n_train_rows": 34944,
+   "seed_sd_mean": 11.93
+  },
+  {
+   "step": "payloads",
+   "t_s": 322.8,
+   "deadline_point": "2026-12-07 12:00:00+01:00",
+   "deadline_quantile": "2026-12-07 12:00:00+01:00",
+   "quantiles": [
+    0.025,
+    0.25,
+    0.5,
+    0.75,
+    0.975
+   ]
+  },
+  {
+   "step": "submitted nn point",
+   "t_s": 323.0,
+   "response": "{'submission_id': 240374, 'submission_ids': [240374], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-07T10:06:1"
+  },
+  {
+   "step": "submitted nn quantile",
+   "t_s": 323.2,
+   "response": "{'submission_id': 240375, 'submission_ids': [240375], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-07T10:06:1"
+  }
+ ],
+ "flags": [
+  "EXAA of 2026-12-08 missing: fallback NN without EXAA, no SQRA/ensemble",
+  "NN point: prefit model does not match (config or training rows); fit now",
+  "NN quantile: prefit model does not match (config or training rows); fit now"
+ ]
+}
