@@ -39,6 +39,7 @@ import numpy as np
 import pandas as pd
 
 from pipeline.features import build as fb
+from pipeline.features import wind120
 from pipeline.features.solar import disaggregate_block_means
 
 LSDF = fb.DATA / "lsdf_icon_d2"
@@ -54,6 +55,8 @@ class D1Cutoff:
     winter_hour: str        # ICON-D2 run of the cut-off (UTC) in winter time
     summer_hour: str        # ... and in summer time
     week_load: bool
+    wind: str = "10m"                   # "10m" | "120m" | "pc" (capacity factor of the 120 m wind)
+    train_hours: tuple = TRAIN_HOURS    # training run order (first available run wins)
 
 
 D1 = {
@@ -61,6 +64,15 @@ D1 = {
     "D-1_08": D1Cutoff("D-1_08", 8, "03", "03", True),
     "D-1_09": D1Cutoff("D-1_09", 9, "06", "03", True),
 }
+# Pre-specified wind variants (07.12.2026, Teja; list and rule in reports/d1_backtest/wind120_preregistration.md):
+#   <cutoff>a  10 m wind as now, training runs 06 -> 03 -> 09 UTC (adds 05.-25.10.2025 from 09 UTC): reference
+#   <cutoff>w  as a, wind at 120 m (Open-Meteo; else 10 m x fixed ratio)
+#   <cutoff>p  as w, capacity factor of the power curve instead of the wind speed (columns keep the ws_ names)
+VARIANT_HOURS = ("06", "03", "09")
+for _b in list(D1):
+    for _s, _w in (("a", "10m"), ("w", "120m"), ("p", "pc")):
+        D1[_b + _s] = D1Cutoff(_b + _s, D1[_b].clock, D1[_b].winter_hour, D1[_b].summer_hour, D1[_b].week_load,
+                               _w, VARIANT_HOURS)
 WEEK_LOAD = {k for k, v in D1.items() if v.week_load}
 for _k in D1:
     fb.CUTOFFS.setdefault(_k, fb.Cutoff(_k, 1, (1, 2, 7)))
@@ -117,8 +129,12 @@ def _irradiance(rows: pd.DataFrame, run_start: pd.Timestamp, region: str, slots:
     return np.clip(out, 0.0, None)
 
 
-def weather_slots(run_day: pd.Timestamp, hour: str, slots: pd.DatetimeIndex) -> pd.DataFrame | None:
-    """Weather features of one ICON-D2 run on the physical 15-min slots (UTC); None if the run is unusable."""
+def weather_slots(run_day: pd.Timestamp, hour: str, slots: pd.DatetimeIndex,
+                  wind: str = "10m") -> pd.DataFrame | None:
+    """Weather features of one ICON-D2 run on the physical 15-min slots (UTC); None if the run is unusable.
+
+    wind '120m' / 'pc': ws_* hold the 120 m wind / its capacity factor (wind120.py); attrs['wind_src'] says
+    whether it came from Open-Meteo ('om') or from the converted 10 m wind ('conv')."""
     p = run_file(run_day, hour)
     if not p.exists() or run_status().get(("det", f"{run_day:%Y%m%d}_{hour}"), "ok") != "ok":
         return None
@@ -126,13 +142,24 @@ def weather_slots(run_day: pd.Timestamp, hour: str, slots: pd.DatetimeIndex) -> 
     d.index = pd.DatetimeIndex(d.index).tz_convert("UTC")
     full = d[d.step_min % 60 == 0]
     out = pd.DataFrame(index=slots)
-    for r in LAND + OFFSHORE:
-        out[f"ws_{r}"] = fb._interp_instant(full[f"ws10__{r}"], slots)
+    src = "10m"
+    if wind == "10m":
+        for r in LAND + OFFSHORE:
+            out[f"ws_{r}"] = fb._interp_instant(full[f"ws10__{r}"], slots)
+    else:
+        ws10 = pd.DataFrame({r: full[f"ws10__{r}"] for r in LAND + OFFSHORE})
+        hub, src = wind120.hub_wind(run_day, hour, ws10)
+        for r in LAND + OFFSHORE:
+            v = fb._interp_instant(hub[r], slots)
+            out[f"ws_{r}"] = wind120.capacity_factor(v) if wind == "pc" else v
     out["t2m"] = fb._interp_instant(full["t_2m__pop_c1_00"] - 273.15, slots)
     start = pd.Timestamp(run_day.date()).tz_localize("UTC") + pd.Timedelta(hours=int(hour))
     for r in LAND:
         out[f"rad_{r}"] = _irradiance(d, start, r, slots)
-    return out if out.notna().all().all() else None
+    if not out.notna().all().all():
+        return None
+    out.attrs["wind_src"] = src
+    return out
 
 
 # ----------------------------------------------------------------------------- tables
@@ -146,24 +173,26 @@ def _run_days(hours: tuple) -> list[pd.Timestamp]:
 def weather_table(cutoff: str, version: str, start=None, end=None, log=print) -> pd.DataFrame:
     """Physical-slot weather of all delivery days D = run day + 1 (version 'train' or 'live')."""
     rows, used = [], {}
-    days = _run_days(TRAIN_HOURS if version == "train" else ("03", "06"))
+    c = D1[cutoff]
+    days = _run_days(c.train_hours if version == "train" else ("03", "06"))
     for run in days:
         d = run + pd.Timedelta(days=1)
         if (start and d < pd.Timestamp(start)) or (end and d > pd.Timestamp(end)):
             continue
         if version == "train":
-            hours = TRAIN_HOURS
+            hours = c.train_hours
         else:  # cut-off run; if it is missing, the next older run of the same model (CLAUDE.md fallback rule)
             h0 = live_hour(cutoff, run)
             hours = (h0,) + tuple(x for x in ("06", "03") if int(x) < int(h0))
         slots = fb.physical_slots(d)
         for h in hours:
-            w = weather_slots(run, h, slots)
+            w = weather_slots(run, h, slots, c.wind)
             if w is not None:
-                rows.append(w.assign(weather_run=f"{run:%Y%m%d}_{h}"))
-                used[h] = used.get(h, 0) + 1
+                key = f"{h}/{w.attrs['wind_src']}"
+                rows.append(w.assign(weather_run=f"{run:%Y%m%d}_{h}_{w.attrs['wind_src']}"))
+                used[key] = used.get(key, 0) + 1
                 break
-    log(f"{cutoff} {version}: {sum(used.values())} delivery days, runs used per hour {used}")
+    log(f"{cutoff} {version}: {sum(used.values())} delivery days, runs used per hour/wind source {used}")
     return pd.concat(rows).sort_index()
 
 
@@ -173,6 +202,7 @@ def build(cutoff: str, version: str = "train", start=None, end=None, log=print) 
     w = weather_table(cutoff, version, start, end, log)
     runs = w.pop("weather_run")
     weather = fb.to_canonical(w)
+    runs = runs.str.replace("_10m", "", regex=False)  # base cut-offs keep the old run labels
     run_of_day = runs.groupby(pd.DatetimeIndex(runs.index.tz_convert(fb.TZ).date)).first()
     idx = weather.index
     days = pd.DatetimeIndex(idx.get_level_values("delivery_date"))
@@ -203,8 +233,12 @@ def build(cutoff: str, version: str = "train", start=None, end=None, log=print) 
 
 
 # ----------------------------------------------------------------------------- cache
-def input_fingerprint() -> str:
+def input_fingerprint(cutoff: str | None = None) -> str:
+    """Hash of the inputs; the wind variants also hash the Open-Meteo runs and the ratio table."""
     h = hashlib.sha256()
+    if cutoff is not None and D1[cutoff].wind != "10m":
+        for p in (wind120.OM_FILE, wind120.RATIO_FILE):
+            h.update(p.read_bytes() if p.exists() else b"-")
     for p in sorted((LSDF / "det").glob("20*/*.parquet")):
         h.update(f"{p.name}:{p.stat().st_size}".encode())
     for p in [LSDF / "manifest_runs.csv", fb.DATA / "entsoe" / "day_ahead_prices_DE_LU_sdac.csv",
@@ -227,11 +261,11 @@ def write_cache(cutoff: str, frame: pd.DataFrame, live: bool) -> Path:
     meta.write_text(json.dumps({
         "cutoff": cutoff, "version": "live" if live else "train",
         "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"), "code_commit": fb._git_commit(),
-        "input_fingerprint": input_fingerprint(), "rows": len(frame),
+        "input_fingerprint": input_fingerprint(cutoff), "rows": len(frame),
         "delivery_dates": [str(frame.index.get_level_values(0).min().date()),
                            str(frame.index.get_level_values(0).max().date())],
         "n_days": int(frame.index.get_level_values(0).nunique()),
-        "run_hours": runs.str[-2:].value_counts().to_dict(), "columns": list(frame.columns),
+        "run_hours": runs.str[9:].value_counts().to_dict(), "columns": list(frame.columns),
         "missing_share": {c: round(float(frame[c].isna().mean()), 4) for c in frame.columns if frame[c].isna().any()},
     }, indent=1))
     return data
@@ -242,7 +276,7 @@ def load_cache(cutoff: str, check_inputs: bool = True, live: bool = False) -> pd
     if not is_d1(cutoff):
         return fb.load_cache(cutoff, check_inputs)
     data, meta = _paths(cutoff, live)
-    if check_inputs and json.loads(meta.read_text())["input_fingerprint"] != input_fingerprint():
+    if check_inputs and json.loads(meta.read_text())["input_fingerprint"] != input_fingerprint(cutoff):
         raise RuntimeError(f"Feature cache {cutoff}{' live' if live else ''} is stale (input data changed); "
                            f"rebuild: python -m pipeline.features.icon_d1 --cutoff {cutoff}")
     return pd.read_parquet(data)
@@ -250,11 +284,14 @@ def load_cache(cutoff: str, check_inputs: bool = True, live: bool = False) -> pd
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--cutoff", choices=sorted(D1) + ["all"], required=True)
+    ap.add_argument("--cutoff", choices=sorted(D1) + ["all", "variants"], required=True,
+                    help="all = the three live cut-offs, variants = the 9 pre-specified wind variants")
     ap.add_argument("--start")
     ap.add_argument("--end")
     a = ap.parse_args(argv)
-    for c in sorted(D1) if a.cutoff == "all" else [a.cutoff]:
+    base = ["D-1_07", "D-1_08", "D-1_09"]
+    sel = {"all": base, "variants": [c for c in sorted(D1) if c not in base]}.get(a.cutoff, [a.cutoff])
+    for c in sel:
         for version in ("train", "live"):
             f = build(c, version, a.start, a.end)
             p = write_cache(c, f, version == "live")
