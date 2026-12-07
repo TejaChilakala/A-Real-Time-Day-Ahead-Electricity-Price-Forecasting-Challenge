@@ -53,8 +53,8 @@
   4
  ],
  "window": 364,
- "wall_s": 592.3,
- "fit_s_median": 3.06,
+ "wall_s": 543.5,
+ "fit_s_median": 2.86,
  "best_epoch_median": 5.0,
  "config": {
   "hidden": [
@@ -84,5 +84,5 @@
   "peak_weight": 0.0
  },
  "exaa": "full",
- "feature_commit": "7832b4875cbf893b8b8b8b9167462c1d747f7c02"
+ "feature_commit": "bbb93bf9612b1b380ffcb7d9539e32b164311651"
 }
