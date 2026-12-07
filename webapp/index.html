@@ -345,7 +345,13 @@ const addD=(s,n)=>{const d=new Date(s+'T12:00Z');d.setUTCDate(d.getUTCDate()+n);
 const monday=s=>addD(s,-((new Date(s+'T12:00Z').getUTCDay()+6)%7));
 const isoWeek=s=>{const d=new Date(addD(s,3-((new Date(s+'T12:00Z').getUTCDay()+6)%7))+'T12:00Z'),j=new Date(Date.UTC(d.getUTCFullYear(),0,4,12));return 1+Math.round(((d-j)/864e5-3+(j.getUTCDay()+6)%7)/7);};
 const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
-const TDAYS=Object.keys(D.forecasts).sort();
+// Test runs (payload built, never submitted) are hidden unless "Probeläufe" is switched on
+const FC_ALL=D.forecasts,FC_SENT={};
+for(const [t,cs] of Object.entries(FC_ALL))for(const [c,ks] of Object.entries(cs)){const sent=Object.fromEntries(Object.entries(ks).filter(([,p])=>p.sent));
+ if(Object.keys(sent).length)(FC_SENT[t]??={})[c]=sent;}
+let showTest=false,TDAYS=[];
+function applyFc(){D.forecasts=showTest?FC_ALL:FC_SENT;TDAYS=Object.keys(D.forecasts).sort();}
+applyFc();
 const PER={day:t=>t,week:monday,month:t=>t.slice(0,7)};
 const perLabel=(p,k)=>p==='day'?`Zieltag ${dm(k)} · ${CUTS.filter(c=>D.forecasts[k][c]).join(', ')}`:p==='week'?`KW ${isoWeek(k)} · ${dm(k)}–${dm(addD(k,6))}`:`${MON[+k.slice(5,7)-1]} ${k.slice(0,4)}`;
 const perDays=(p,k)=>{if(p==='day')return [k];if(p==='week')return [...Array(7)].map((_,i)=>addD(k,i));
@@ -358,7 +364,7 @@ function fcView(){
  $('#fcsel').innerHTML=keys.map(k=>`<option value="${k}"${k===fcPick[fcP]?' selected':''}>${perLabel(fcP,k)}</option>`).join('');
  $('#fcsel').setAttribute('aria-label',fcP==='day'?'Zieltag':'Zeitraum');
  $('#fcmet').style.display=fcP==='day'?'none':'';
- if(!keys.length)return;
+ if(!keys.length){$('#fccut').innerHTML=`<button class="chip" aria-pressed="${showTest}" data-test="1">Probeläufe</button>`;$('#fc-t').textContent='Noch keine eingereichten Prognosen';return;}
  fcP==='day'?fcDay():fcAgg();
 }
 const METOK=(met,k)=>met==='mean'||(met==='rmse'&&k.endsWith('point'))||((met==='pinball'||met==='cov')&&k.endsWith('quantile'));
@@ -370,7 +376,7 @@ function fcAgg(){
  const cuts=CUTS.filter(c=>td.some(t=>D.forecasts[t][c])),hasY=td.some(t=>D.actuals?.[t]);
  if((fcC==='all'&&cuts.length<2)||(fcC!=='all'&&!cuts.includes(fcC)))fcC=cuts.length>1?'all':cuts[0];
  if(!hasY)fcMet='mean';if(fcC==='all'&&!METOK(fcMet,fcM))fcMet=fcM.endsWith('point')?'rmse':'pinball';
- $('#fccut').innerHTML=(cuts.length>1?[['all','Alle Cut-offs']]:[]).concat(cuts.map(c=>[c,c])).map(([k,l])=>`<button class="chip" aria-pressed="${k===fcC}" data-fc="${k}">${l}</button>`).join('');
+ $('#fccut').innerHTML=(cuts.length>1?[['all','Alle Cut-offs']]:[]).concat(cuts.map(c=>[c,c])).map(([k,l])=>`<button class="chip" aria-pressed="${k===fcC}" data-fc="${k}">${l}</button>`).join('')+`<button class="chip" aria-pressed="${showTest}" data-test="1" title="Nicht eingereichte Probeläufe einblenden">Probeläufe</button>`;
  $('#fcmod').innerHTML=SUBK.map(k=>`<button class="chip" aria-pressed="${fcC==='all'?k===fcM:fcSel.has(k)}" data-fm="${k}" style="${k.endsWith('quantile')?'border-style:dashed':''}">${lab(k)}</button>`).join('');
  const METS=[['mean','Tagesmittel'],['rmse','RMSE (Punkt)'],['pinball','Pinball (Quantil)'],['cov','Abdeckung 95 %']];
  $('#fcmet').innerHTML=METS.map(([k,l])=>`<button class="chip" aria-pressed="${k===fcMet}" data-fx="${k}" ${k!=='mean'&&!hasY?'disabled style="opacity:.4"':''}>${l}</button>`).join('');
@@ -430,7 +436,7 @@ let fcT=null,fcC='all',fcSel=new Set(['ensemble_point','sqra_point','nn_point','
 function fcDay(){
  fcT=$('#fcsel').value;const F=D.forecasts[fcT]||{},y=D.actuals?.[fcT],cuts=CUTS.filter(c=>F[c]);
  if((fcC==='all'&&cuts.length<2)||(fcC!=='all'&&!F[fcC]))fcC=cuts.length>1?'all':cuts[0];
- $('#fccut').innerHTML=(cuts.length>1?[['all','Alle Cut-offs']]:[]).concat(cuts.map(c=>[c,c])).map(([k,l])=>`<button class="chip" aria-pressed="${k===fcC}" data-fc="${k}">${l}</button>`).join('');
+ $('#fccut').innerHTML=(cuts.length>1?[['all','Alle Cut-offs']]:[]).concat(cuts.map(c=>[c,c])).map(([k,l])=>`<button class="chip" aria-pressed="${k===fcC}" data-fc="${k}">${l}</button>`).join('')+`<button class="chip" aria-pressed="${showTest}" data-test="1" title="Nicht eingereichte Probeläufe einblenden">Probeläufe</button>`;
  $('#fcmod').innerHTML=SUBK.map(k=>`<button class="chip" aria-pressed="${fcC==='all'?k===fcM:fcSel.has(k)}" data-fm="${k}" style="${k.endsWith('quantile')?'border-style:dashed':''}">${lab(k)}</button>`).join('');
  const day=new Date(fcT+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});
  const yl=y?[{n:'Ist (SDAC)',c:COL.act,v:y,w:2.6}]:[];
@@ -444,7 +450,7 @@ function fcDay(){
   const P=F[fcC];const sel=SUBK.filter(k=>fcSel.has(k)&&P[k]);
   spec={bands:sel.filter(k=>k.endsWith('quantile')).map(k=>({n:lab(k),c:k.startsWith('ensemble')?COL.band:MOD[k.split('_')[0]][1],q:P[k].values,op:.1})),
    lines:sel.map(k=>({n:k.endsWith('quantile')?lab(k)+' Median':lab(k),c:MOD[k.split('_')[0]][1],v:pointOf(k,P[k]),dash:k.endsWith('quantile'),w:k.endsWith('point')?2:1.5})).concat(yl)};
-  $('#fc-t').textContent=`${fcC} · Zieltag ${day}`;
+  $('#fc-t').textContent=`${fcC} · Zieltag ${day}`+(Object.values(P).some(p=>p.sent)?'':' · Probelauf, nicht eingereicht');
  }
  chart($('#fc'),spec,$('#fc-k'),$('#fc-r'));
  // table
@@ -542,6 +548,7 @@ document.addEventListener('click',e=>{
  const rf=e.target.closest('[data-rf]');if(rf)runsView(rf.dataset.rf);
  const l=e.target.closest('[data-lf]');if(l){lf=l.dataset.lf;document.querySelectorAll('[data-lf]').forEach(x=>x.setAttribute('aria-pressed',x===l));logView();}
  const lb=e.target.closest('[data-look-btn]');if(lb)setLook(lb.dataset.lookBtn);
+ const tb=e.target.closest('[data-test]');if(tb){showTest=!showTest;applyFc();fcView();}
  const fpb=e.target.closest('[data-fp]');if(fpb){fcP=fpb.dataset.fp;fcView();}
  const fxb=e.target.closest('[data-fx]');if(fxb&&!fxb.disabled){fcMet=fxb.dataset.fx;fcView();}
  const fcb=e.target.closest('[data-fc]');if(fcb){fcC=fcb.dataset.fc;fcView();}
