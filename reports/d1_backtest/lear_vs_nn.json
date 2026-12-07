@@ -302,5 +302,156 @@
     }
    }
   }
+ },
+ "D-1_09": {
+  "lear_period": {
+   "days": [
+    "2026-09-01",
+    "2026-11-30"
+   ],
+   "n_days": 91,
+   "point": {
+    "lear_d56": {
+     "n_days": 91,
+     "RMSE_daily_mean": 39.373,
+     "RMSE_pooled": 44.354,
+     "MAE": 30.266,
+     "bias_true_minus_pred": 7.723
+    },
+    "lear_d112": {
+     "n_days": 91,
+     "RMSE_daily_mean": 35.575,
+     "RMSE_pooled": 39.076,
+     "MAE": 27.973,
+     "bias_true_minus_pred": 5.552
+    },
+    "lear_d364": {
+     "n_days": 91,
+     "RMSE_daily_mean": 33.731,
+     "RMSE_pooled": 36.854,
+     "MAE": 26.905,
+     "bias_true_minus_pred": 6.823
+    },
+    "lear_mean3": {
+     "n_days": 91,
+     "RMSE_daily_mean": 32.422,
+     "RMSE_pooled": 35.778,
+     "MAE": 25.697,
+     "bias_true_minus_pred": 6.699
+    },
+    "nn_point": {
+     "n_days": 91,
+     "RMSE_daily_mean": 32.817,
+     "RMSE_pooled": 37.347,
+     "MAE": 26.459,
+     "bias_true_minus_pred": -0.943
+    }
+   },
+   "nn_vs_lear_mean3": {
+    "gain_pct": -1.22,
+    "gw_p": 1.0,
+    "t_p": 0.3983,
+    "share_days_better": 0.484
+   }
+  },
+  "sqra_period": {
+   "days": [
+    "2026-10-31",
+    "2026-11-30"
+   ],
+   "n_days": 31,
+   "point": {
+    "sqra_median": {
+     "n_days": 31,
+     "RMSE_daily_mean": 29.331,
+     "RMSE_pooled": 32.448,
+     "MAE": 23.54,
+     "bias_true_minus_pred": 3.972
+    },
+    "nn_point": {
+     "n_days": 31,
+     "RMSE_daily_mean": 30.711,
+     "RMSE_pooled": 36.639,
+     "MAE": 26.002,
+     "bias_true_minus_pred": -3.232
+    },
+    "ensemble_point": {
+     "n_days": 31,
+     "RMSE_daily_mean": 26.427,
+     "RMSE_pooled": 30.653,
+     "MAE": 21.615,
+     "bias_true_minus_pred": 0.37
+    }
+   },
+   "point_comparisons": {
+    "nn_vs_sqra": {
+     "gain_pct": -4.71,
+     "gw_p": 0.1182,
+     "t_p": 0.3337,
+     "share_days_better": 0.452
+    },
+    "ensemble_vs_nn": {
+     "gain_pct": 13.95,
+     "gw_p": 0.1378,
+     "t_p": 0.0224,
+     "share_days_better": 0.71
+    },
+    "ensemble_vs_sqra": {
+     "gain_pct": 9.9,
+     "gw_p": 1.0,
+     "t_p": 0.4293,
+     "share_days_better": 0.677
+    }
+   },
+   "quantile": {
+    "sqra": {
+     "n_days": 31,
+     "pinball_mean": 7.174,
+     "MAE_median": 23.54,
+     "coverage_50": 0.542,
+     "coverage_95": 0.967,
+     "width_50": 39.53,
+     "width_95": 146.29
+    },
+    "nn_quantile": {
+     "n_days": 31,
+     "pinball_mean": 7.906,
+     "MAE_median": 25.11,
+     "coverage_50": 0.531,
+     "coverage_95": 0.935,
+     "width_50": 35.87,
+     "width_95": 147.83
+    },
+    "ensemble_quantile": {
+     "n_days": 31,
+     "pinball_mean": 6.752,
+     "MAE_median": 22.15,
+     "coverage_50": 0.567,
+     "coverage_95": 0.974,
+     "width_50": 37.7,
+     "width_95": 147.06
+    }
+   },
+   "quantile_comparisons": {
+    "nn_vs_sqra": {
+     "gain_pct": -10.21,
+     "gw_p": 0.3456,
+     "t_p": 0.4529,
+     "share_days_better": 0.484
+    },
+    "ensemble_vs_nn": {
+     "gain_pct": 14.6,
+     "gw_p": 0.0803,
+     "t_p": 0.0279,
+     "share_days_better": 0.677
+    },
+    "ensemble_vs_sqra": {
+     "gain_pct": 5.87,
+     "gw_p": 1.0,
+     "t_p": 0.4011,
+     "share_days_better": 0.645
+    }
+   }
+  }
  }
 }
