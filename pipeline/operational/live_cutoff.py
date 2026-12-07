@@ -393,6 +393,24 @@ def submissions_missing(out: Path, models: str) -> list[str]:
             if not (out / f"submitted_{m}_{k}.json").exists()]
 
 
+LAST_CHANCE_MIN = 25  # a run this close to the cut-off has no retry after it
+
+
+def last_chance(final_attempt: bool, now: datetime, run) -> bool:
+    """True if this run must submit the EXAA fallback itself: the retry task, or no time left for a retry."""
+    deadline = datetime(run.year, run.month, run.day, *CUTOFF_TIME, tzinfo=BERLIN)
+    return final_attempt or (deadline - now).total_seconds() <= LAST_CHANCE_MIN * 60
+
+
+def payload_path(out: Path, model: str, kind: str) -> Path:
+    """Where a run writes its payload. payload_<model>_<kind>.json always holds what was submitted: once the
+    submission marker exists, a later run (retry) writes its own, unsubmitted version next to it as
+    payload_<model>_<kind>.unsent.json instead of overwriting the submitted one (found 07.12.2026)."""
+    if (out / f"submitted_{model}_{kind}.json").exists():
+        return out / f"payload_{model}_{kind}.unsent.json"
+    return out / f"payload_{model}_{kind}.json"
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--cutoff", required=True, choices=sorted(fb.CUTOFFS))
@@ -406,6 +424,9 @@ def main(argv=None) -> None:
                     help="night run: fetch prices/gas, backfill SQRA history, fit and store LEAR + NN for the "
                          "target of this run date, then stop (the cut-off run only predicts)")
     ap.add_argument("--submit", action="store_true", help="really submit to the Energy Arena")
+    ap.add_argument("--final-attempt", action="store_true",
+                    help="last scheduled run before the cut-off (retry task): submit the EXAA fallback if EXAA is "
+                         "still missing; without it a run with missing EXAA waits for the retry (decision 07.12.2026)")
     ap.add_argument("--models", default="ensemble,sqra,nn",
                     help="models to submit, each to its own account (ACCOUNT_KEYS)")
     ap.add_argument("--check-done", action="store_true",
@@ -494,6 +515,14 @@ def main(argv=None) -> None:
 
     selected = [x.strip() for x in a.models.split(",") if x.strip()]
     tz_target = target.tz_localize(cb.TZ)
+    if exaa_fallback and a.submit and not last_chance(a.final_attempt, datetime.now(BERLIN), run):
+        # decision Teja 07.12.2026: do not submit the NN without EXAA from the main run; the retry (11:15) submits
+        # all models with EXAA, or the NN fallback if EXAA is still missing (07.12.: EXAA complete only at 11:16)
+        log.flags.append("EXAA missing at the main run: nothing submitted, waiting for the retry")
+        log.step("EXAA wait", final_attempt=False)
+        (out / "run_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1, default=str))
+        print("FLAGS:", log.flags)
+        return
     if exaa_fallback:
         selected = [m for m in selected if m == "nn"]
         log.step("EXAA fallback", models=selected)
@@ -606,7 +635,7 @@ def main(argv=None) -> None:
             if missing:
                 log.flags.append(f"model {m}: no {'/'.join(sorted(missing))} payload")
             for k, p in pm.items():
-                ea.atomic_write_json(out / f"payload_{m}_{k}.json", p)
+                ea.atomic_write_json(payload_path(out, m, k), p)
             payloads[m] = pm
         log.step("payloads", deadline_point=str(targets.point.deadline),
                  deadline_quantile=str(targets.quantile.deadline), quantiles=list(targets.quantile.quantiles))
@@ -615,6 +644,13 @@ def main(argv=None) -> None:
         log.step("payloads failed", error=str(exc)[:300])
 
     failed = []
+    # the ensemble averages SQRA and this run's NN; if the NN was submitted by an earlier run (e.g. EXAA fallback),
+    # the submitted NN and the NN inside the ensemble differ: flag it for the evaluation
+    nn_done = [k for k in ("point", "quantile") if (out / f"submitted_nn_{k}.json").exists()]
+    ens_new = [k for k in ("point", "quantile") if not (out / f"submitted_ensemble_{k}.json").exists()]
+    if a.submit and "ensemble" in selected and set(nn_done) & set(ens_new):
+        log.flags.append("ensemble uses this run's NN; the submitted NN is from an earlier run "
+                         f"({', '.join(sorted(set(nn_done) & set(ens_new)))})")
     if a.submit:
         from pipeline.operational import energy_arena as ea
         base = env_value("ENERGY_ARENA_API_BASE_URL") or "https://api.energy-arena.org"
@@ -636,7 +672,8 @@ def main(argv=None) -> None:
                 try:
                     resp = ea.submit_with_record(api_base=base, api_key=key, payload=p, record_path=rec)
                     ea.atomic_write_json(marker, {"submitted_at": datetime.now(BERLIN).isoformat(),
-                                                  "challenge_id": p["challenge_id"], "response": resp})
+                                                  "challenge_id": p["challenge_id"], "response": resp,
+                                                  "payload_hash": ea.payload_hash(p), "payload": p})
                     log.step(f"submitted {m} {k}", response=str(resp)[:200])
                 except Exception as exc:  # noqa: BLE001  (one account failing must not stop the others)
                     failed.append(f"{m} {k}: {type(exc).__name__}: {str(exc)[:200]}")

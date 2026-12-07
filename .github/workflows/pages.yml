@@ -1,0 +1,43 @@
+# Monitor web app on GitHub Pages: rebuilds webapp/data.js from results/live after every VM push and deploys webapp/.
+# The VM needs no change: it already pushes results/live and data/training to main after each run.
+name: Monitor web app
+
+on:
+  push:
+    branches: [main]
+    paths: ["results/live/**", "data/training/entsoe/**", "webapp/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build data.js (standard library only)
+        run: python webapp/build_data.py
+      - name: Collect site
+        run: |
+          mkdir -p _site
+          cp webapp/index.html webapp/data.js webapp/manifest.webmanifest webapp/icon-*.png _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

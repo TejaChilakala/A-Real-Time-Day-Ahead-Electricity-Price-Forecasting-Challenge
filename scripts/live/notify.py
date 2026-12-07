@@ -1,13 +1,27 @@
-"""E-mail summary of one VM run (night training or cut-off forecast), called at the end of run_cutoff.ps1.
+"""Mail and phone push summary of one VM run (night training or cut-off forecast), called at the end of run_cutoff.ps1.
 
-Reads results/live/<cutoff>/<target>/prefit_log.json or run_log.json and sends a short plain-text mail.
-SMTP settings come from the environment or the repository's .env (never logged, never in git):
+Reads results/live/<cutoff>/<target>/prefit_log.json or run_log.json and sends
+  * a short plain-text mail (SMTP), and
+  * a push notification through ntfy (https://ntfy.sh, app for Android/iOS), if NTFY_TOPIC is set.
+Settings come from the environment or the repository's .env (never logged, never in git):
     SMTP_HOST, SMTP_PORT (587, STARTTLS), SMTP_USER, SMTP_PASSWORD, MAIL_TO, optional MAIL_FROM (default SMTP_USER)
-If a setting is missing or sending fails, the script prints a note and exits 0: mail must never break a run.
+    NOTIFY_MAIL      optional, "0" switches the mail off (push only)
+    NTFY_TOPIC       topic name; acts as a password on the public server, so make it long and random
+    NTFY_SERVER      optional, default https://ntfy.sh
+    NTFY_TOKEN       optional access token (protected topics or a self-hosted server)
+    NTFY_CLICK       optional URL opened when the notification is tapped (the monitor web app)
+    NTFY_LEVEL       optional: "all" (default) or "problems" (push only problems)
+If a setting is missing or sending fails, the script prints a note and exits 0: notifications must never break a run.
+
+Push priorities (ntfy 1-5): problem 4 (sound), submission ok 3, training ok 2 (silent on Android).
+A retry run that finds every payload already submitted sends no push (mail as before).
 
 Usage (from run_cutoff.ps1):
     python scripts/live/notify.py --cutoff D-3 --exit-code 0 --log <transcript> --code <sha> --pushed True [--prefit]
-    python scripts/live/notify.py --cutoff D-3 --test        # send a test mail
+    python scripts/live/notify.py --cutoff D-3 --test        # test mail and test push
+    python scripts/live/notify.py --cutoff D-3 --test-push   # test push only
+    python scripts/live/notify.py --cutoff D-3 --dry-run     # print mail and push instead of sending
+    python scripts/live/notify.py --cutoff D-3 --target 2026-12-09 --push-only   # push of an earlier run (real data)
 """
 
 from __future__ import annotations
@@ -17,6 +31,7 @@ import json
 import os
 import smtplib
 import ssl
+import urllib.request
 from datetime import datetime, timedelta
 from email.message import EmailMessage
 from pathlib import Path
@@ -51,29 +66,43 @@ def _fmt(step: dict | None, *keys: str) -> str:
     return ", ".join(f"{k}={step[k]}" for k in keys if k in step)
 
 
-def summary(a) -> tuple[str, str]:
-    now = datetime.now(BERLIN)
-    target = (now + timedelta(days=LEAD.get(a.cutoff, 1))).date()
+def _eur(v) -> str:
+    return "-" if v is None else f"{float(v):.1f}".replace(".", ",")
+
+
+def summary(a, now: datetime | None = None) -> tuple[str, str, dict]:
+    """Mail subject and body plus a compact dict for the push message."""
+    now = now or datetime.now(BERLIN)
+    target = (datetime.strptime(a.target, "%Y-%m-%d").date() if getattr(a, "target", "")
+              else (now + timedelta(days=LEAD.get(a.cutoff, 1))).date())
     out = LIVE / a.cutoff / str(target)
     f = out / ("prefit_log.json" if a.prefit else "run_log.json")
     log = json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
     kind = "Training" if a.prefit else "Prognose"
+    info = {"cutoff": a.cutoff, "kind": kind, "target": target, "time": now.strftime("%H:%M"),
+            "exit_code": a.exit_code, "submitted": 0, "skipped": 0, "problems": []}
     lines = [f"{kind} {a.cutoff}, Zieltag {target}, Lauf {now:%d.%m.%Y %H:%M} Berlin",
              f"Exit-Code {a.exit_code}, Code {a.code}, Push nach main: {a.pushed}"]
     if a.tests_failed:
         lines.append("WARNUNG: Gesundheitscheck (pytest) fehlgeschlagen")
-    flags = log.get("flags", []) if log else ["kein Log gefunden: " + str(f.relative_to(REPO))]
+        info["problems"].append("Gesundheitscheck fehlgeschlagen")
+    flags = log.get("flags", []) if log else ["kein Log gefunden: " + (str(f.relative_to(REPO)) if f.is_relative_to(REPO) else str(f))]
     ok = a.exit_code == 0 and log is not None
     if log and not a.prefit:
         st = _steps(log)
         subs = [s for s in log["steps"] if s["step"].startswith("submitted ")]
+        skips = [s for s in log["steps"] if s["step"].startswith("skip ") and "already submitted" in s["step"]]
         fails = [x for x in flags if x.startswith("submission failed")]
+        info.update(submitted=len(subs), skipped=len(skips), sqra=st.get("SQRA", {}).get("q_mean"),
+                    nn_point=st.get("NN point", {}).get("mean"))
         lines.append("")
         lines.append(f"Eingereicht: {len(subs)} ({', '.join(s['step'][10:] for s in subs) or 'keine'})")
         for x in fails:
             lines.append("  FEHLGESCHLAGEN: " + x[len('submission failed: '):])
+            info["problems"].append(x)
         if "no submission (use --submit)" in st:
             lines.append("  (Lauf ohne --submit)")
+            info["no_submit"] = True
         lines.append("")
         lines.append("Prognosen (Tagesmittel EUR/MWh):")
         lines.append("  SQRA:     " + _fmt(st.get("SQRA"), "q_mean", "width95"))
@@ -89,19 +118,63 @@ def summary(a) -> tuple[str, str]:
         lines.append("NN Quantil:  " + _fmt(st.get("prefit NN quantile"), "seconds", "best_epochs"))
         lines.append("Historie:    " + _fmt(st.get("history"), "calib_days", "missing"))
     total = log["steps"][-1].get("t_s") if log and log.get("steps") else None
+    info["seconds"] = total
     if total is not None:
         lines.append(f"Laufzeit Python: {total} s")
     lines.append("")
     lines.append("Flags: " + ("; ".join(flags) if flags else "keine"))
-    ok = ok and not [x for x in flags if x != "after cut-off" or a.prefit]
+    bad_flags = [x for x in flags if x != "after cut-off" or a.prefit]
+    info["problems"] += [x for x in bad_flags if x not in info["problems"]]
+    ok = ok and not bad_flags
+    tail: list[str] = []
     if not ok and a.log and Path(a.log).exists():
         tail = Path(a.log).read_text(encoding="utf-8", errors="replace").splitlines()[-25:]
         lines += ["", "Letzte Log-Zeilen:"] + ["  " + t for t in tail]
+    if not ok and not info["problems"]:
+        last = next((t.strip() for t in reversed(tail) if t.strip() and not t.startswith("*")
+                     and "transcript" not in t and not t.startswith(("End time", "live_cutoff exit"))), "")
+        info["problems"].append(last or f"Exit-Code {a.exit_code}")
+    info["ok"] = ok
     subject = f"[DayAhead {a.cutoff}] {'OK' if ok else 'PROBLEM'}: {kind} Zieltag {target}"
-    return subject, "\n".join(lines)
+    return subject, "\n".join(lines), info
 
 
-def send(subject: str, body: str) -> None:
+def push_message(info: dict, topic: str, click: str = "") -> dict | None:
+    """ntfy JSON message for one run, or None if nothing should be pushed (retry that only skipped)."""
+    target = info["target"].strftime("%d.%m.")
+    if info["kind"] == "Training":
+        label = "Training"
+    else:
+        label = "Abgabe"
+        if info["ok"] and info["submitted"] == 0 and info["skipped"] > 0:
+            return None  # retry after a successful run: nothing new
+    if info["ok"]:
+        title = f"{info['cutoff']} {label} fertig · Zieltag {target}"
+        if label == "Abgabe":
+            body = f"{info['submitted']}/6 eingereicht · SQRA {_eur(info.get('sqra'))} · NN {_eur(info.get('nn_point'))} €/MWh"
+            if info.get("no_submit"):
+                body = "Probelauf ohne Einreichung · " + body
+        else:
+            body = "Modelle für die Abgabe vortrainiert"
+        priority, tags = (3, ["white_check_mark"]) if label == "Abgabe" else (2, ["white_check_mark"])
+    else:
+        title = f"{info['cutoff']} {label} PROBLEM · Zieltag {target}"
+        body = "; ".join(str(p) for p in info["problems"])[:300] or f"Exit-Code {info['exit_code']}"
+        if label == "Abgabe":
+            body = f"{info['submitted']}/6 eingereicht · " + body
+        priority, tags = 4, ["rotating_light"]
+    if info.get("seconds") is not None:
+        body += f"\nLauf {info['time']} · {round(info['seconds'])} s"
+    msg = {"topic": topic, "title": title, "message": body, "priority": priority, "tags": tags}
+    if click:
+        msg["click"] = click
+    return msg
+
+
+def send_mail(subject: str, body: str) -> None:
+    if env_value("NOTIFY_MAIL") == "0":
+        print("notify: mail switched off (NOTIFY_MAIL=0)")
+        return
     host, user, pw, to = (env_value(k) for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "MAIL_TO"))
     if not (host and user and pw and to):
         print("notify: SMTP settings incomplete in .env; no mail sent")
@@ -116,6 +189,20 @@ def send(subject: str, body: str) -> None:
     print(f"notify: mail sent ({subject})")
 
 
+def send_push(msg: dict | None) -> None:
+    if msg is None:
+        print("notify: no push (retry found everything already submitted)")
+        return
+    server = (env_value("NTFY_SERVER") or "https://ntfy.sh").rstrip("/")
+    headers = {"Content-Type": "application/json"}
+    if (token := env_value("NTFY_TOKEN")):
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(server, data=json.dumps(msg).encode("utf-8"), headers=headers, method="POST")
+    with urllib.request.urlopen(req, timeout=20) as r:
+        r.read()
+    print(f"notify: push sent ({msg['title']})")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--cutoff", default="D-3")
@@ -125,17 +212,40 @@ def main() -> None:
     ap.add_argument("--pushed", default="?")
     ap.add_argument("--prefit", action="store_true")
     ap.add_argument("--tests-failed", action="store_true")
-    ap.add_argument("--test", action="store_true", help="send a test mail")
-    ap.add_argument("--dry-run", action="store_true", help="print the mail instead of sending it")
+    ap.add_argument("--test", action="store_true", help="send a test mail and a test push")
+    ap.add_argument("--test-push", action="store_true", help="send a test push only")
+    ap.add_argument("--dry-run", action="store_true", help="print mail and push instead of sending them")
+    ap.add_argument("--target", default="", help="target day YYYY-MM-DD (default: today + lead); to resend an earlier run")
+    ap.add_argument("--push-only", action="store_true", help="send no mail")
     a = ap.parse_args()
+    topic, click = env_value("NTFY_TOPIC"), env_value("NTFY_CLICK")
     try:
-        subject, body = ("[DayAhead] Testmail", "SMTP-Versand von der VM funktioniert.") if a.test else summary(a)
-        if a.dry_run:
-            print(subject + "\n\n" + body)
+        if a.test or a.test_push:
+            subject, body = "[DayAhead] Testmail", "SMTP-Versand von der VM funktioniert."
+            msg = {"topic": topic, "title": "DayAhead Test", "message": "Push von der VM funktioniert.",
+                   "priority": 3, "tags": ["white_check_mark"], **({"click": click} if click else {})}
+            info = {"ok": True}
         else:
-            send(subject, body)
-    except Exception as exc:  # noqa: BLE001  (mail must never break a run)
-        print(f"notify: no mail ({type(exc).__name__}: {exc})")
+            subject, body, info = summary(a)
+            msg = push_message(info, topic, click)
+        want_push = bool(topic) and (env_value("NTFY_LEVEL") != "problems" or not info.get("ok", True))
+        if a.dry_run:
+            print(subject + "\n\n" + body + "\n\nPush: " + (json.dumps(msg, ensure_ascii=False, default=str)
+                                                         if want_push or not topic else "keiner (NTFY_LEVEL)"))
+            return
+        if not (a.test_push or a.push_only):
+            try:
+                send_mail(subject, body)
+            except Exception as exc:  # noqa: BLE001  (notifications must never break a run)
+                print(f"notify: no mail ({type(exc).__name__}: {exc})")
+        if not topic:
+            print("notify: NTFY_TOPIC not set; no push")
+        elif want_push:
+            send_push(msg)
+        else:
+            print("notify: no push (NTFY_LEVEL=problems and run ok)")
+    except Exception as exc:  # noqa: BLE001  (notifications must never break a run)
+        print(f"notify: no notification ({type(exc).__name__}: {exc})")
 
 
 if __name__ == "__main__":
