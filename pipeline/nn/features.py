@@ -156,10 +156,12 @@ def apply_config(frame: pd.DataFrame, cfg) -> tuple[pd.DataFrame, list[str]]:
         frame = frame.copy()
         frame["level"] = frame["level_week"]
     elif getattr(cfg, "level", "d") == "exaa":
-        if "exaa_lag1_daymean" not in frame:
-            raise ValueError("Config level='exaa' needs a feature table with exaa_lag1 (cut-off D-2)")
+        # most recent EXAA day: D itself at D-1_12 (exaa_lag0, 08.12.2026), else D-1 (exaa_lag1, D-2)
+        src = next((c for c in ("exaa_lag0_daymean", "exaa_lag1_daymean") if c in frame), None)
+        if src is None:
+            raise ValueError("Config level='exaa' needs a feature table with exaa_lag0/1 (D-1_12 / D-2)")
         frame = frame.copy()
-        frame["level"] = frame["exaa_lag1_daymean"]
+        frame["level"] = frame[src]
     cols = feature_columns(frame, cfg)
     return frame[frame[cols].notna().all(axis=1)], cols
 

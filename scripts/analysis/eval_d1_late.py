@@ -80,6 +80,42 @@ def models(c: str) -> dict:
     return out
 
 
+def benchmarks(m: dict) -> dict:
+    """Naive d-1 (SDAC of D-1, public at every D-1 cut-off) and EXAA naive (EXAA of D, public at 12:00), point,
+    01.09.-30.11., with the point models of D-1_12 compared to EXAA naive."""
+    from pipeline.features import icon_d1
+    f = icon_d1.load_cache("D-1_12", check_inputs=False, live=True)
+    d = pd.DatetimeIndex(f.index.get_level_values(0))
+    f = f[(d >= START) & (d <= END)]
+    bench = {"naive_d1": pd.DataFrame({"y_pred": f["price_lag1"], "y_true": f["price"]}),
+             "exaa_naive": pd.DataFrame({"y_pred": f["exaa_lag0"], "y_true": f["price"]})}
+    out = {k: period_summary(v) for k, v in bench.items()}
+    ex = _daily("point", bench["exaa_naive"])
+    for name in ("nn_point", "lear_mean3", "sqra_median", "ensemble_point"):
+        if name in m["D-1_12"]:
+            x = _daily("point", m["D-1_12"][name][1])
+            x = x[(x.index >= START) & (x.index <= END)]
+            out[f"D-1_12_{name}_vs_exaa_naive"] = _cmp(ex.reindex(x.index), x, "point")
+    return out
+
+
+def variant_level_exaa() -> dict:
+    """Descriptive D-1_12 variant (not pre-registered, 08.12.2026): level anchor = daily mean EXAA of D
+    (Config level='exaa', as the D-2 live quantile NN), compared with the base D-1_12 NN on the same days."""
+    out = {}
+    for kind, base, var in (("point", NB / "D-1_12" / "point" / "final" / "mlp_point.csv",
+                             NB / "D-1_12" / "point" / "level_exaa" / "mlp_point.csv"),
+                            ("quantile", NB / "D-1_12" / "final" / "mlp.csv",
+                             NB / "D-1_12" / "level_exaa" / "mlp.csv")):
+        if base.exists() and var.exists():
+            a, b = _read(base), _read(var)
+            days = sorted(set(a.index.get_level_values(0)) & set(b.index.get_level_values(0)))
+            a, b = _cut(a, days), _cut(b, days)
+            out[kind] = {"base": period_summary(a), "level_exaa": period_summary(b),
+                         "variant_vs_base": _cmp(_daily(kind, a), _daily(kind, b), kind)}
+    return out
+
+
 def main() -> None:
     res = {"source": "scripts/analysis/eval_d1_late.py",
            "note": "descriptive + pre-specified neighbour tests; in-sample character (E3); live test counts",
@@ -111,6 +147,8 @@ def main() -> None:
         if "D-1_09" in daily and "D-1_12" in daily:
             block["D-1_09->D-1_12_total"] = _cmp(daily["D-1_09"], daily["D-1_12"], kind)
         res[name] = block
+    res["benchmarks_point"] = benchmarks(m)
+    res["variant_level_exaa_D-1_12"] = variant_level_exaa()
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(res, indent=1))
     print(json.dumps(res, indent=1))
