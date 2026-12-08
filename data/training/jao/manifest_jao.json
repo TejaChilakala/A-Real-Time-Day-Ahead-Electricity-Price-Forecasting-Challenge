@@ -20,5 +20,29 @@
       "days_incomplete": {},
       "errors": {}
     }
+  },
+  "live_update": {
+    "source": "JAO Publication Tool, Core FB DA (https://publicationtool.jao.eu/core/api/data/)",
+    "start": "2026-12-05",
+    "end": "2026-12-09",
+    "retrieved_at": "2026-12-08T09:33:54+00:00",
+    "series": {
+      "maxbex": {
+        "file": "maxbex_core.csv",
+        "rows": 10441,
+        "columns": 31,
+        "days_missing": [],
+        "days_incomplete": {},
+        "errors": {}
+      },
+      "maxnetpos": {
+        "file": "maxnetpos_core.csv",
+        "rows": 10441,
+        "columns": 5,
+        "days_missing": [],
+        "days_incomplete": {},
+        "errors": {}
+      }
+    }
   }
 }
