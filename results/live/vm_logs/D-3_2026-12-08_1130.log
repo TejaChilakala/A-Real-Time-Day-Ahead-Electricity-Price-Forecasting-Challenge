@@ -1,0 +1,52 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261208023005
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-3 -Submit
+Process ID: 10432
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-08 11:30, cutoff D-3, submit=True, prefit=False, jobs=2
+git : error: unable to unlink old 'results/live/vm_logs/D-1_12_2026-12-08_1124.log': Invalid argument
+At C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1:77 char:19
++ ... itNotes += (git pull --rebase --autostash -q origin main 2>&1 | Out-S ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (error: unable t...nvalid argument:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+fatal: could not reset --hard
+Created autostash: 42527846
+WARNING: git pull failed; running with the current code
+code version 9e733f59
+.................................ss                                                                              [100%]
+33 passed, 2 skipped in 41.76s
+nding', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-
+12-08T10:34:0"}
+[  188.3s] submitted sqra point {'response': "{'submission_id': 242834, 'submission_ids': [242834], 'status': 'pending',
+ 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-08T1
+0:34:0"}
+[  188.5s] submitted sqra quantile {'response': "{'submission_id': 242835, 'submission_ids': [242835], 'status': 'pendin
+g', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-0
+8T10:34:0"}
+[  188.6s] submitted nn point {'response': "{'submission_id': 242836, 'submission_ids': [242836], 'status': 'pending', '
+message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-08T10:
+34:0"}
+[  188.8s] submitted nn quantile {'response': "{'submission_id': 242837, 'submission_ids': [242837], 'status': 'pending'
+, 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-08T
+10:34:0"}
+FLAGS: none
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261208023402
+**********************
