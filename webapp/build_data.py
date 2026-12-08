@@ -136,18 +136,22 @@ def parse_run(f: Path) -> dict | None:
         flags = [] if raw == "none" else [str(x) for x in ast.literal_eval(raw)]
     except (ValueError, SyntaxError):
         flags = [raw]
-    fallback = next((x for x in flags if "fallback" in x or ("missing" in x and "waiting" not in x)), None)
+    # D-2 main run without EXAA leaves it to the retry: it carries the same "fallback" flag but submits nothing,
+    # so it is "waiting", not a fallback (found 08.12.2026)
+    waiting = any(s["step"] == "EXAA wait" for s in steps) or any("waiting for the retry" in x for x in flags)
+    fallback = None if waiting else next((x for x in flags if "fallback" in x), None)
     partial = not prefit and 0 < len(subs) and len(subs) + len(skipped) < 6
     warn = []
     if partial:
         warn.append(f"nur {len(subs)}/6 eingereicht" + (f": {fallback}" if fallback else ""))
-    warn += [x for x in flags if x != fallback or not partial]
+    if waiting:
+        warn.append("EXAA fehlte im Hauptlauf: nichts eingereicht, Wiederholung abgewartet")
+    warn += [x for x in flags if (x != fallback or not partial) and not (waiting and ("fallback" in x or "waiting" in x))]
     warn += [s["step"] for s in steps if s["step"] == "history" and s.get("missing")]
     warn += [f"{s['step']}: {s.get('sklearn_convergence_warnings')} Konvergenzwarnungen"
              for s in steps if s.get("sklearn_convergence_warnings")]
     errors = [x for x in lines if re.search(r"Traceback|Error|incomplete|stop\.$|failed", x)
               and "passed" not in x]
-    waiting = any(s["step"] == "EXAA wait" for s in steps)  # D-2 main run without EXAA leaves it to the retry
     if waiting and exit_code == 0:
         status = "warn"
     elif not prefit and exit_code == 0 and not subs and (skipped or no_submit):
