@@ -57,7 +57,9 @@ def _raw_without_day(day):
 def test_lear_dwind_only_d2_and_equal_to_nn(frame):
     from pipeline.lear import cutoff_backtest as cb
 
-    assert cb.LEAR_DWIND == {"D-2"}
+    from pipeline.features import icon_d1
+    assert cb.LEAR_DWIND == {"D-2", *icon_d1.D1}   # D-2 and D-1 (E3, 06.12.2026); D-3 unchanged
+    assert "D-3" not in cb.LEAR_DWIND
     X, _ = cb.daily_matrix("D-2", frame=fb.load_cache("D-2", check_inputs=False))
     d = pd.Timestamp("2026-11-15")
     row = X.loc[X.index.tz_localize(None) == d].iloc[0]

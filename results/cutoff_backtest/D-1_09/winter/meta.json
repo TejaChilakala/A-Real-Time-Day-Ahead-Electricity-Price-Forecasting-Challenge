@@ -1,0 +1,80 @@
+{
+ "cutoff": "D-1_09",
+ "days": [
+  "2026-10-25",
+  "2026-12-06"
+ ],
+ "week_load": true,
+ "gas": true,
+ "dwind": true,
+ "members": {
+  "56": {
+   "X_shape": [
+    391,
+    1092
+   ],
+   "n_days": 39,
+   "wall_s": 126.8,
+   "cpu_s_per_day_median": 26.68,
+   "median_nonzero_coef": 24.0
+  },
+  "112": {
+   "X_shape": [
+    391,
+    1092
+   ],
+   "n_days": 39,
+   "wall_s": 204.6,
+   "cpu_s_per_day_median": 43.26,
+   "median_nonzero_coef": 28.0
+  },
+  "364": {
+   "X_shape": [
+    391,
+    1092
+   ],
+   "n_days": 39,
+   "wall_s": 1276.6,
+   "cpu_s_per_day_median": 282.89,
+   "median_nonzero_coef": 54.0
+  }
+ },
+ "sqra_days": 0,
+ "feature_commit": "d19bb6e1817ede0d0ad2f7f625b73ddf580347f6",
+ "appended": [
+  {
+   "tag": "dec",
+   "script": "scripts/analysis/append_lear_days.py",
+   "feature_commit": "a3850e0814fd320393e62df85a5bed9b2dacdcbb",
+   "members": {
+    "56": {
+     "n_days": 43,
+     "added": [
+      "2026-12-03",
+      "2026-12-04",
+      "2026-12-05",
+      "2026-12-06"
+     ]
+    },
+    "112": {
+     "n_days": 43,
+     "added": [
+      "2026-12-03",
+      "2026-12-04",
+      "2026-12-05",
+      "2026-12-06"
+     ]
+    },
+    "364": {
+     "n_days": 43,
+     "added": [
+      "2026-12-03",
+      "2026-12-04",
+      "2026-12-05",
+      "2026-12-06"
+     ]
+    }
+   }
+  }
+ ]
+}

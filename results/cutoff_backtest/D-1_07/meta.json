@@ -1,0 +1,45 @@
+{
+ "cutoff": "D-1_07",
+ "days": [
+  "2026-09-01",
+  "2026-12-06"
+ ],
+ "week_load": false,
+ "gas": true,
+ "dwind": true,
+ "members": {
+  "56": {
+   "X_shape": [
+    402,
+    1090
+   ],
+   "n_days": 97,
+   "wall_s": 1092.5,
+   "cpu_s_per_day_median": 42.86,
+   "median_nonzero_coef": 21.0
+  },
+  "112": {
+   "X_shape": [
+    402,
+    1090
+   ],
+   "n_days": 97,
+   "wall_s": 1956.8,
+   "cpu_s_per_day_median": 77.85,
+   "median_nonzero_coef": 31.0
+  },
+  "364": {
+   "X_shape": [
+    402,
+    1090
+   ],
+   "n_days": 97,
+   "wall_s": 10852.4,
+   "cpu_s_per_day_median": 451.16,
+   "median_nonzero_coef": 54.0
+  }
+ },
+ "sqra_days": 37,
+ "sqra_note": "SQRA recomputed from the saved LEAR files after the run stopped at the SQRA step (remodels missing in the cloud, 07.12.2026)",
+ "feature_commit": "94d34e3 (HEAD on claude/d-1 when the LEAR run started, 07.12. 09:54 UTC)"
+}

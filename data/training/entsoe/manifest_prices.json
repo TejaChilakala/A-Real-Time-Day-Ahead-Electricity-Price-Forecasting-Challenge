@@ -5,18 +5,18 @@
     "file": "data\\training\\entsoe\\day_ahead_prices_DE_LU_sdac.csv",
     "delivery_days": [
       "2025-09-20",
-      "2026-12-07"
+      "2026-12-08"
     ],
-    "fetched_at_utc": "2026-12-07T10:31:16+00:00",
-    "rows": 41836,
-    "days_requested": 444,
+    "fetched_at_utc": "2026-12-08T10:16:38+00:00",
+    "rows": 41932,
+    "days_requested": 445,
     "days_missing": [],
     "days_incomplete": [],
     "resolutions": {
       "15": {
         "first": "2025-10-01 00:00:00+02:00",
-        "last": "2026-12-07 23:45:00+01:00",
-        "n": 41572
+        "last": "2026-12-08 23:45:00+01:00",
+        "n": 41668
       },
       "60": {
         "first": "2025-09-20 00:00:00+02:00",
@@ -31,18 +31,18 @@
     "file": "data\\training\\entsoe\\day_ahead_prices_DE_LU_exaa.csv",
     "delivery_days": [
       "2025-09-20",
-      "2026-12-08"
+      "2026-12-09"
     ],
-    "fetched_at_utc": "2026-12-07T10:16:49+00:00",
-    "rows": 42724,
-    "days_requested": 445,
+    "fetched_at_utc": "2026-12-08T10:17:17+00:00",
+    "rows": 42820,
+    "days_requested": 446,
     "days_missing": [],
     "days_incomplete": [],
     "resolutions": {
       "15": {
         "first": "2025-09-20 00:00:00+02:00",
-        "last": "2026-12-08 23:45:00+01:00",
-        "n": 42724
+        "last": "2026-12-09 23:45:00+01:00",
+        "n": 42820
       }
     }
   }

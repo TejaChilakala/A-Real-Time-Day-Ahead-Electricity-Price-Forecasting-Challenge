@@ -1,0 +1,42 @@
+  2026-12-01  17.9s
+  2026-12-03  19.8s
+  2026-12-02  27.4s
+  2026-12-04  41.0s
+  2026-12-05  53.8s
+  2026-12-06  58.3s
+META {"cutoff": "D-1_08", "days": ["2026-12-01", "2026-12-06"], "n_days": 6, "n_features": 39, "seeds": [0, 1, 2, 3, 4], "window": 364, "wall_s": 78.4, "fit_s_median": 6.305, "best_epoch_median": 15.0, "config": {"hidden": [128, 64], "dropout": 0.1, "weight_decay": 0.001, "target": "level", "level": "d", "trend": false, "gas": "level", "holdout": "last", "holdout_days": 28, "epochs": 30, "half_life": null, "conformal": false, "loss": "mse", "dwind": true, "bias_shift": true, "cq_blocks": "", "cq_asym": false, "evening": false, "peak": false, "amp_scale": false, "level_shrink": false, "peak_weight": 0.0}, "exaa": "full", "feature_commit": "a3850e0814fd320393e62df85a5bed9b2dacdcbb"}
+VALIDATION SUMMARY {"all_run_days": null}
+  2026-12-02  9.9s
+  2026-12-01  10.5s
+  2026-12-04  10.5s
+  2026-12-03  10.7s
+  2026-12-05  10.1s
+  2026-12-06  10.4s
+/home/user/A-Real-Time-Day-Ahead-Electricity-Price-Forecasting-Challenge/pipeline/lear/cutoff_backtest.py:261: RuntimeWarning: Mean of empty slice
+  "pinball_mean": round(float(pin.mean()), 3),
+/usr/local/lib/python3.13/site-packages/numpy/_core/_methods.py:142: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+META {"cutoff": "D-1_08", "days": ["2026-12-01", "2026-12-06"], "n_days": 6, "n_features": 43, "seeds": [0, 1, 2, 3, 4], "window": 364, "wall_s": 21.1, "fit_s_median": 1.89, "best_epoch_median": 4.0, "config": {"hidden": [128, 64], "dropout": 0.0, "weight_decay": 0.001, "target": "level", "level": "d", "trend": true, "gas": "level", "holdout": "last", "holdout_days": 28, "epochs": 30, "half_life": null, "conformal": true, "loss": "pinball", "dwind": true, "bias_shift": false, "cq_blocks": "", "cq_asym": false, "evening": false, "peak": false, "amp_scale": false, "level_shrink": false, "peak_weight": 0.0}, "exaa": "full", "feature_commit": "a3850e0814fd320393e62df85a5bed9b2dacdcbb"}
+VALIDATION SUMMARY {"days": ["2026-08-04", "2026-08-31"], "sqra": {"n_days": 0, "pinball_mean": NaN, "MAE_median": NaN, "coverage_50": NaN, "coverage_95": NaN, "width_50": NaN, "width_95": NaN}, "all_run_days": null}
+  2026-12-03  17.4s
+  2026-12-01  17.6s
+  2026-12-02  27.6s
+  2026-12-04  41.8s
+  2026-12-05  55.1s
+  2026-12-06  57.1s
+META {"cutoff": "D-1_09", "days": ["2026-12-01", "2026-12-06"], "n_days": 6, "n_features": 39, "seeds": [0, 1, 2, 3, 4], "window": 364, "wall_s": 75.0, "fit_s_median": 6.53, "best_epoch_median": 15.0, "config": {"hidden": [128, 64], "dropout": 0.1, "weight_decay": 0.001, "target": "level", "level": "d", "trend": false, "gas": "level", "holdout": "last", "holdout_days": 28, "epochs": 30, "half_life": null, "conformal": false, "loss": "mse", "dwind": true, "bias_shift": true, "cq_blocks": "", "cq_asym": false, "evening": false, "peak": false, "amp_scale": false, "level_shrink": false, "peak_weight": 0.0}, "exaa": "full", "feature_commit": "a3850e0814fd320393e62df85a5bed9b2dacdcbb"}
+VALIDATION SUMMARY {"all_run_days": null}
+  2026-12-03  10.5s
+  2026-12-01  10.9s
+  2026-12-02  11.2s
+  2026-12-04  11.7s
+  2026-12-06  9.3s
+  2026-12-05  10.5s
+/home/user/A-Real-Time-Day-Ahead-Electricity-Price-Forecasting-Challenge/pipeline/lear/cutoff_backtest.py:261: RuntimeWarning: Mean of empty slice
+  "pinball_mean": round(float(pin.mean()), 3),
+/usr/local/lib/python3.13/site-packages/numpy/_core/_methods.py:142: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+META {"cutoff": "D-1_09", "days": ["2026-12-01", "2026-12-06"], "n_days": 6, "n_features": 43, "seeds": [0, 1, 2, 3, 4], "window": 364, "wall_s": 21.5, "fit_s_median": 1.9249999999999998, "best_epoch_median": 4.0, "config": {"hidden": [128, 64], "dropout": 0.0, "weight_decay": 0.001, "target": "level", "level": "d", "trend": true, "gas": "level", "holdout": "last", "holdout_days": 28, "epochs": 30, "half_life": null, "conformal": true, "loss": "pinball", "dwind": true, "bias_shift": false, "cq_blocks": "", "cq_asym": false, "evening": false, "peak": false, "amp_scale": false, "level_shrink": false, "peak_weight": 0.0}, "exaa": "full", "feature_commit": "a3850e0814fd320393e62df85a5bed9b2dacdcbb"}
+VALIDATION SUMMARY {"days": ["2026-08-04", "2026-08-31"], "sqra": {"n_days": 0, "pinball_mean": NaN, "MAE_median": NaN, "coverage_50": NaN, "coverage_95": NaN, "width_50": NaN, "width_95": NaN}, "all_run_days": null}
+NN_DONE
+DONE

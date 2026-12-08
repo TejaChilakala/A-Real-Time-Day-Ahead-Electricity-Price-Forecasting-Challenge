@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 REPO = Path(__file__).resolve().parents[1]
 LIVE = REPO / "results" / "live"
 OUT = Path(__file__).resolve().parent / "data.js"
-NAME = re.compile(r"^(D-\d)_(\d{4}-\d{2}-\d{2})_(\d{4})(_prefit)?\.log$")
+NAME = re.compile(r"^(D-\d(?:_\d{2})?)_(\d{4}-\d{2}-\d{2})_(\d{4})(_prefit)?\.log$")
 STEP = re.compile(r"^\[\s*([\d.]+)s\]\s+(.+?)(?:\s+(\{.*\}))?\s*$")
 PATH = re.compile(r"[A-Z]:(\\{1,2})Users\1[^\\]+\1[Dd]ocuments\1dayahead\1")
 USER = re.compile(r"Users(\\{1,2})[^\\\s]+")
@@ -213,7 +213,7 @@ def main() -> None:
         last = max(date.fromisoformat(r["day"]) for r in runs)
         runs = [r for r in runs if date.fromisoformat(r["day"]) > last - timedelta(days=a.days)]
     forecasts: dict[str, dict] = {}  # target -> cut-off -> payloads
-    for cut in ("D-3", "D-2", "D-1"):
+    for cut in ("D-3", "D-2", "D-1_07", "D-1_08", "D-1_09"):
         for folder in sorted((LIVE / cut).glob("20*")):
             if (pl := read_payloads(folder)):
                 forecasts.setdefault(folder.name, {})[cut] = pl

@@ -934,6 +934,28 @@ def scale_fold_point(
     )
 
 
+
+LARS_FALLBACKS = {"n": 0}
+
+
+def fit_lasso(X, y, use_lars: bool, label: str = ""):
+    """LassoLarsCV (or LassoCV) as in Eiser's LEAR. Fallback (07.12.2026): sklearn's lars_path can fail with
+    'shapes ... not aligned' when two coefficients change sign in the same step (it drops two regressors but
+    reduces n_active by one; seen on D-1_08 with near-identical columns). Only then this slot is fitted with
+    LassoCV (same LASSO objective, Eiser's estimator for the 364-day window); every fallback is printed and
+    counted, so the results of runs without the error are unchanged."""
+    if not use_lars:
+        return LassoCV(cv=5, tol=1e-3, max_iter=10_000, n_jobs=1).fit(X, y)
+    try:
+        return LassoLarsCV(cv=5, max_iter=1000, n_jobs=1).fit(X, y)
+    except ValueError as exc:
+        if "not aligned" not in str(exc):
+            raise
+        LARS_FALLBACKS["n"] += 1
+        print(f"  LARS fallback to LassoCV ({label}): {exc}", flush=True)
+        return LassoCV(cv=5, tol=1e-3, max_iter=10_000, n_jobs=1).fit(X, y)
+
+
 def rolling_point_forecast(
     X: pd.DataFrame,
     Y: pd.DataFrame,
@@ -1025,11 +1047,7 @@ def rolling_point_forecast(
                 use_vst=use_vst,
             )
 
-            if use_lars:
-                model = LassoLarsCV(cv=5, max_iter=1000, n_jobs=1)
-            else:
-                model = LassoCV(cv=5, tol=1e-3, max_iter=10_000, n_jobs=1)
-            model.fit(X_tr_s.values, y_tr_s)
+            model = fit_lasso(X_tr_s.values, y_tr_s, use_lars, f"{day.date()} MTU {mtu + 1}")
             y_pred_s = model.predict(X_te_s.values)
 
             if use_vst:

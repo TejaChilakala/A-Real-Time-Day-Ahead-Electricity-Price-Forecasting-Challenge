@@ -7,10 +7,10 @@
     9
   ],
   "forecast_hours": 48,
-  "runs_downloaded": 729,
-  "rows": 1014768,
+  "runs_downloaded": 750,
+  "rows": 1044000,
   "missing_values": 11136,
-  "updated_at": "2026-12-02T05:47:40+00:00",
+  "updated_at": "2026-12-07T21:31:16+00:00",
   "first_available_day": "2026-04-02",
   "runs_retried": [
     "20260412_03",

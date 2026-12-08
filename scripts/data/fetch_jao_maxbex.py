@@ -88,6 +88,8 @@ def fetch_day(session: requests.Session, key: str, day: str, refresh: bool) -> l
         return json.loads(gzip.decompress(path.read_bytes()))["data"]
     doc = _get(session, ENDPOINTS[key], day)
     time.sleep(0.7)  # unter JAOs Grenze von 100 Anfragen pro Minute bleiben
+    if len(doc.get("data", [])) < expected_mtus(day):  # not (fully) published yet: do not cache (08.12.2026)
+        return doc.get("data", [])
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_bytes(gzip.compress(json.dumps(doc).encode()))
@@ -124,6 +126,8 @@ def main() -> None:
     p.add_argument("--start", default="2025-10-01")
     p.add_argument("--end", default="2026-11-29")
     p.add_argument("--refresh", action="store_true", help="Zwischenspeicher ignorieren")
+    p.add_argument("--merge", action="store_true",
+                   help="merge the fetched days into the existing CSV instead of replacing it (live, 08.12.2026)")
     a = p.parse_args()
 
     days = [d.strftime("%Y-%m-%d") for d in pd.date_range(a.start, a.end, freq="D")]
@@ -138,7 +142,9 @@ def main() -> None:
 
         for i, day in enumerate(days, 1):
             try:
-                frames[day] = de_columns(to_frame(fetch_day(session, key, day, a.refresh), key), key)
+                # live (--merge): always re-fetch the last two delivery days
+                fresh = a.refresh or (a.merge and day >= days[-2] if len(days) > 1 else a.merge)
+                frames[day] = de_columns(to_frame(fetch_day(session, key, day, fresh), key), key)
             except Exception as exc:  # noqa: BLE001
                 errors[day] = str(exc)
                 print(f"  FEHLER {exc}", flush=True)
@@ -146,8 +152,12 @@ def main() -> None:
                 print(f"[{key} {i}/{len(days)} {time.time() - t0:5.0f}s] {day}, Fehler bisher: {len(errors)}", flush=True)
 
         df = pd.concat([frames[d] for d in days if d in frames and not frames[d].empty], ignore_index=True)
+        if a.merge and (OUT / f"{key}_core.csv").exists():
+            old = pd.read_csv(OUT / f"{key}_core.csv", parse_dates=["timestamp_utc"])
+            df = pd.concat([old[~old.timestamp_utc.isin(df.timestamp_utc)] if not df.empty else old, df],
+                           ignore_index=True)
         if not df.empty:
-            df = df.drop_duplicates("timestamp_utc").sort_values("timestamp_utc")
+            df = df.drop_duplicates("timestamp_utc", keep="last").sort_values("timestamp_utc")
             df.to_csv(OUT / f"{key}_core.csv", index=False)
         incomplete = {d: len(frames[d]) for d in days if d in frames and len(frames[d]) != expected_mtus(d)}
         manifest["series"][key] = {
@@ -161,6 +171,10 @@ def main() -> None:
             print(f"  DE-Grenzen: {sorted(c for c in df.columns if '>' in c)}")
         if key == "maxnetpos" and not df.empty:
             print(f"  Spalten DE: {[c for c in df.columns if c.endswith('DE')]}")
+    if a.merge and (OUT / "manifest_jao.json").exists():  # keep the full-history manifest, note the live update
+        full = json.loads((OUT / "manifest_jao.json").read_text())
+        full["live_update"] = manifest
+        manifest = full
     (OUT / "manifest_jao.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
     print("fertig:", OUT)
 

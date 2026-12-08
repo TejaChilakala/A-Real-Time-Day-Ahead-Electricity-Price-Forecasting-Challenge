@@ -28,6 +28,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from pipeline.features import build as fb  # noqa: E402
+from pipeline.features import icon_d1  # noqa: E402  (registers the D-1 cut-offs)
 from pipeline.lear.cutoff_backtest import validation_summary  # noqa: E402
 from pipeline.nn.features import apply_config, compact_frame  # noqa: E402
 from pipeline.nn.model import QUANTILES, Config  # noqa: E402
@@ -47,23 +48,25 @@ def training_mask(days: pd.DatetimeIndex, target: pd.Timestamp, lead: int, windo
 
 
 def forecast_day(args):
+    """args: (f, cols, target, lead, seeds, cfg[, f_live]); f_live (D-1 run mix) supplies the forecast-day row."""
     import torch
 
     torch.set_num_threads(1)
     from pipeline.nn.model import QuantileMLP
 
-    f, cols, target, lead, seeds, cfg = args
+    f, cols, target, lead, seeds, cfg, *rest = args
+    f_live = rest[0] if rest and rest[0] is not None else f
     days = pd.DatetimeIndex(f.index.get_level_values("delivery_date"))
     tr = training_mask(days, target, lead) & f["price"].notna().to_numpy()
-    te = days == target
+    te_idx = f_live.index[f_live.index.get_level_values("delivery_date") == target]
     X, y = f.loc[tr, cols], f.loc[tr, "price"].to_numpy()
     qcols = ["y_pred"] if cfg.loss == "mse" else QCOLS
     per_seed, fits = [], []
     for s in seeds:
         t0 = time.perf_counter()
         m = QuantileMLP(s, cfg).fit(X, y, days[tr])
-        q = m.predict_quantiles(f.loc[te, cols])
-        per_seed.append(pd.DataFrame(q, index=f.index[te], columns=qcols).assign(seed=s))
+        q = m.predict_quantiles(f_live.loc[f_live.index.get_level_values("delivery_date") == target, cols])
+        per_seed.append(pd.DataFrame(q, index=te_idx, columns=qcols).assign(seed=s))
         fits.append({"delivery_date": target.date(), "seed": s, "best_epoch": m.best_epoch,
                      "holdout_pinball_scaled": round(m.val_loss, 5), "runtime_s": round(time.perf_counter() - t0, 2),
                      "n_train_rows": int(tr.sum()), "shift": round(float(m.shift), 4),
@@ -71,7 +74,7 @@ def forecast_day(args):
     seeds_df = pd.concat(per_seed)
     mean = seeds_df.groupby(level=["delivery_date", "mtu"])[qcols].mean()
     mean[qcols] = np.sort(mean[qcols].to_numpy(), axis=1)
-    mean["y_true"] = f.loc[te, "price"]
+    mean["y_true"] = f_live.loc[f_live.index.get_level_values("delivery_date") == target, "price"]
     print(f"  {target.date()}  {sum(x['runtime_s'] for x in fits):.1f}s", flush=True)
     return mean, seeds_df, fits
 
@@ -117,19 +120,24 @@ def main(argv=None):
     if "hidden" in over:
         over["hidden"] = tuple(over["hidden"])
     cfg = Config(**over)
-    raw = fb.load_cache(a.cutoff)
+    raw = icon_d1.load_cache(a.cutoff)
     if a.exaa == "none":
         raw = raw.drop(columns=[c for c in raw.columns if c.startswith("exaa_lag")])
     f = compact_frame(a.cutoff, frame=raw)
     f, cols = apply_config(f, cfg)
+    f_live = None
+    if icon_d1.is_d1(a.cutoff):  # run mix (E1): train on the 06 UTC table, forecast from the cut-off's run
+        f_live, _ = apply_config(compact_frame(a.cutoff, frame=icon_d1.load_cache(a.cutoff, live=True)), cfg)
     if a.exaa == "mtu":
         cols = [c for c in cols if not (c.startswith("exaa_lag") and c.endswith("_daymean"))]
     start, end = a.days.split(":")
     have = set(pd.DatetimeIndex(f.index.get_level_values(0)).unique())
+    if f_live is not None:
+        have &= set(pd.DatetimeIndex(f_live.index.get_level_values(0)).unique())
     days = [d for d in pd.date_range(start, end, freq="D") if d in have]
     t0 = time.perf_counter()
     with ProcessPoolExecutor(a.jobs) as ex:
-        res = list(ex.map(forecast_day, [(f, cols, d, lead, tuple(range(a.seeds)), cfg) for d in days]))
+        res = list(ex.map(forecast_day, [(f, cols, d, lead, tuple(range(a.seeds)), cfg, f_live) for d in days]))
     default = "point" if cfg.loss == "mse" else ""
     tag = a.out_tag or default
     out = OUT / a.cutoff / tag if tag else OUT / a.cutoff

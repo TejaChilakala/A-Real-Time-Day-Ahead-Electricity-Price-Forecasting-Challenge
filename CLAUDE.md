@@ -111,7 +111,7 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 | ENTSO-E Lastprognosen DE-LU/FR/NL/AT, Wochenlast | 2–4 | 01.10.2025–02.12.2026 (Wochenlast fehlt 23.–29.03.2026) | `fetch_entsoe_load.py` (lokal, Key) |
 | JAO Core: MaxBex, min/max Nettoposition (stündlich) | 6 | 01.10.2025–29.11.2026 | `fetch_jao_maxbex.py` |
 | Open-Meteo ICON-D2 Wind 120 m, 29 Punkte | 7 | 02.04.–30.11.2026, 8 leere Läufe | `fetch_openmeteo_icond2.py` (lokal, Tageslimit) |
-| LSDF ICON-D2 / -EPS (Wind 10 m, Strahlung, Schnee, Temperatur, Böen, Streuung) | 8–13 | ab 19.06.2026 vollständig | noch offen (Skript für die KIT-VM) |
+| LSDF ICON-D2 / -EPS (Wind 10 m, Strahlung, Temperatur, Böen, Streuung; Schnee gestrichen 05.12.) | 8, 9, 11–13 | ab 19.06.2026 vollständig | `extract_lsdf_icon_d2.py` (KIT-VM, Regionsmittel je Lauf), Gewichte `icon_d2_regions.py` |
 | ECMWF IFS 0,25° (Google-Spiegel), Regionsmittel IFS-ENS | 14–16d | 01.10.2025–30.11.2026 | `fetch_ifs_google.py`, `fetch_ifs_ens_google.py` |
 | Kalender, Feiertage | 17 | – | Paket `holidays` |
 | THE Gastagesindex (final + Logger vorläufig) | 18 | 01.10.2025–02.12.2026 | `fetch_the_gas.py` (`--log-preliminary`) |
@@ -292,6 +292,58 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 - Wochenlast-Logger (05.12., `scripts/data/log_week_load.py`, VM alle 30 min über `scripts/live/register_logger.ps1`):
   misst Erstveröffentlichung und Revisionen der Wochenlast (VO 543/2013 Art. 6.1.c: freitags, Revision bei wesentlicher Änderung).
   Erst nach >= 1 Woche Log entscheiden, ob die Wochenlast in die Modelle darf.
+
+## D-1 (Bau ab 05.12., Branch `claude/d-1`)
+
+- Teja 06.12.: D-1 07:00, 08:00, 09:00 mit ICON-D2 (+ EPS) aus dem LSDF und ENTSO-E-Wochenlast (Wochenlast-Logger
+  läuft seit 05.12.; Revisionen/Erstveröffentlichung noch nicht ausgewertet). Schnee gestrichen (05.12.).
+- LSDF (Inspektion 05.12., `scripts/data/inspect_lsdf.py`): Ordner `JJJJMMTT_HH` (ab 17.11.2026 auch `_new`), je Modell
+  und Variable eine ZIP mit 49 `.grib2.bz2` (Vorlauf 0–48 h), Ikosaedergitter (uuid c6b12daa…, 542 040 Zellen, ICON-D2 = EPS).
+  Ordnerzählung: 09 UTC 478 Tage (ab 27.07.2025), 06 UTC 388, 00/03 UTC 153 (ab ca. 19.06.2026); Lücken noch ungeprüft (`--coverage`).
+- Extraktion auf der VM (Worktree `dayahead-d1`, `scripts/live/extract_lsdf.ps1` -> `scripts/data/extract_lsdf_icon_d2.py`):
+  Regionsmittel je Lauf nach `data/training/lsdf_icon_d2/{det,eps}/`, Gewichte `data/training/regions/icon_d2_region_weights.csv.gz`
+  (Offshore: Zellen im 5-km-Umkreis der Parks).
+- Eiser live (Code gelesen 06.12.): SQRA aus LEAR d56 c1/c5/c25, ICON-D2 06 UTC live, Training auf 09-UTC-Historie (Laufmix);
+  nur u/v 10 m + Strahlung direkt/diffus; ERA5 nur im Backtest (lange Fenster). DWD Open Data liegt jetzt unter
+  `/weather/nwp/v1/m/<modell>/p/<VAR>/r/<lauf>/...`; der alte Pfad in `pipeline/operational/config.py` liefert 404.
+- Extraktion gemessen (VM, 06.12.): det je Lauf 38 s (alt) / 28 s (neu), EPS 276 s / 168 s; Strahlung det viertelstündlich
+  (Spalte `step_min`). det 03/06/09 UTC ab 04.10.2025 läuft (Nacht 06./07.12.), EPS später.
+- Modellentscheidungen Teja 06.12. (Plan vorher erklärt):
+  - E1 Laufmix wie Eiser: 07/08 Uhr trainieren auf der ICON-D2-06-UTC-Historie (ab 25.10.2025), live 03 UTC.
+    Bewusste Abweichung von "identisch in Training und live" (Trainingsläufe 3 h frischer -> Modell vertraut dem Wetter
+    eher zu stark); als Limitation berichten. Fehlt 06 UTC an einem Trainingstag: 03 UTC (ab 19.06.), sonst Tag ohne Wetter weglassen.
+  - E2 07 Uhr ohne, 08 Uhr mit ENTSO-E-Wochenlast (zwei Modelle). Achtung: die Wochenlast liegt zu beiden Cut-offs vor,
+    07 -> 08 ist damit eine Merkmals-Ablation, keine neue Information; Nulltest 07 = 08 entfällt.
+  - E3 NN-Konfiguration = D-2 live ohne EXAA, fest (Quantil: level, holdout last, wd 1e-3, CQR, trend, gas, dwind;
+    Punkt: level, mse, bias_shift, dropout 0.1, dwind, gas). Varianten nur vorab gelistet, 2-%-Regel.
+  - E4 Wetter: Wind 10 m (c5 + Offshore; LSDF hat keine 100 m), Globalstrahlung = direkt + diffus (c5, 15 min),
+    Temperatur pop_c1 (LEAR: Heizgradtage), keine Böen.
+  - E5 zuerst ohne EPS-Streuung; Streuung später als vorab festgelegte Ablation.
+  - E6 Wochenlast ohne Abwarten des Loggers (Revisionsrisiko ungeprüft, Logger läuft weiter).
+  - E7 Slot-MLP. E8 Punkt-Einreichung (Ensemble ja/nein) erst nach dem Backtest.
+- Umsetzung 06.12. (`pipeline/features/icon_d1.py`, Tests `tests/test_features_icon_d1.py`): Cut-offs `D-1_07`, `D-1_08`,
+  `D-1_09` (lead 1, Lags 1/2/7) werden beim Import in `build.CUTOFFS` registriert (build.py unverändert, Wetter-Cache D-3/D-2 bleibt).
+  Je Cut-off zwei Tabellen: `features_<cutoff>.parquet` (Training, 06 UTC) und `features_<cutoff>_live.parquet` (Lauf des Cut-offs);
+  LEAR (`cutoff_backtest`) und NN (`nn.backtest`) trainieren auf der ersten und nehmen die Prognosetag-Zeile aus der zweiten.
+  Strahlung: Viertelstundenmittel exakt aus DWDs "Mittel seit Laufstart"; Läufe nur mit Stundenwerten -> Klarheitsindex wie IFS
+  (Test 10.11.: Tagesmittel gleich, max. 1,9 W/m2 Abweichung je Slot). LEAR D-1 mit dwind (wie NN), 1 090 Spalten (07) / 1 092 (08/09; Wochenlast als 2 Tagesspalten, 07.12.: als 96 identische
+  Kopien je MTU brach LassoLarsCV ab, Rückfall `lear_model.fit_lasso` auf LassoCV nur bei diesem sklearn-Fehler).
+  Cache: `python -m pipeline.features.icon_d1 --cutoff all` (ca. 15 s).
+- Extraktion fertig 07.12.: det 03 UTC 170 Läufe (19.06.–05.12.2026), 06 UTC 403 (ab 25.10.2025, fehlt 21.01./18.06.), 09 UTC 425;
+  Trainingstabelle 405 Liefertage (26.10.2025–06.12.2026). 242 KB je Lauf, ca. 240 MB auf `claude/d-1`.
+- NN-Backtest D-1 (07.12., Cloud, `scripts/analysis/run_d1_backtests.sh nn`, Auswertung `scripts/analysis/eval_d1.py`
+  -> `reports/d1_backtest/summary.json`, 01.09.–30.11., n = 91, beschreibend): Punkt RMSE/Tag 07: 33,32, 08: 32,79, 09: 32,82
+  (D-2-NN live 36,78; naiv d-1 57,62). Quantil Pinball/Tag 07: 7,66, 08: 7,76, 09: 7,79 (D-2 8,47), Überdeckung 50/95 %
+  0,48/0,94, Breite 95 % 141–143. Nachbarn: 07 -> 08 Punkt +1,6 % (GW p = 0,86), Quantil −1,4 % (p = 0,65);
+  08 -> 09 Winter (n = 37) Punkt −0,2 %, Quantil −0,7 % (p = 1,0). Nulltest erfüllt: 08 und 09 an Sommertagen bitgleich.
+  Konfiguration von D-2 übernommen, die auf denselben Herbsttagen ausgewählt wurde -> In-Sample-Charakter, Live-Test zählt.
+- Live D-1 (07.12., Branch `claude/d-1`, noch nicht auf `main`): `scripts/data/fetch_icon_d2_dwd.py` holt ICON-D2 03/06 UTC
+  von DWD Open Data (v1-Pfad, ca. 50 s je Lauf) im LSDF-Format (`extract_lsdf_icon_d2.write_run`, Manifest `folder=dwd-opendata`);
+  `live_cutoff --cutoff D-1_07|08|09`: Abruf SDAC, Gas, DWD (Lauf R und R-1), Wochenlast (08/09); Trainings- und Live-Tabelle,
+  Zielzeile aus der Live-Tabelle (LEAR `X_live`, NN `f_live`), Rückfall Live-Lauf 06 -> 03 UTC mit Flag, Frist 07/08/09 Uhr,
+  NN-Konfigurationen `reports/nn_tuning/D-1_0x[_point].json` (E3). Replay 29.11. -> 30.11. gleich dem Backtest (max. Diff 0,0).
+  Ohne LEAR-Backtest (`meta.json`) nur NN. VM-Zeiten (`register_tasks.ps1 -Cutoff D-1_07` usw.): Training 03:00/03:30/04:00,
+  Abgabe 05:20/05:45/08:10, Wiederholung 06:15/07:00/08:35 Berlin. DWD-Verfügbarkeit (n = 1, Winter): 03 UTC 05:06, 06 UTC 08:05.
 
 ## Auswertung
 

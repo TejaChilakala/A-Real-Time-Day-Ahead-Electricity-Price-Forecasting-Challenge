@@ -3,6 +3,8 @@
 One row = one delivery day x canonical MTU. Inputs (D-3: 35, D-2: 37 without and 39 with EXAA):
 - weather of the slot: wind 100 m c5 x 5, offshore N1/N2/N3/O, temperature, radiation c5 x 5
 - price lags of the same MTU (D-3: d-3, d-7; D-2: d-2, d-3, d-7)
+- D-1_10/11/12 (08.12.2026): day-ahead load DE-LU and FR+NL+AT (slot + daily mean), MaxBex import/export DE and
+  min/max net position DE (slot), EXAA of the delivery day (exaa_lag0 + daily mean, D-1_12)
 - D-2 only (decided 03.12.2026): EXAA price of D-1 for the same MTU (exaa_lag1) and its daily mean;
   present only if the feature table has exaa_lag columns (pipeline.features.exaa)
 - daily context: daily mean of each price lag, daily mean wind land (c5 mean) and offshore,
@@ -43,7 +45,9 @@ TRAIN_START = pd.Timestamp("2025-10-04")
 
 def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFrame:
     """Long frame indexed (delivery_date, mtu) with feature columns and target `price` (NaN if unknown)."""
-    f = fb.load_cache(cutoff) if frame is None else frame
+    from pipeline.features import icon_d1
+
+    f = icon_d1.load_cache(cutoff) if frame is None else frame
     lags = [c for c in f.columns if c.startswith("price_lag")]
     exaa = [c for c in f.columns if c.startswith("exaa_lag")]  # D-2 only
     out = f[SLOT + lags + exaa].copy()
@@ -53,7 +57,19 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
     out["ws_land_daymean"] = f[[c for c in SLOT if c.startswith("ws_c5")]].mean(axis=1).groupby(level="delivery_date").transform("mean")
     out["ws_off_daymean"] = f[["ws_N1", "ws_N2", "ws_N3", "ws_O"]].mean(axis=1).groupby(level="delivery_date").transform("mean")
     for c in ENS:
-        out[c] = day[c].transform("mean")
+        if c in f:  # D-1 (ICON-D2) has no ensemble spread yet (decision E5, 06.12.2026)
+            out[c] = day[c].transform("mean")
+    if icon_d1.is_d1(cutoff) and cutoff in icon_d1.WEEK_LOAD:  # D-1_08/09 only (E2); D-3/D-2 NN unchanged
+        out["load_week_min"], out["load_week_max"] = f["load_week_min"], f["load_week_max"]
+    # D-1_10/11/12 (08.12.2026): day-ahead load forecast of D (slot value + daily mean), JAO MaxBex aggregates
+    # (slot value); EXAA of D (exaa_lag0) is picked up above with the exaa_lag columns.
+    for c in ("load_de", "load_nb"):
+        if c in f:
+            out[c] = f[c]
+            out[f"{c}_daymean"] = day[c].transform("mean")
+    for c in ("maxbex_imp", "maxbex_exp", "netpos_min", "netpos_max"):
+        if c in f:
+            out[c] = f[c]
     days0 = pd.DatetimeIndex(out.index.get_level_values("delivery_date"))
     for c in ("ws_land_daymean", "ws_off_daymean"):
         dmw = out[c].groupby(level="delivery_date").first()
@@ -79,6 +95,11 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
     days = pd.DatetimeIndex(out.index.get_level_values("delivery_date"))
     dm = f["price"].groupby(level="delivery_date").mean()
     dm.index = pd.DatetimeIndex(dm.index)
+    d1 = icon_d1.is_d1(cutoff)
+    if d1:  # D-1 (08.12.2026): price history from the SDAC file, not from table rows (a day without weather
+        sdac = fb.sdac_canonical()  # has no row, which left trend_dm / trend_lag14 of later days NaN)
+        sdac.index = pd.DatetimeIndex(sdac.index)
+        dm = sdac.mean(axis=1, skipna=False).combine_first(dm)
 
     def daymean_lag(k: int) -> np.ndarray:
         return dm.reindex(days - pd.Timedelta(days=k)).to_numpy()
@@ -101,6 +122,10 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
     out["level_workday"] = np.where(work_target, lw, out["level"].to_numpy())
     px = f["price"].copy()
     px.index = pd.MultiIndex.from_arrays([pd.DatetimeIndex(px.index.get_level_values(0)), px.index.get_level_values(1)])
+    if d1:
+        st = sdac.stack()
+        st.index = pd.MultiIndex.from_arrays([st.index.get_level_values(0), st.index.get_level_values(1).astype(int) + 1])
+        px = st.combine_first(px)
     out["trend_lag14"] = px.reindex(pd.MultiIndex.from_arrays([days - pd.Timedelta(days=14),
                                                                out.index.get_level_values(1)])).to_numpy()
     for c in ("gas", "gas_chg7", "gas_rel28"):
@@ -140,10 +165,12 @@ def apply_config(frame: pd.DataFrame, cfg) -> tuple[pd.DataFrame, list[str]]:
         frame = frame.copy()
         frame["level"] = frame["level_week"]
     elif getattr(cfg, "level", "d") == "exaa":
-        if "exaa_lag1_daymean" not in frame:
-            raise ValueError("Config level='exaa' needs a feature table with exaa_lag1 (cut-off D-2)")
+        # most recent EXAA day: D itself at D-1_12 (exaa_lag0, 08.12.2026), else D-1 (exaa_lag1, D-2)
+        src = next((c for c in ("exaa_lag0_daymean", "exaa_lag1_daymean") if c in frame), None)
+        if src is None:
+            raise ValueError("Config level='exaa' needs a feature table with exaa_lag0/1 (D-1_12 / D-2)")
         frame = frame.copy()
-        frame["level"] = frame["exaa_lag1_daymean"]
+        frame["level"] = frame[src]
     cols = feature_columns(frame, cfg)
     return frame[frame[cols].notna().all(axis=1)], cols
 

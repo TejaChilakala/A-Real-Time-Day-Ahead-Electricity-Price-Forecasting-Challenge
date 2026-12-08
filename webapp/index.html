@@ -253,7 +253,7 @@ const runs=D.runs.slice().sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time)
 const days=[...new Set(runs.map(r=>r.day))].sort();
 const today=days[days.length-1];
 const todays=runs.filter(r=>r.day===today);
-const SCHED=[['02:00','D-3','Training'],['02:30','D-2','Training'],['11:00','D-2','Abgabe'],['11:15','D-2','Wiederholung'],['11:30','D-3','Abgabe'],['11:45','D-3','Wiederholung']];
+const SCHED=[['02:00','D-3','Training'],['02:30','D-2','Training'],['03:00','D-1_07','Training'],['03:30','D-1_08','Training'],['04:00','D-1_09','Training'],['05:20','D-1_07','Abgabe'],['05:45','D-1_08','Abgabe'],['06:15','D-1_07','Wiederholung'],['07:00','D-1_08','Wiederholung'],['08:10','D-1_09','Abgabe'],['08:35','D-1_09','Wiederholung'],['11:00','D-2','Abgabe'],['11:15','D-2','Wiederholung'],['11:30','D-3','Abgabe'],['11:45','D-3','Wiederholung']];
 
 function stageOf(cut,kind){const l=todays.filter(r=>r.cutoff===cut&&r.kind===kind);
  const g=l.filter(r=>r.status==='ok'||r.status==='warn');return g[g.length-1]||l[l.length-1];}
@@ -267,7 +267,7 @@ function why(r){if(r.errors?.length)return r.errors[r.errors.length-1];if(r.warn
 
 function dash(){
  const subs=todays.filter(r=>r.kind==='forecast');
- const cuts=['D-3','D-2'];
+ const cuts=['D-3','D-2',...['D-1_07','D-1_08','D-1_09'].filter(c=>runs.some(r=>r.cutoff===c))];
  const done=cuts.filter(c=>subsOf(c).length===6),part=cuts.filter(c=>subsOf(c).length&&subsOf(c).length<6);
  const fails=todays.filter(r=>r.status==='bad').length;
  // per cut-off: complete, partial (fallback), failed (forecast ran, nothing submitted) or pending (no forecast run yet)
@@ -320,10 +320,10 @@ const probe=document.createElement('i');probe.style.display='none';document.body
 const cv=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color;};
 const MOD={ensemble:['Ensemble'],sqra:['SQRA'],nn:['NN']},CUTC={},COL={};
 function applyLook(){MOD.ensemble[1]=cv('--m-ens');MOD.sqra[1]=cv('--m-sqra');MOD.nn[1]=cv('--m-nn');
- CUTC['D-3']=cv('--c-d3');CUTC['D-2']=cv('--c-d2');CUTC['D-1']=cv('--c-d1');
+ CUTC['D-3']=cv('--c-d3');CUTC['D-2']=cv('--c-d2');CUTC['D-1']=CUTC['D-1_07']=CUTC['D-1_08']=CUTC['D-1_09']=cv('--c-d1');
  Object.assign(COL,{band:cv('--band'),grid:cv('--grid'),mute:cv('--mute'),act:cv('--act'),warn:cv('--warn')});
  document.querySelector('meta[name=theme-color]').content=cv('--bg');}
-const CUTS=['D-3','D-2','D-1'];
+const CUTS=['D-3','D-2','D-1_07','D-1_08','D-1_09'];
 const SUBK=['ensemble_point','ensemble_quantile','sqra_point','sqra_quantile','nn_point','nn_quantile'];
 const QL=D.quantiles||[0.025,0.25,0.5,0.75,0.975];
 const lab=k=>{const [m,t]=k.split('_');return `${MOD[m][0]} ${t==='point'?'Punkt':'Quantil'}`;};

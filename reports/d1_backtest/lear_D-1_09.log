@@ -1,0 +1,180 @@
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+  2026-10-25  LARS  25.4s
+  clipped 48 LEAR forecasts (window 56, 2026-10-25)
+  2026-10-27  LARS  25.5s
+  2026-11-02  LARS  25.5s
+  2026-10-26  LARS  25.7s
+  clipped 4 LEAR forecasts (window 56, 2026-10-26)
+  2026-10-31  LARS  25.7s
+  2026-10-29  LARS  25.8s
+  2026-11-01  LARS  25.8s
+  2026-10-28  LARS  26.2s
+  2026-10-30  LARS  26.3s
+  2026-11-03  LARS  26.5s
+  2026-11-05  LARS  26.4s
+  2026-11-09  LARS  26.4s
+  2026-11-04  LARS  26.5s
+  2026-11-07  LARS  26.5s
+  2026-11-11  LARS  26.8s
+  2026-11-10  LARS  26.7s
+  2026-11-06  LARS  26.6s
+  2026-11-08  LARS  27.1s
+  2026-11-14  LARS  26.6s
+  2026-11-12  LARS  26.8s
+  2026-11-16  LARS  26.7s
+  2026-11-13  LARS  26.9s
+  2026-11-20  LARS  26.9s
+  2026-11-18  LARS  27.2s
+  2026-11-19  LARS  27.0s
+  2026-11-15  LARS  27.3s
+  2026-11-17  LARS  27.0s
+  2026-11-21  LARS  27.4s
+  2026-11-23  LARS  27.8s
+  2026-11-25  LARS  27.3s
+  2026-11-22  LARS  27.5s
+  2026-11-28  LARS  27.4s
+  2026-11-27  LARS  27.7s
+  2026-11-29  LARS  27.8s
+  2026-11-26  LARS  27.3s
+  2026-11-24  LARS  27.7s
+  2026-12-02  LARS  18.0s
+  2026-11-30  LARS  18.4s
+  2026-12-01  LARS  18.2s
+56 {'X_shape': [391, 1092], 'n_days': 39, 'wall_s': 126.8, 'cpu_s_per_day_median': 26.68, 'median_nonzero_coef': 24.0}
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+  2026-10-27  LARS  42.8s
+  2026-10-30  LARS  42.8s
+  2026-10-25  LARS  43.1s
+  clipped 42 LEAR forecasts (window 112, 2026-10-25)
+  2026-10-31  LARS  43.0s
+  2026-10-28  LARS  43.2s
+  2026-10-26  LARS  43.3s
+  2026-10-29  LARS  43.3s
+  2026-11-02  LARS  43.2s
+  2026-11-01  LARS  43.7s
+  2026-11-03  LARS  42.8s
+  2026-11-05  LARS  43.0s
+  2026-11-08  LARS  43.0s
+  2026-11-09  LARS  43.2s
+  2026-11-06  LARS  43.2s
+  2026-11-04  LARS  43.2s
+  2026-11-07  LARS  43.6s
+  2026-11-11  LARS  44.3s
+  2026-11-10  LARS  44.2s
+  2026-11-12  LARS  43.1s
+  2026-11-14  LARS  43.1s
+  2026-11-17  LARS  43.4s
+  2026-11-18  LARS  43.2s
+  2026-11-15  LARS  43.2s
+  2026-11-13  LARS  43.7s
+  2026-11-16  LARS  43.5s
+  2026-11-20  LARS  43.3s
+  2026-11-19  LARS  43.5s
+  2026-11-21  LARS  44.3s
+  2026-11-23  LARS  44.4s
+  2026-11-27  LARS  44.1s
+  2026-11-26  LARS  44.5s
+  2026-11-24  LARS  44.8s
+  2026-11-25  LARS  44.4s
+  2026-11-22  LARS  44.6s
+  2026-11-29  LARS  44.5s
+  2026-11-28  LARS  44.0s
+  2026-11-30  LARS  28.1s
+  2026-12-02  LARS  28.1s
+  2026-12-01  LARS  27.9s
+112 {'X_shape': [391, 1092], 'n_days': 39, 'wall_s': 204.6, 'cpu_s_per_day_median': 43.26, 'median_nonzero_coef': 28.0}
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+/Users/tejachilakala/PycharmProjects/Operational-Forecasting-Pipeline-for-Day-Ahead-Electricity-Prices/.venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+  2026-10-28  LARS  273.9s
+  2026-10-29  LARS  275.1s
+  2026-10-30  LARS  275.6s
+  2026-11-02  LARS  275.9s
+  2026-11-01  LARS  275.9s
+  2026-10-27  LARS  276.6s
+  2026-10-31  LARS  276.8s
+  2026-10-26  LARS  277.4s
+  2026-10-25  LARS  279.1s
+  2026-11-07  LARS  282.2s
+  2026-11-06  LARS  283.6s
+  2026-11-05  LARS  282.7s
+  2026-11-04  LARS  282.7s
+  2026-11-10  LARS  284.4s
+  2026-11-08  LARS  286.1s
+  2026-11-11  LARS  287.0s
+  2026-11-09  LARS  286.2s
+  2026-11-03  LARS  286.6s
+  2026-11-16  LARS  281.0s
+  2026-11-15  LARS  280.9s
+  2026-11-14  LARS  282.9s
+  2026-11-13  LARS  282.1s
+  2026-11-17  LARS  281.0s
+  2026-11-19  LARS  282.9s
+  2026-11-18  LARS  283.2s
+  2026-11-20  LARS  283.6s
+  2026-11-12  LARS  285.5s
+  2026-11-25  LARS  288.1s
+  2026-11-24  LARS  288.6s
+  2026-11-22  LARS  286.6s
+  2026-11-23  LARS  287.6s
+  2026-11-26  LARS  287.7s
+  2026-11-28  LARS  287.9s
+  2026-11-29  LARS  287.3s
+  2026-11-27  LARS  288.2s
+  2026-11-21  LARS  285.4s
+  2026-12-02  LARS  137.4s
+  2026-12-01  LARS  138.5s
+  2026-11-30  LARS  137.9s
+364 {'X_shape': [391, 1092], 'n_days': 39, 'wall_s': 1276.6, 'cpu_s_per_day_median': 282.89, 'median_nonzero_coef': 54.0}
+VALIDATION SUMMARY {"days": ["2026-08-04", "2026-08-31"], "lear_d56": {"n_days": 0, "MAE": NaN, "RMSE": NaN}, "lear_d112": {"n_days": 0, "MAE": NaN, "RMSE": NaN}, "lear_d364": {"n_days": 0, "MAE": NaN, "RMSE": NaN}}

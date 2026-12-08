@@ -1,0 +1,44 @@
+{
+ "cutoff": "D-1_10",
+ "days": [
+  "2026-09-01",
+  "2026-12-02"
+ ],
+ "week_load": true,
+ "gas": true,
+ "dwind": true,
+ "members": {
+  "56": {
+   "X_shape": [
+    391,
+    1284
+   ],
+   "n_days": 93,
+   "wall_s": 1279.8,
+   "cpu_s_per_day_median": 52.17,
+   "median_nonzero_coef": 18.0
+  },
+  "112": {
+   "X_shape": [
+    391,
+    1284
+   ],
+   "n_days": 93,
+   "wall_s": 2147.9,
+   "cpu_s_per_day_median": 89.94,
+   "median_nonzero_coef": 29.0
+  },
+  "364": {
+   "X_shape": [
+    391,
+    1284
+   ],
+   "n_days": 93,
+   "wall_s": 9937.7,
+   "cpu_s_per_day_median": 427.34,
+   "median_nonzero_coef": 59.0
+  }
+ },
+ "feature_commit": "41c5aadb869a6d89f68f8481e8b43c9febb99e14",
+ "sqra_days": 33
+}

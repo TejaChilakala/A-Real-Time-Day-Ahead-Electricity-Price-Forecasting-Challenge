@@ -59,6 +59,7 @@ import pandas as pd  # noqa: E402
 
 from pipeline.features import build as fb  # noqa: E402
 from pipeline.features import exaa as fx  # noqa: E402
+from pipeline.features import icon_d1  # noqa: E402  (registers D-1_07/08/09)
 from pipeline.lear import cutoff_backtest as cb  # noqa: E402
 from pipeline.operational import prefit as pf  # noqa: E402
 
@@ -66,6 +67,11 @@ REPO = Path(__file__).resolve().parents[2]
 LIVE = REPO / "results" / "live"
 BERLIN = ZoneInfo("Europe/Berlin")
 CUTOFF_TIME = (12, 0)
+
+
+def cutoff_time(cutoff: str) -> tuple[int, int]:
+    """Submission deadline (Berlin) on the run day: 12:00 for D-3/D-2, the cut-off clock for D-1 (07/08/09)."""
+    return (icon_d1.D1[cutoff].clock, 0) if icon_d1.is_d1(cutoff) else CUTOFF_TIME
 # No submission buffer (decision 04.12.2026): submit until the cut-off itself. The 10-min availability rule
 # (02.12.) concerns when input data were published, not when the forecast is uploaded.
 MODELS = ("sqra", "nn", "ensemble")
@@ -165,6 +171,75 @@ def fetch(run: pd.Timestamp, log: Log, cutoff: str = "D-3") -> None:
         log.flags.append("gas fetch failed (features fall back to the latest earlier gas day, max. 3 days)")
 
 
+def fetch_d1(run: pd.Timestamp, log: Log, cutoff: str, prefit: bool = False) -> None:
+    """D-1: SDAC prices, gas, ICON-D2 03/06 UTC runs of R and R-1 from DWD Open Data (R-1: training row of R and
+    the previous-day weather of dwind), and the week-ahead load for D-1_08/09 (E2)."""
+    r = run.strftime("%Y-%m-%d")
+    rc = _py("fetch_entsoe_prices.py", "--only", "sdac", "--start",
+             (run - pd.Timedelta(days=10)).strftime("%Y-%m-%d"), "--end", r)
+    log.step("fetch prices", returncode=rc)
+    if rc:
+        log.flags.append("price fetch failed")
+    rc = _py("fetch_icon_d2_dwd.py", "--day", r, "--hours", "03,06", "--catch-up")
+    log.step("fetch ICON-D2 (DWD)", returncode=rc, fetched_at=datetime.now(BERLIN).isoformat(timespec="seconds"))
+    c1 = icon_d1.D1[cutoff]
+    if c1.day_load:  # D-1_10/11/12 (08.12.2026): day-ahead load forecast of R+1 (and the days since the last fetch)
+        rcs = {a: _py("fetch_entsoe_load.py", "--only", f"day_{a}") for a in icon_d1.LOAD_AREAS}
+        icon_d1.day_load_canonical.cache_clear()
+        log.step("fetch day-ahead load", returncodes=rcs, fetched_at=datetime.now(BERLIN).isoformat(timespec="seconds"))
+        if any(rcs.values()):
+            log.flags.append("day-ahead load fetch failed")
+    if c1.maxbex:  # JAO Core MaxBex / net positions up to delivery day R+1 (merged into the CSV)
+        rc = _py("fetch_jao_maxbex.py", "--start", (run - pd.Timedelta(days=10)).strftime("%Y-%m-%d"),
+                 "--end", (run + pd.Timedelta(days=1)).strftime("%Y-%m-%d"), "--merge")
+        icon_d1.maxbex_canonical.cache_clear()
+        log.step("fetch MaxBex", returncode=rc, fetched_at=datetime.now(BERLIN).isoformat(timespec="seconds"))
+        if rc:
+            log.flags.append("MaxBex fetch failed")
+    if c1.exaa_d:  # EXAA of R+1 (auction 10:15 on R)
+        fetch_exaa(run, log)
+    if cutoff in icon_d1.WEEK_LOAD:
+        rc = _py("fetch_entsoe_load.py", "--only", "week_DE_LU")
+        log.step("fetch week load", returncode=rc)
+        if rc:
+            log.flags.append("week load fetch failed")
+    rc3 = _py("fetch_the_gas.py")
+    rc4 = _py("fetch_the_gas.py", "--log-preliminary")
+    log.step("fetch gas", rc_final=rc3, rc_preliminary=rc4)
+    if rc3 or rc4:
+        log.flags.append("gas fetch failed (features fall back to the latest earlier gas day, max. 3 days)")
+
+
+def fill_previous_day(frame_live: pd.DataFrame, frame: pd.DataFrame, target: pd.Timestamp, log: Log) -> pd.DataFrame:
+    """dwind needs the weather of delivery day target-1 in the live table. If the cut-off run of the previous day
+    is missing there (e.g. DWD fetch outage, DWD keeps runs ~24 h), take that day's row from the training table
+    (its 06/03 UTC run of target-2, public long before today's cut-off). Flagged; live runs only (08.12.2026)."""
+    prev = target - pd.Timedelta(days=1)
+    days_live = pd.DatetimeIndex(frame_live.index.get_level_values(0))
+    days_train = pd.DatetimeIndex(frame.index.get_level_values(0))
+    if (days_live == prev).any() or not (days_train == prev).any():
+        return frame_live
+    rows = frame[days_train == prev].copy()
+    rows["cutoff"] = frame_live["cutoff"].iloc[0]
+    log.flags.append(f"previous-day weather for dwind ({prev.date()}) from the training run "
+                     f"{rows['weather_run'].iloc[0]} (cut-off run missing)")
+    return pd.concat([frame_live, rows[frame_live.columns]]).sort_index()
+
+
+def check_inputs_d1(run: pd.Timestamp, cutoff: str, frame_live: pd.DataFrame, target: pd.Timestamp,
+                    log: Log) -> None:
+    """The live table must hold the target with weather of run day R: the cut-off's run, or (fallback) the next
+    older run, which is flagged."""
+    want = f"{run:%Y%m%d}_{icon_d1.live_hour(cutoff, run)}"
+    rows = frame_live[pd.DatetimeIndex(frame_live.index.get_level_values(0)) == target]
+    if rows.empty:
+        raise SystemExit(f"ICON-D2 run of {run.date()} missing or incomplete (wanted {want}); no fallback; stop.")
+    used = str(rows["weather_run"].iloc[0])
+    if used != want:
+        log.flags.append(f"ICON-D2 run {want} missing: fallback to the older run {used}")
+    log.step("inputs ok", weather_run=used)
+
+
 def check_inputs(run: pd.Timestamp, log: Log) -> None:
     oper = fb.ifs_run_dir(run) / "manifest.json"
     ens = fb.ens_run_file(run)
@@ -177,7 +252,8 @@ def check_inputs(run: pd.Timestamp, log: Log) -> None:
 # Backtest run whose LEAR forecasts feed the live SQRA calibration. It must use the same LEAR design as the
 # live model (04.12.2026: v2 = 991 columns + gas, LEAR_GAS = True); v1 in the main folder has no gas.
 # D-2 v3 (04.12.2026): v2 + EXAA + dwind (cb.LEAR_DWIND); D-2 v2 (without dwind) is kept for reference.
-LEAR_BACKTEST_TAG = {"D-3": "v2", "D-2": "v3"}
+# D-1 (07.12.2026): backtest 01.09.-06.12. in results/cutoff_backtest/<cutoff> (scripts/analysis/run_d1_backtests.sh).
+LEAR_BACKTEST_TAG = {"D-3": "v2", "D-2": "v3", **{c: "" for c in icon_d1.D1}}
 
 
 def lear_backtest_dir(cutoff: str) -> Path:
@@ -187,6 +263,8 @@ def lear_backtest_dir(cutoff: str) -> Path:
         raise SystemExit(f"LEAR backtest {d} gas={meta.get('gas')} differs from live LEAR_GAS={cb.LEAR_GAS}; stop.")
     if bool(meta.get("dwind", False)) != (cutoff in cb.LEAR_DWIND):
         raise SystemExit(f"LEAR backtest {d} dwind={meta.get('dwind')} differs from live LEAR_DWIND; stop.")
+    if bool(meta.get("week_load", False)) != (cutoff in icon_d1.WEEK_LOAD):
+        raise SystemExit(f"LEAR backtest {d} week_load={meta.get('week_load')} differs from live; stop.")
     return d
 
 
@@ -209,10 +287,10 @@ def _lear_job(args):
     at tiny alpha) are counted instead of printed, so the VM log stays readable (decision 04.12.2026)."""
     import warnings
     from sklearn.exceptions import ConvergenceWarning
-    X, Y, days, w, lead = args
+    X, Y, days, w, lead, *rest = args  # rest: X_live (D-1 run mix)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always", ConvergenceWarning)
-        fc, *_ = cb._run_chunk((X, Y, days, w, lead))
+        fc, *_ = cb._run_chunk((X, Y, days, w, lead, *rest))
     n = sum(issubclass(c.category, ConvergenceWarning) for c in caught)
     for c in caught:  # anything else is shown as usual
         if not issubclass(c.category, ConvergenceWarning):
@@ -223,9 +301,10 @@ def _lear_job(args):
 LEAR_WARNINGS = {"n": 0}
 
 
-def run_lear_days(X, Y, days: list, lead: int, jobs: int) -> dict[int, pd.DataFrame]:
-    """LEAR for the given days and all windows; jobs spread over (window, day) pairs."""
-    tasks = [(X, Y, [d], w, lead) for w in cb.MEMBERS for d in days]
+def run_lear_days(X, Y, days: list, lead: int, jobs: int, X_live=None) -> dict[int, pd.DataFrame]:
+    """LEAR for the given days and all windows; jobs spread over (window, day) pairs.
+    X_live (D-1): forecast-day rows from the cut-off's own weather run, as in the backtest."""
+    tasks = [(X, Y, [d], w, lead, *([X_live] if X_live is not None else [])) for w in cb.MEMBERS for d in days]
     res: dict[int, list] = {w: [] for w in cb.MEMBERS}
     with ProcessPoolExecutor(max(1, min(jobs, len(tasks)))) as ex:
         for w, fc, n in ex.map(_lear_job, tasks):
@@ -258,15 +337,19 @@ def fetch_training(run: pd.Timestamp, log: Log, cutoff: str = "D-3") -> None:
         log.flags.append("prefit fetch failed")
 
 
-def nn_frame(cutoff: str, frame: pd.DataFrame, kind: str, target: pd.Timestamp | None = None):
+def nn_frame(cutoff: str, frame: pd.DataFrame, kind: str, target: pd.Timestamp | None = None,
+             frame_live: pd.DataFrame | None = None):
+    """Training frame, columns, config, config source and the frame holding the target row (D-1: live table)."""
     from pipeline.nn import live as nn_live
     from pipeline.nn.features import apply_config, compact_frame
     cfg, source = nn_live.tuned_config(cutoff, kind)
     cfg = nn_live.without_exaa(cfg, frame)  # EXAA fallback: level='exaa' -> 'd'
-    compact = compact_frame(cutoff, frame=frame)
-    cfg = nn_live.without_dwind(cfg, compact, target)  # dwind fallback (only with a target, not in the night prefit)
+    compact = compact_frame(cutoff)
+    compact_live = compact_frame(cutoff, frame=frame_live) if frame_live is not None else compact
+    cfg = nn_live.without_dwind(cfg, compact_live, target)  # dwind fallback (only with a target, not in the prefit)
     f, cols = apply_config(compact, cfg)
-    return f, cols, cfg, source
+    f_live = apply_config(compact_live, cfg)[0] if frame_live is not None else f
+    return f, cols, cfg, source, f_live
 
 
 def prefit_models(cutoff: str, frame: pd.DataFrame, X, Y, target: pd.Timestamp, lead: int, jobs: int,
@@ -282,7 +365,7 @@ def prefit_models(cutoff: str, frame: pd.DataFrame, X, Y, target: pd.Timestamp, 
     log.step("prefit LEAR", windows=list(cb.MEMBERS), seconds=round(time.perf_counter() - t0, 1))
     for kind in ("point", "quantile"):
         t0 = time.perf_counter()
-        f, cols, cfg, source = nn_frame(cutoff, frame, kind)
+        f, cols, cfg, source, _ = nn_frame(cutoff, frame, kind)
         b = pf.fit_nn(f, cols, cfg, target, lead, SEEDS)
         b["config_from"] = source
         pf.save(d / f"nn_{kind}.pkl", b)
@@ -290,19 +373,21 @@ def prefit_models(cutoff: str, frame: pd.DataFrame, X, Y, target: pd.Timestamp, 
                  n_train_rows=b["n_train_rows"])
 
 
-def lear_target(cutoff: str, X, Y, tz_target, lead: int, jobs: int, log: Log) -> dict:
-    """LEAR forecasts of the target day: prefitted bundle if its training rows are unchanged, else fit now."""
+def lear_target(cutoff: str, X, Y, tz_target, lead: int, jobs: int, log: Log, X_live=None) -> dict:
+    """LEAR forecasts of the target day: prefitted bundle if its training rows are unchanged, else fit now.
+    X_live (D-1): the target row comes from the cut-off's own weather run."""
     target = tz_target.tz_localize(None)
+    X_te = (X if X_live is None else X_live).loc[[tz_target]]
     fc, todo = {}, []
     for w in cb.MEMBERS:
         b = pf.load(pf.model_dir(cutoff, target) / f"lear_d{w}.pkl")
         if b is not None and b["fingerprint"] == pf.fingerprint(*pf.lear_train_rows(X, Y, tz_target, w, lead)):
-            fc[w] = pf.predict_lear(b, X.loc[[tz_target]])
+            fc[w] = pf.predict_lear(b, X_te)
         else:
             todo.append(w)
             log.flags.append(f"LEAR {w}: {'no prefit model' if b is None else 'prefit training rows changed'}; fit now")
     if todo:
-        tasks = [(X, Y, [tz_target], w, lead) for w in todo]
+        tasks = [(X, Y, [tz_target], w, lead, *([X_live] if X_live is not None else [])) for w in todo]
         with ProcessPoolExecutor(max(1, min(jobs, len(tasks)))) as ex:
             for w, f_, n in ex.map(_lear_job, tasks):
                 fc[w] = f_
@@ -311,17 +396,18 @@ def lear_target(cutoff: str, X, Y, tz_target, lead: int, jobs: int, log: Log) ->
     return fc
 
 
-def nn_target(cutoff: str, frame: pd.DataFrame, target: pd.Timestamp, lead: int, kind: str, log: Log):
+def nn_target(cutoff: str, frame: pd.DataFrame, target: pd.Timestamp, lead: int, kind: str, log: Log,
+              frame_live: pd.DataFrame | None = None):
     """NN forecast of the target day: prefitted seeds if their training rows are unchanged, else fit now."""
     from pipeline.nn import live as nn_live
     b = pf.load(pf.model_dir(cutoff, target) / f"nn_{kind}.pkl")
     if b is not None:
-        f, cols, cfg, source = nn_frame(cutoff, frame, kind, target)
+        f, cols, cfg, source, f_live = nn_frame(cutoff, frame, kind, target, frame_live)
         X, y, _ = pf.nn_train_rows(f, cols, target, lead)
         if b["cols"] == cols and b["cfg"] == cfg.as_dict() and b["fingerprint"] == pf.fingerprint(X.assign(_y=y)):
-            if (pd.DatetimeIndex(f.index.get_level_values(0)) == target).sum() == 0:
+            if (pd.DatetimeIndex(f_live.index.get_level_values(0)) == target).sum() == 0:
                 raise ValueError(f"NN: target {target.date()} has incomplete compact features")
-            mean, seeds = pf.predict_nn(b, f, target)
+            mean, seeds = pf.predict_nn(b, f_live, target)
             col = "y_pred" if kind == "point" else "q0.500"
             return mean, {"source": "prefit", "config_from": source, "best_epochs": b["best_epochs"],
                           "n_train_rows": b["n_train_rows"],
@@ -331,7 +417,7 @@ def nn_target(cutoff: str, frame: pd.DataFrame, target: pd.Timestamp, lead: int,
         log.flags.append(f"NN {kind}: prefit model does not match (config or training rows); fit now")
     else:
         log.flags.append(f"NN {kind}: no prefit model; fit now")
-    q, info = nn_live.forecast(cutoff, frame, target, lead, kind=kind)
+    q, info = nn_live.forecast(cutoff, frame, target, lead, kind=kind, frame_live=frame_live)
     return q, {"source": "fitted now", **info}
 
 
@@ -394,12 +480,27 @@ def main(argv=None) -> None:
     log = Log()
     log.step("start", cutoff=a.cutoff, run_date=str(run.date()), target=str(target.date()), jobs=a.jobs)
 
+    d1 = icon_d1.is_d1(a.cutoff)
+    wl = a.cutoff in icon_d1.WEEK_LOAD  # LEAR week-load columns (D-1_08/09), as in the backtest
     if not a.skip_fetch:
-        (fetch_training if a.prefit else fetch)(run, log, a.cutoff)
-    if not a.prefit:
-        check_inputs(run, log)
-    frame = fx.build(a.cutoff, log=lambda *_: None)
-    fx.write_cache(a.cutoff, frame)
+        if d1:
+            fetch_d1(run, log, a.cutoff, a.prefit)
+        else:
+            (fetch_training if a.prefit else fetch)(run, log, a.cutoff)
+    frame_live = None
+    if d1:  # run mix (E1): training table from 06 UTC runs, target row from the cut-off's own run
+        frame = icon_d1.build(a.cutoff, "train", log=lambda *_: None)
+        icon_d1.write_cache(a.cutoff, frame, live=False)
+        frame_live = icon_d1.build(a.cutoff, "live", log=lambda *_: None)
+        frame_live = fill_previous_day(frame_live, frame, target, log)
+        icon_d1.write_cache(a.cutoff, frame_live, live=True)
+        if not (a.prefit or a.lear_days or a.backfill_only):
+            check_inputs_d1(run, a.cutoff, frame_live, target, log)
+    else:
+        if not a.prefit:
+            check_inputs(run, log)
+        frame = fx.build(a.cutoff, log=lambda *_: None)
+        fx.write_cache(a.cutoff, frame)
     log.step("features", n_days=int(frame.index.get_level_values(0).nunique()))
     # EXAA fallback (D-2, decision 04.12.2026): EXAA of D-1 missing for the target -> NN only, without EXAA.
     exaa_cols = [c for c in frame.columns if c.startswith("exaa_lag")]
@@ -415,25 +516,32 @@ def main(argv=None) -> None:
 
     if a.lear_days:
         days = [pd.Timestamp(x) for x in a.lear_days.split(",")]
-        X, Y = cb.daily_matrix(a.cutoff, keep_days=days)
-        ok = [d.tz_localize(cb.TZ) for d in days if d.tz_localize(cb.TZ) in X.index]
+        X, Y = cb.daily_matrix(a.cutoff, wl, keep_days=days)
+        X_live = cb.daily_matrix(a.cutoff, wl, keep_days=days, live=True)[0] if d1 else None
+        ok = [d.tz_localize(cb.TZ) for d in days if d.tz_localize(cb.TZ) in X.index
+              and (X_live is None or d.tz_localize(cb.TZ) in X_live.index)]
         if len(ok) < len(days):
             log.flags.append(f"lear-days without complete features: {len(days) - len(ok)}")
-        append_live(a.cutoff, run_lear_days(X, Y, ok, lead, a.jobs))
+        append_live(a.cutoff, run_lear_days(X, Y, ok, lead, a.jobs, X_live))
         log.step("lear-days done", days=[str(d.date()) for d in ok], sklearn_convergence_warnings=LEAR_WARNINGS["n"])
         print("FLAGS:", log.flags or "none")
         return
 
     if a.prefit:
-        X, Y = cb.daily_matrix(a.cutoff)
+        X, Y = cb.daily_matrix(a.cutoff, wl)
+        X_live = cb.daily_matrix(a.cutoff, wl, live=True)[0] if d1 else None
         calib = pd.date_range(run - pd.Timedelta(days=cb.SQRA_DAYS - 1), run, freq="D")
-        hist = lear_history(a.cutoff)
-        missing = [d for d in calib if any(d not in h.index.get_level_values(0) for h in hist.values())]
-        missing = [d.tz_localize(cb.TZ) for d in missing if d.tz_localize(cb.TZ) in X.index]
-        log.step("history", calib_days=len(calib), missing=len(missing))
-        if missing:
-            append_live(a.cutoff, run_lear_days(X, Y, missing, lead, a.jobs))
-            log.step("backfill done", days=len(missing), sklearn_convergence_warnings=LEAR_WARNINGS["n"])
+        if (cb.OUT / a.cutoff / LEAR_BACKTEST_TAG.get(a.cutoff, "v2") / "meta.json").exists():
+            hist = lear_history(a.cutoff)
+            missing = [d for d in calib if any(d not in h.index.get_level_values(0) for h in hist.values())]
+            missing = [d.tz_localize(cb.TZ) for d in missing if d.tz_localize(cb.TZ) in X.index
+                       and (X_live is None or d.tz_localize(cb.TZ) in X_live.index)]
+            log.step("history", calib_days=len(calib), missing=len(missing))
+            if missing:
+                append_live(a.cutoff, run_lear_days(X, Y, missing, lead, a.jobs, X_live))
+                log.step("backfill done", days=len(missing), sklearn_convergence_warnings=LEAR_WARNINGS["n"])
+        else:
+            log.flags.append("no LEAR backtest for the SQRA calibration: history backfill skipped")
         prefit_models(a.cutoff, frame, X, Y, target, lead, a.jobs, log)
         (out / "prefit_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1,
                                                         default=str))
@@ -454,14 +562,21 @@ def main(argv=None) -> None:
         selected = [m for m in selected if m == "nn"]
         log.step("EXAA fallback", models=selected)
     else:
-        X, Y = cb.daily_matrix(a.cutoff, keep_days=[target])
-        if tz_target not in X.index:
+        X, Y = cb.daily_matrix(a.cutoff, wl, keep_days=[target])
+        X_live = cb.daily_matrix(a.cutoff, wl, keep_days=[target], live=True)[0] if d1 else None
+        X_te = X if X_live is None else X_live
+        if tz_target not in X_te.index:
             raise SystemExit(f"Target {target.date()} has incomplete features (price lags or weather); stop.")
-        if not np.isfinite(X.loc[tz_target].to_numpy(float)).all():
+        if not np.isfinite(X_te.loc[tz_target].to_numpy(float)).all():
             raise SystemExit("Target feature row contains NaN; stop.")
 
     # LEAR/SQRA is only needed for the sqra and ensemble accounts; NN-only runs skip it (minutes vs. ~1 h).
     need_lear = bool({"sqra", "ensemble"} & set(selected))
+    bt_meta = cb.OUT / a.cutoff / LEAR_BACKTEST_TAG.get(a.cutoff, "v2") / "meta.json"
+    if need_lear and not bt_meta.exists():  # e.g. a new cut-off whose LEAR backtest (SQRA calibration) is not done
+        log.flags.append(f"no LEAR backtest {bt_meta.parent} for the SQRA calibration: NN only")
+        selected = [m for m in selected if m == "nn"]
+        need_lear = False
     q = None
     if not need_lear:
         log.step("LEAR/SQRA skipped", models=selected)
@@ -470,16 +585,17 @@ def main(argv=None) -> None:
         calib = pd.date_range(run - pd.Timedelta(days=cb.SQRA_DAYS - 1), run, freq="D")
         hist = lear_history(a.cutoff)
         missing = [d for d in calib if any(d not in h.index.get_level_values(0) for h in hist.values())]
-        missing = [d.tz_localize(cb.TZ) for d in missing if d.tz_localize(cb.TZ) in X.index]
+        missing = [d.tz_localize(cb.TZ) for d in missing if d.tz_localize(cb.TZ) in X.index
+                   and (X_live is None or d.tz_localize(cb.TZ) in X_live.index)]
         log.step("history", calib_days=len(calib), missing=len(missing))
         if missing:
-            append_live(a.cutoff, run_lear_days(X, Y, missing, lead, a.jobs))
+            append_live(a.cutoff, run_lear_days(X, Y, missing, lead, a.jobs, X_live))
             log.step("backfill done", days=len(missing), sklearn_convergence_warnings=LEAR_WARNINGS["n"])
         if a.backfill_only:
             (out / "run_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1))
             return
 
-        fc = lear_target(a.cutoff, X, Y, tz_target, lead, a.jobs, log)
+        fc = lear_target(a.cutoff, X, Y, tz_target, lead, a.jobs, log, X_live)
         append_live(a.cutoff, fc)
         log.step("LEAR target", windows=sorted(fc), sklearn_convergence_warnings=LEAR_WARNINGS["n"])
 
@@ -505,7 +621,7 @@ def main(argv=None) -> None:
     forecasts = {"sqra": q} if q is not None else {}
     points = dict(forecasts)  # point payload reads column q0.500
     try:
-        pn, info = nn_target(a.cutoff, frame, target, lead, "point", log)
+        pn, info = nn_target(a.cutoff, frame, target, lead, "point", log, frame_live)
         pn = pn.loc[[target]]
         pn.to_csv(out / "nn_point_forecast.csv")
         points["nn"] = pn.rename(columns={"y_pred": "q0.500"})
@@ -514,7 +630,7 @@ def main(argv=None) -> None:
         log.flags.append(f"NN point: {type(exc).__name__}: {exc}")
         log.step("NN point failed", error=str(exc)[:300])
     try:
-        qn, info = nn_target(a.cutoff, frame, target, lead, "quantile", log)
+        qn, info = nn_target(a.cutoff, frame, target, lead, "quantile", log, frame_live)
         qn = qn.loc[[target]]
         qn.to_csv(out / "nn_forecast.csv")
         forecasts["nn"] = qn
@@ -530,7 +646,7 @@ def main(argv=None) -> None:
         log.flags.append(f"NN: {type(exc).__name__}: {exc}")
         log.step("NN failed", error=str(exc)[:300])
 
-    deadline = datetime(run.year, run.month, run.day, *CUTOFF_TIME, tzinfo=BERLIN)
+    deadline = datetime(run.year, run.month, run.day, *cutoff_time(a.cutoff), tzinfo=BERLIN)
     late = datetime.now(BERLIN) >= deadline
     if late:
         log.flags.append("after cut-off")
