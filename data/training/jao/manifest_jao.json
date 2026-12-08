@@ -23,9 +23,9 @@
   },
   "live_update": {
     "source": "JAO Publication Tool, Core FB DA (https://publicationtool.jao.eu/core/api/data/)",
-    "start": "2026-12-05",
+    "start": "2026-11-28",
     "end": "2026-12-09",
-    "retrieved_at": "2026-12-08T09:33:54+00:00",
+    "retrieved_at": "2026-12-08T10:27:09+00:00",
     "series": {
       "maxbex": {
         "file": "maxbex_core.csv",
