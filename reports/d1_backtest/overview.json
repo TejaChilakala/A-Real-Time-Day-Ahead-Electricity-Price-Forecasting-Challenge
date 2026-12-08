@@ -93,6 +93,10 @@
      "RMSE_daily_mean": 32.0,
      "bias_true_minus_pred": -1.468
     },
+    "lear_mean3": {
+     "RMSE_daily_mean": 31.381,
+     "bias_true_minus_pred": 1.458
+    },
     "lear_mean2": {
      "RMSE_daily_mean": 34.613,
      "bias_true_minus_pred": -0.586
@@ -308,15 +312,39 @@
      "RMSE_daily_mean": 31.298,
      "bias_true_minus_pred": -4.079
     },
+    "lear_mean3": {
+     "RMSE_daily_mean": 28.246,
+     "bias_true_minus_pred": -2.599
+    },
     "lear_mean2": {
      "RMSE_daily_mean": 32.055,
      "bias_true_minus_pred": -6.87
+    },
+    "sqra_median": {
+     "RMSE_daily_mean": 27.523,
+     "bias_true_minus_pred": -2.246
+    },
+    "ensemble_point": {
+     "RMSE_daily_mean": 26.442,
+     "bias_true_minus_pred": -3.163
     },
     "nn_quantile": {
      "pinball_mean": 7.798,
      "coverage_50": 0.581,
      "coverage_95": 0.938,
      "width_95": 146.01
+    },
+    "sqra": {
+     "pinball_mean": 6.708,
+     "coverage_50": 0.562,
+     "coverage_95": 0.967,
+     "width_95": 144.72
+    },
+    "ensemble_quantile": {
+     "pinball_mean": 6.501,
+     "coverage_50": 0.624,
+     "coverage_95": 0.98,
+     "width_95": 145.36
     }
    },
    "D-1_12": {
