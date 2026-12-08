@@ -17,7 +17,17 @@
    "wall_s": 1502.5,
    "cpu_s_per_day_median": 62.01,
    "median_nonzero_coef": 18.0
+  },
+  "112": {
+   "X_shape": [
+    391,
+    1380
+   ],
+   "n_days": 93,
+   "wall_s": 2492.7,
+   "cpu_s_per_day_median": 95.93,
+   "median_nonzero_coef": 30.0
   }
  },
- "feature_commit": "fe14f230220b7a49b1ea59c024f997f4ecee4a7e"
+ "feature_commit": "3be9f207e8a44a0eefff49b347a658042cbed508"
 }
