@@ -8,6 +8,8 @@ Stand für Chat und Code; vor einer Aufgabe die passende Seite lesen, neue Entsc
 Diese Datei ist die Kurzfassung für die Code-Arbeit. Designentscheidungen (Hypothesen, Modelle, Merkmale,
 Fairness-Regeln) nie stillschweigend ändern, sondern vorher mit Teja klären.
 
+**Ohne Notion-Zugang (ab 08.12., neuer Rechner/Account):** Export aller Seiten unter `docs/notion/` (Index `docs/notion/README.md`, Papers unter `docs/notion/papers/`). Dann gilt `docs/notion/` als gemeinsamer Stand: vor einer Aufgabe die passende Datei lesen, Entscheidungen und Ergebnisse dort thematisch eintragen (im selben Commit wie der Code), Abbildungen unter `reports/` verlinken. Teja überträgt bei Bedarf zurück nach Notion.
+
 Notion (Seminar Energiewirtschaft):
 - Input-Variablen je Cut-off (Übersicht): https://app.notion.com/p/42579174e0aa813bb310dce874c5b759
 - Datenquellen (Inhalte, Pakete, Taktung, Vorlauf): https://app.notion.com/p/42579174e0aa81f2a3e1e351abfabbf6
