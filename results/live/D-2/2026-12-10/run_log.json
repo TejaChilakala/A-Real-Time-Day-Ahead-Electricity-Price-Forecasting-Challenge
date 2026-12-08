@@ -10,20 +10,20 @@
   },
   {
    "step": "fetch prices",
-   "t_s": 48.9,
+   "t_s": 42.1,
    "returncode": 0
   },
   {
    "step": "fetch EXAA",
-   "t_s": 131.6,
+   "t_s": 81.0,
    "returncode": 0,
-   "fetched_at": "2026-12-08T11:03:20+01:00",
+   "fetched_at": "2026-12-08T11:17:17+01:00",
    "delivery_day": "2026-12-09",
-   "complete": false
+   "complete": true
   },
   {
    "step": "fetch IFS",
-   "t_s": 324.5,
+   "t_s": 83.9,
    "start": "2026-12-08",
    "end": "2026-12-08",
    "rc_oper": 0,
@@ -31,33 +31,133 @@
   },
   {
    "step": "fetch gas",
-   "t_s": 333.0,
+   "t_s": 92.0,
    "rc_final": 0,
    "rc_preliminary": 0
   },
   {
    "step": "inputs ok",
-   "t_s": 333.0,
+   "t_s": 92.0,
    "ifs_run": "2026-12-08"
   },
   {
    "step": "features",
-   "t_s": 336.6,
+   "t_s": 94.5,
    "n_days": 429
   },
   {
    "step": "EXAA check",
-   "t_s": 336.6,
-   "target_complete": false
+   "t_s": 94.5,
+   "target_complete": true
   },
   {
-   "step": "EXAA wait",
-   "t_s": 336.6,
-   "final_attempt": false
+   "step": "history",
+   "t_s": 94.8,
+   "calib_days": 60,
+   "missing": 0
+  },
+  {
+   "step": "LEAR source",
+   "t_s": 237.4,
+   "prefit": [
+    56,
+    112,
+    364
+   ],
+   "fitted_now": []
+  },
+  {
+   "step": "LEAR target",
+   "t_s": 237.5,
+   "windows": [
+    56,
+    112,
+    364
+   ],
+   "sklearn_convergence_warnings": 0
+  },
+  {
+   "step": "SQRA",
+   "t_s": 242.9,
+   "q_mean": 237.97,
+   "width95": 215.48
+  },
+  {
+   "step": "NN point",
+   "t_s": 245.5,
+   "mean": 240.73,
+   "source": "prefit",
+   "config_from": "D-2",
+   "best_epochs": [
+    17,
+    13,
+    22,
+    30,
+    10
+   ],
+   "n_train_rows": 34944,
+   "seed_sd_mean": 11.48
+  },
+  {
+   "step": "NN",
+   "t_s": 246.0,
+   "q_mean": 214.01,
+   "width95": 240.23,
+   "source": "prefit",
+   "config_from": "D-2",
+   "best_epochs": [
+    5,
+    7,
+    8,
+    10,
+    7
+   ],
+   "n_train_rows": 34944,
+   "seed_sd_mean": 9.87
+  },
+  {
+   "step": "payloads",
+   "t_s": 246.7,
+   "deadline_point": "2026-12-08 12:00:00+01:00",
+   "deadline_quantile": "2026-12-08 12:00:00+01:00",
+   "quantiles": [
+    0.025,
+    0.25,
+    0.5,
+    0.75,
+    0.975
+   ]
+  },
+  {
+   "step": "submitted ensemble point",
+   "t_s": 246.9,
+   "response": "{'submission_id': 242791, 'submission_ids': [242791], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-08T10:20:0"
+  },
+  {
+   "step": "submitted ensemble quantile",
+   "t_s": 247.1,
+   "response": "{'submission_id': 242792, 'submission_ids': [242792], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-08T10:20:0"
+  },
+  {
+   "step": "submitted sqra point",
+   "t_s": 247.3,
+   "response": "{'submission_id': 242793, 'submission_ids': [242793], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-08T10:20:0"
+  },
+  {
+   "step": "submitted sqra quantile",
+   "t_s": 247.5,
+   "response": "{'submission_id': 242794, 'submission_ids': [242794], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-08T10:20:0"
+  },
+  {
+   "step": "submitted nn point",
+   "t_s": 247.6,
+   "response": "{'submission_id': 242795, 'submission_ids': [242795], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-08T10:20:0"
+  },
+  {
+   "step": "submitted nn quantile",
+   "t_s": 247.8,
+   "response": "{'submission_id': 242796, 'submission_ids': [242796], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-08T10:20:0"
   }
  ],
- "flags": [
-  "EXAA of 2026-12-09 missing: fallback NN without EXAA, no SQRA/ensemble",
-  "EXAA missing at the main run: nothing submitted, waiting for the retry"
- ]
+ "flags": []
 }
