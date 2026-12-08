@@ -1,0 +1,61 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261208020023
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-2 -Submit
+Process ID: 3020
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-08 11:00, cutoff D-2, submit=True, prefit=False, jobs=2
+code version 20e85a78
+
+        # at this point we already checked that `path` is a path-like
+        filesystem, path = _resolve_filesystem_and_path(path, filesystem)
+
+        # ensure that the path is normalized before passing to dataset discovery
+        path = filesystem.normalize_path(path)
+
+        # retrieve the file descriptor
+        file_info = filesystem.get_file_info(path)
+
+        # depending on the path type either return with a recursive
+        # directory selector or as a list containing a single file
+        if file_info.type == FileType.Directory:
+            paths_or_selector = FileSelector(path, recursive=True)
+        elif file_info.type == FileType.File:
+            paths_or_selector = [path]
+        else:
+>           raise FileNotFoundError(path)
+E           FileNotFoundError: C:/Users/ukgmb/Documents/dayahead/data/features/features_D-1_12_live.parquet
+
+.venv\Lib\site-packages\pyarrow\dataset.py:437: FileNotFoundError
+=============================================== short test summary info ===============================================
+FAILED tests/test_features_icon_d1.py::test_late_feature_columns_nested - FileNotFoundError: C:/Users/ukgmb/Documents/da
+yahead/data/features/features_D-1_10_live.parquet
+FAILED tests/test_features_icon_d1.py::test_load_and_maxbex_values_match_raw - FileNotFoundError: C:/Users/ukgmb/Documen
+ts/dayahead/data/features/features_D-1_12_live.parquet
+2 failed, 33 passed in 39.95s
+WARNING: tests failed on 20e85a78; using pipeline/ and scripts/ of tag live-ok
+
+
+[  336.6s] features {'n_days': 429}
+[  336.6s] EXAA check {'target_complete': False}
+[  336.6s] EXAA wait {'final_attempt': False}
+FLAGS: ['EXAA of 2026-12-09 missing: fallback NN without EXAA, no SQRA/ensemble', 'EXAA missing at the main run: nothing subm
+itted, waiting for the retry']
+live_cutoff exit code 0
+
+**********************
+Windows PowerShell transcript end
+End time: 20261208020645
+**********************
