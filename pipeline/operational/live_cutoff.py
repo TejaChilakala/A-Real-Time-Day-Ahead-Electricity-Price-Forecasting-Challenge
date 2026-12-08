@@ -194,6 +194,22 @@ def fetch_d1(run: pd.Timestamp, log: Log, cutoff: str, prefit: bool = False) -> 
         log.flags.append("gas fetch failed (features fall back to the latest earlier gas day, max. 3 days)")
 
 
+def fill_previous_day(frame_live: pd.DataFrame, frame: pd.DataFrame, target: pd.Timestamp, log: Log) -> pd.DataFrame:
+    """dwind needs the weather of delivery day target-1 in the live table. If the cut-off run of the previous day
+    is missing there (e.g. DWD fetch outage, DWD keeps runs ~24 h), take that day's row from the training table
+    (its 06/03 UTC run of target-2, public long before today's cut-off). Flagged; live runs only (08.12.2026)."""
+    prev = target - pd.Timedelta(days=1)
+    days_live = pd.DatetimeIndex(frame_live.index.get_level_values(0))
+    days_train = pd.DatetimeIndex(frame.index.get_level_values(0))
+    if (days_live == prev).any() or not (days_train == prev).any():
+        return frame_live
+    rows = frame[days_train == prev].copy()
+    rows["cutoff"] = frame_live["cutoff"].iloc[0]
+    log.flags.append(f"previous-day weather for dwind ({prev.date()}) from the training run "
+                     f"{rows['weather_run'].iloc[0]} (cut-off run missing)")
+    return pd.concat([frame_live, rows[frame_live.columns]]).sort_index()
+
+
 def check_inputs_d1(run: pd.Timestamp, cutoff: str, frame_live: pd.DataFrame, target: pd.Timestamp,
                     log: Log) -> None:
     """The live table must hold the target with weather of run day R: the cut-off's run, or (fallback) the next
@@ -460,6 +476,7 @@ def main(argv=None) -> None:
         frame = icon_d1.build(a.cutoff, "train", log=lambda *_: None)
         icon_d1.write_cache(a.cutoff, frame, live=False)
         frame_live = icon_d1.build(a.cutoff, "live", log=lambda *_: None)
+        frame_live = fill_previous_day(frame_live, frame, target, log)
         icon_d1.write_cache(a.cutoff, frame_live, live=True)
         if not (a.prefit or a.lear_days or a.backfill_only):
             check_inputs_d1(run, a.cutoff, frame_live, target, log)
