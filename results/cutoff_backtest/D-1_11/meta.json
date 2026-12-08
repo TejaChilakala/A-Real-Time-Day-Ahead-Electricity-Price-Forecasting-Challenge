@@ -39,5 +39,6 @@
    "median_nonzero_coef": 61.0
   }
  },
- "feature_commit": "8725a03c328acc83c8b4dbb21831934f21e37392"
+ "feature_commit": "8725a03c328acc83c8b4dbb21831934f21e37392",
+ "sqra_days": 33
 }
