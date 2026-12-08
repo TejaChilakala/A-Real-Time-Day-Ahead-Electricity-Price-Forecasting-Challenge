@@ -1,0 +1,61 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261207232003
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\Documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-1_09 -Submit
+Process ID: 13156
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-08 08:20, cutoff D-1_09, submit=True, prefit=False, jobs=2
+code version 15ec1ce
+................................                                                                     [100%]
+32 passed in 39.54s
+  2026-12-07  LARS  874.1s
+[ 1180.6s] backfill done {'days': 2, 'sklearn_convergence_warnings': 42}
+  2026-12-09  LARS  64.4s
+  2026-12-09  LARS  105.1s
+  2026-12-09  LARS  796.0s
+[ 2044.5s] LEAR source {'prefit': [], 'fitted_now': [56, 112, 364]}
+[ 2044.6s] LEAR target {'windows': [56, 112, 364], 'sklearn_convergence_warnings': 96}
+2026-12-09
+[ 2050.1s] SQRA {'q_mean': 228.65, 'width95': 171.74}
+  2026-12-09  93.2s
+[ 2146.2s] NN point {'mean': 196.2, 'source': 'fitted now', 'config_from': 'D-1_09', 'config': {'hidden': (128, 64), 'dropout': 0.1, 'weight_decay': 0.001, 'target'
+: 'level', 'level': 'd', 'trend': False, 'gas': 'level', 'holdout': 'last', 'holdout_days': 28, 'epochs': 30, 'half_life': None, 'conformal': False, 'loss': 'mse',
+'dwind': True, 'bias_shift': True, 'cq_blocks': '', 'cq_asym': False, 'evening': False, 'peak': False, 'amp_scale': False, 'level_shrink': False, 'peak_weight': 0.0
+}, 'seeds': [0, 1, 2, 3, 4], 'fit_s': 93.2, 'best_epochs': [35, 38, 34, 25, 48], 'n_train_rows': 33888, 'seed_sd_mean': 11.65}
+  2026-12-09  13.1s
+[ 2160.0s] NN {'q_mean': 207.05, 'width95': 235.45, 'source': 'fitted now', 'config_from': 'D-1_09', 'config': {'hidden': (128, 64), 'dropout': 0.0, 'weight_decay':
+ 0.001, 'target': 'level', 'level': 'd', 'trend': True, 'gas': 'level', 'holdout': 'last', 'holdout_days': 28, 'epochs': 30, 'half_life': None, 'conformal': True, '
+loss': 'pinball', 'dwind': True, 'bias_shift': False, 'cq_blocks': '', 'cq_asym': False, 'evening': False, 'peak': False, 'amp_scale': False, 'level_shrink': False,
+ 'peak_weight': 0.0}, 'seeds': [0, 1, 2, 3, 4], 'fit_s': 13.1, 'best_epochs': [4, 5, 4, 4, 6], 'n_train_rows': 33888, 'seed_sd_mean': 6.26}
+[ 2160.4s] payloads {'deadline_point': '2026-12-08 12:00:00+01:00', 'deadline_quantile': '2026-12-08 12:00:00+01:00', 'quantiles': [0.025, 0.25, 0.5, 0.75, 0.975]}
+[ 2160.5s] submitted ensemble point {'response': "{'submission_id': 242247, 'submission_ids': [242247], 'status': 'pending', 'message': 'Submission stored and will
+be evaluated once realized prices are available.', 'submitted_at': '2026-12-08T07:56:4"}
+[ 2160.6s] submitted ensemble quantile {'response': "{'submission_id': 242248, 'submission_ids': [242248], 'status': 'pending', 'message': 'Submission stored and wi
+ll be evaluated once realized prices are available.', 'submitted_at': '2026-12-08T07:56:4"}
+[ 2160.7s] submitted sqra point {'response': "{'submission_id': 242249, 'submission_ids': [242249], 'status': 'pending', 'message': 'Submission stored and will be e
+valuated once realized prices are available.', 'submitted_at': '2026-12-08T07:56:4"}
+[ 2160.8s] submitted sqra quantile {'response': "{'submission_id': 242250, 'submission_ids': [242250], 'status': 'pending', 'message': 'Submission stored and will b
+e evaluated once realized prices are available.', 'submitted_at': '2026-12-08T07:56:4"}
+[ 2160.9s] submitted nn point {'response': "{'submission_id': 242251, 'submission_ids': [242251], 'status': 'pending', 'message': 'Submission stored and will be eva
+luated once realized prices are available.', 'submitted_at': '2026-12-08T07:56:4"}
+[ 2161.0s] submitted nn quantile {'response': "{'submission_id': 242252, 'submission_ids': [242252], 'status': 'pending', 'message': 'Submission stored and will be
+evaluated once realized prices are available.', 'submitted_at': '2026-12-08T07:56:4"}
+FLAGS: ['LEAR 56: prefit training rows changed; fit now', 'LEAR 112: prefit training rows changed; fit now', 'LEAR 364: prefit training rows changed; fit now', 'NN
+point: prefit model does not match (config or training rows); fit now', 'NN quantile: prefit model does not match (config or training rows); fit now']
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261207235649
+**********************
