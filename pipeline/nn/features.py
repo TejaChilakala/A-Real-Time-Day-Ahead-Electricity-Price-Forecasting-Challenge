@@ -84,6 +84,11 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
     days = pd.DatetimeIndex(out.index.get_level_values("delivery_date"))
     dm = f["price"].groupby(level="delivery_date").mean()
     dm.index = pd.DatetimeIndex(dm.index)
+    d1 = icon_d1.is_d1(cutoff)
+    if d1:  # D-1 (08.12.2026): price history from the SDAC file, not from table rows (a day without weather
+        sdac = fb.sdac_canonical()  # has no row, which left trend_dm / trend_lag14 of later days NaN)
+        sdac.index = pd.DatetimeIndex(sdac.index)
+        dm = sdac.mean(axis=1, skipna=False).combine_first(dm)
 
     def daymean_lag(k: int) -> np.ndarray:
         return dm.reindex(days - pd.Timedelta(days=k)).to_numpy()
@@ -106,6 +111,10 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
     out["level_workday"] = np.where(work_target, lw, out["level"].to_numpy())
     px = f["price"].copy()
     px.index = pd.MultiIndex.from_arrays([pd.DatetimeIndex(px.index.get_level_values(0)), px.index.get_level_values(1)])
+    if d1:
+        st = sdac.stack()
+        st.index = pd.MultiIndex.from_arrays([st.index.get_level_values(0), st.index.get_level_values(1).astype(int) + 1])
+        px = st.combine_first(px)
     out["trend_lag14"] = px.reindex(pd.MultiIndex.from_arrays([days - pd.Timedelta(days=14),
                                                                out.index.get_level_values(1)])).to_numpy()
     for c in ("gas", "gas_chg7", "gas_rel28"):
