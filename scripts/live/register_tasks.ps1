@@ -8,10 +8,11 @@ Re-run this script after a daylight-saving change in only one of the two zones (
   (decision 04.12.2026: train at night, predict at the cut-off)
 D-2 (04.12.2026): training 02:30, main 11:00, retry 11:15 Berlin, so that D-2 and D-3 never run at the same time
 (each uses 2 of the 4 shared cores; the lock file is per cut-off).
-D-1 (07.12.2026): training 03:00 / 03:30 / 04:00 Berlin (07 / 08 / 09 Uhr), after D-3 and D-2. Main runs after the
-ICON-D2 run is complete at DWD (measured 07.12., winter: 03 UTC at 05:06, 06 UTC at 08:05 Berlin): 07 at 05:20,
-08 at 05:45, 09 at 08:10; retries 06:15, 07:00, 08:35. The 09 Uhr cut-off uses the 03 UTC run in summer, which
-is out long before 08:10, so the same times work all year.
+D-1 (08.12.2026, Teja: as D-3/D-2, train at night, main run one hour before the cut-off, retry 15 min later):
+training 03:00 / 03:30 / 04:00 Berlin (07 / 08 / 09 Uhr), after D-3 and D-2; main 06:00 / 07:00 / 08:20, retry
+06:15 / 07:15 / 08:35. Exception 09 Uhr: in winter it uses the ICON-D2 06 UTC run, complete at DWD at 08:05 Berlin
+(n = 1, 07.12.); a main run at 08:00 would fall back to the 03 UTC run every day (= the 08 Uhr information) and,
+having submitted, skip the retry. 03 UTC is complete at 05:06 (n = 1), well before 06:00.
 
 Usage:  powershell -ExecutionPolicy Bypass -File scripts\live\register_tasks.ps1 [-Cutoff D-2] [-Submit]
 #>
@@ -30,9 +31,9 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit
 $Times = @{
     "D-3" = @(@(2, 0), @(11, 30), @(11, 45));
     "D-2" = @(@(2, 30), @(11, 0), @(11, 15));
-    "D-1_07" = @(@(3, 0), @(5, 20), @(6, 15));
-    "D-1_08" = @(@(3, 30), @(5, 45), @(7, 0));
-    "D-1_09" = @(@(4, 0), @(8, 10), @(8, 35))
+    "D-1_07" = @(@(3, 0), @(6, 0), @(6, 15));
+    "D-1_08" = @(@(3, 30), @(7, 0), @(7, 15));
+    "D-1_09" = @(@(4, 0), @(8, 20), @(8, 35))
 }
 if (-not $Times.ContainsKey($Cutoff)) { Write-Host "no schedule defined for $Cutoff"; exit 1 }
 $T = $Times[$Cutoff]
