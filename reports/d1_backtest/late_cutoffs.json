@@ -243,5 +243,64 @@
    "share_days_better": 0.253
   }
  },
- "variant_level_exaa_D-1_12": {}
+ "variant_level_exaa_D-1_12": {
+  "point": {
+   "base": {
+    "n_days": 91,
+    "RMSE_daily_mean": 21.257,
+    "RMSE_pooled": 25.094,
+    "MAE": 16.655,
+    "bias_true_minus_pred": -0.685
+   },
+   "level_exaa": {
+    "n_days": 91,
+    "RMSE_daily_mean": 20.527,
+    "RMSE_pooled": 24.179,
+    "MAE": 16.097,
+    "bias_true_minus_pred": -1.556
+   },
+   "variant_vs_base": {
+    "n_days": 91,
+    "mean_daily_loss": [
+     21.257,
+     20.527
+    ],
+    "gain_pct": 3.43,
+    "gw_p": 0.5472,
+    "t_p": 0.1765,
+    "share_days_better": 0.505
+   }
+  },
+  "quantile": {
+   "base": {
+    "n_days": 91,
+    "pinball_mean": 4.454,
+    "MAE_median": 14.43,
+    "coverage_50": 0.474,
+    "coverage_95": 0.943,
+    "width_50": 21.25,
+    "width_95": 86.56
+   },
+   "level_exaa": {
+    "n_days": 91,
+    "pinball_mean": 4.463,
+    "MAE_median": 14.52,
+    "coverage_50": 0.467,
+    "coverage_95": 0.939,
+    "width_50": 21.18,
+    "width_95": 84.04
+   },
+   "variant_vs_base": {
+    "n_days": 91,
+    "mean_daily_loss": [
+     4.454,
+     4.463
+    ],
+    "gain_pct": -0.2,
+    "gw_p": 1.0,
+    "t_p": 0.937,
+    "share_days_better": 0.451
+   }
+  }
+ }
 }
