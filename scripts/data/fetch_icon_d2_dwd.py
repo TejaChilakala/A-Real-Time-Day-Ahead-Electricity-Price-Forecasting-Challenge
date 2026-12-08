@@ -31,12 +31,12 @@ import argparse
 import re
 import sys
 import time
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
+import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import extract_lsdf_icon_d2 as ex  # noqa: E402
@@ -45,6 +45,11 @@ BASE = "https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/p"
 STEP_RE = re.compile(r'href="PT(\d{3})H(\d{2})M\.grib2"')
 RADIATION = ("aswdir_s", "aswdifd_s")
 TIMEOUT = 60
+# requests instead of urllib (08.12.2026): on the VM every urllib listing call failed at once (0.0 s, all runs
+# "not-yet"), while the requests-based fetchers (ENTSO-E, IFS, JAO, gas) work there; errors are now printed.
+SESSION = requests.Session()
+SESSION.headers.update({"User-Agent": "kit-seminar-dayahead (python-requests)"})
+LIST_ERRORS: dict = {}
 
 
 def run_url(var: str, day: pd.Timestamp, hour: str) -> str:
@@ -54,8 +59,9 @@ def run_url(var: str, day: pd.Timestamp, hour: str) -> str:
 def _get(url: str, retries: int = 3) -> bytes:
     for attempt in range(retries):
         try:
-            with urllib.request.urlopen(url, timeout=TIMEOUT) as r:
-                return r.read()
+            r = SESSION.get(url, timeout=TIMEOUT)
+            r.raise_for_status()
+            return r.content
         except Exception:  # noqa: BLE001
             if attempt == retries - 1:
                 raise
@@ -67,7 +73,9 @@ def listed_steps(var: str, day: pd.Timestamp, hour: str) -> set[int]:
     """Step minutes listed on the server for one variable and run (empty if the run folder does not exist)."""
     try:
         html = _get(run_url(var, day, hour), retries=2).decode("utf-8", "replace")
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        if not isinstance(exc, requests.HTTPError) or exc.response is None or exc.response.status_code != 404:
+            LIST_ERRORS[var] = f"{type(exc).__name__}: {str(exc)[:300]}"  # 404 = run folder not (yet) there
         return set()
     return {int(h) * 60 + int(m) for h, m in STEP_RE.findall(html)}
 
@@ -96,7 +104,9 @@ def fetch_run(day: str, hour: str, jobs: int = 8, overwrite: bool = False) -> di
         have = dict(zip(kind.variables, pool.map(lambda v: listed_steps(v, day, hour), kind.variables)))
     missing = {v: len(set(want[v]) - have[v]) for v in kind.variables if set(want[v]) - have[v]}
     if missing:
-        rec.update(status="not-yet", problems=f"files missing on server: {missing}")
+        errs = f"; listing errors: {dict(LIST_ERRORS)}" if LIST_ERRORS else ""
+        LIST_ERRORS.clear()
+        rec.update(status="not-yet", problems=f"files missing on server: {missing}{errs}")
         return rec
     jobs_list = [(v, st) for v in kind.variables for st in want[v]]
     urls = [f"{run_url(v, day, hour)}PT{st // 60:03d}H{st % 60:02d}M.grib2" for v, st in jobs_list]
