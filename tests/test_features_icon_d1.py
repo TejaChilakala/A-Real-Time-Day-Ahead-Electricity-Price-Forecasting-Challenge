@@ -103,6 +103,8 @@ def test_late_cutoffs_add_one_information_each():
 
 def test_late_feature_columns_nested():
     """Each later table = previous table + the new columns; shared columns identical on common rows."""
+    if not all((fb.OUT_DIR / f"features_{c}_live.parquet").exists() for c in ("D-1_09", *I.LATE)):
+        pytest.skip("feature caches of D-1_09..12 not built on this machine (e.g. the VM health check)")
     t = {c: I.load_cache(c, check_inputs=False, live=True) for c in ("D-1_09", "D-1_10", "D-1_11", "D-1_12")}
     new = {"D-1_10": {"load_de", "load_nb"},
            "D-1_11": {"maxbex_imp", "maxbex_exp", "netpos_min", "netpos_max"}, "D-1_12": {"exaa_lag0"}}
@@ -118,6 +120,8 @@ def test_late_feature_columns_nested():
 
 def test_load_and_maxbex_values_match_raw():
     """Spot check 15.11.2026: load_de equals the ENTSO-E CSV, MaxBex is the hourly value on all 4 quarter-hours."""
+    if not all((fb.OUT_DIR / f"features_{c}_live.parquet").exists() for c in ("D-1_09", *I.LATE)):
+        pytest.skip("feature caches of D-1_09..12 not built on this machine (e.g. the VM health check)")
     f = I.load_cache("D-1_12", check_inputs=False, live=True)
     day = f.xs(pd.Timestamp("2026-11-15"), level="delivery_date")
     raw = pd.read_csv(fb.DATA / "entsoe" / "load_day_DE_LU.csv")
