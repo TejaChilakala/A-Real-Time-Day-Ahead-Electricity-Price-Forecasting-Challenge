@@ -3,6 +3,8 @@
 One row = one delivery day x canonical MTU. Inputs (D-3: 35, D-2: 37 without and 39 with EXAA):
 - weather of the slot: wind 100 m c5 x 5, offshore N1/N2/N3/O, temperature, radiation c5 x 5
 - price lags of the same MTU (D-3: d-3, d-7; D-2: d-2, d-3, d-7)
+- D-1_10/11/12 (08.12.2026): day-ahead load DE-LU and FR+NL+AT (slot + daily mean), MaxBex import/export DE and
+  min/max net position DE (slot), EXAA of the delivery day (exaa_lag0 + daily mean, D-1_12)
 - D-2 only (decided 03.12.2026): EXAA price of D-1 for the same MTU (exaa_lag1) and its daily mean;
   present only if the feature table has exaa_lag columns (pipeline.features.exaa)
 - daily context: daily mean of each price lag, daily mean wind land (c5 mean) and offshore,
@@ -59,6 +61,15 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
             out[c] = day[c].transform("mean")
     if icon_d1.is_d1(cutoff) and cutoff in icon_d1.WEEK_LOAD:  # D-1_08/09 only (E2); D-3/D-2 NN unchanged
         out["load_week_min"], out["load_week_max"] = f["load_week_min"], f["load_week_max"]
+    # D-1_10/11/12 (08.12.2026): day-ahead load forecast of D (slot value + daily mean), JAO MaxBex aggregates
+    # (slot value); EXAA of D (exaa_lag0) is picked up above with the exaa_lag columns.
+    for c in ("load_de", "load_nb"):
+        if c in f:
+            out[c] = f[c]
+            out[f"{c}_daymean"] = day[c].transform("mean")
+    for c in ("maxbex_imp", "maxbex_exp", "netpos_min", "netpos_max"):
+        if c in f:
+            out[c] = f[c]
     days0 = pd.DatetimeIndex(out.index.get_level_values("delivery_date"))
     for c in ("ws_land_daymean", "ws_off_daymean"):
         dmw = out[c].groupby(level="delivery_date").first()

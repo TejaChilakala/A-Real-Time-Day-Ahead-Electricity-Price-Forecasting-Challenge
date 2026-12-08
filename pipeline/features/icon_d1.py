@@ -4,6 +4,14 @@ Information set (CLAUDE.md "D-1", Notion "Notizen" 06.12.2026):
     D-1_07   ICON-D2 03 UTC run of D-1, SDAC lags d-1, d-2, d-7, gas, calendar (no week-ahead load)
     D-1_08   as D-1_07 plus the ENTSO-E week-ahead load (E2: feature ablation, the load is public at both cut-offs)
     D-1_09   ICON-D2 06 UTC run of D-1 (03 UTC when 09:00 Berlin is summer time), week-ahead load
+    D-1_10   as D-1_09 plus the ENTSO-E day-ahead load forecast of the delivery day (DE-LU; FR + NL + AT summed)
+    D-1_11   as D-1_10 plus JAO Core MaxBex / max. net positions DE (published ~10:45 on D-1)
+    D-1_12   as D-1_11 plus the EXAA price of the delivery day (auction 10:15 on D-1)
+D-1_10/11/12 (decided 08.12.2026, Teja): one new information per step (ablation for hypothesis A); all three keep
+the ICON-D2 06 UTC run (D-1_10 in summer time: 03 UTC, because 06 UTC is complete only at ~10:05 CEST), so in
+winter time 09 -> 10 -> 11 -> 12 differ by exactly one data set; in summer time 10 -> 11 also changes 03 -> 06 UTC.
+The 09 UTC run at 12:00 (winter only) is left out on purpose: it would add a second change to the EXAA step (B).
+Training and live use the same run in winter (no run mix).
 Run mix (E1, as Eiser): every cut-off is TRAINED on the 06 UTC history (from 25.10.2025; 03 UTC where 06 is missing,
 else the day has no weather), the forecast day uses the run of its cut-off. Two tables per cut-off:
     features_<cutoff>.parquet        training version (06 UTC runs)
@@ -57,6 +65,9 @@ class D1Cutoff:
     week_load: bool
     wind: str = "10m"                   # "10m" | "120m" | "pc" (capacity factor of the 120 m wind)
     train_hours: tuple = TRAIN_HOURS    # training run order (first available run wins)
+    day_load: bool = False              # ENTSO-E day-ahead load forecast of D (D-1_10 on)
+    maxbex: bool = False                # JAO Core MaxBex / net positions DE (D-1_11 on)
+    exaa_d: bool = False                # EXAA price of D (D-1_12)
 
 
 D1 = {
@@ -74,6 +85,12 @@ for _b in list(D1):
         D1[_b + _s] = D1Cutoff(_b + _s, D1[_b].clock, D1[_b].winter_hour, D1[_b].summer_hour, D1[_b].week_load,
                                _w, VARIANT_HOURS)
 
+D1.update({
+    "D-1_10": D1Cutoff("D-1_10", 10, "06", "03", True, day_load=True),
+    "D-1_11": D1Cutoff("D-1_11", 11, "06", "06", True, day_load=True, maxbex=True),
+    "D-1_12": D1Cutoff("D-1_12", 12, "06", "06", True, day_load=True, maxbex=True, exaa_d=True),
+})
+LATE = ("D-1_10", "D-1_11", "D-1_12")
 WEEK_LOAD = {k for k, v in D1.items() if v.week_load}
 for _k in D1:
     fb.CUTOFFS.setdefault(_k, fb.Cutoff(_k, 1, (1, 2, 7)))
@@ -163,6 +180,55 @@ def weather_slots(run_day: pd.Timestamp, hour: str, slots: pd.DatetimeIndex,
     return out
 
 
+# ----------------------------------------------------------------------------- load, MaxBex, EXAA (10/11/12)
+LOAD_AREAS = ("DE_LU", "FR", "NL", "AT")
+JAO = fb.DATA / "jao"
+# MaxBex aggregates (pre-specified 08.12.2026, not tuned): physical Core neighbours of DE-LU
+CORE_NEIGHBOURS = ("AT", "BE", "CZ", "FR", "NL", "PL")
+
+
+def _canonical(series: pd.Series, name: str) -> pd.DataFrame:
+    from pipeline.lear.lear_model import build_daily_mtu_matrix
+    m = build_daily_mtu_matrix(series, name)
+    m.index = pd.DatetimeIndex(m.index).tz_localize(None).normalize()
+    return m
+
+
+@lru_cache(maxsize=1)
+def day_load_canonical() -> dict:
+    """ENTSO-E day-ahead total load forecast (A04, 15 min) per area as (date x 96) canonical matrices, MW."""
+    out = {}
+    for a in LOAD_AREAS:
+        d = pd.read_csv(fb.DATA / "entsoe" / f"load_day_{a}.csv", parse_dates=["timestamp_utc"])
+        d = d[d.resolution_min == 15]
+        s = pd.Series(d.load_mw.to_numpy(float), index=pd.DatetimeIndex(d.timestamp_utc).tz_convert(fb.TZ))
+        out[a] = _canonical(s[~s.index.duplicated(keep="last")].sort_index(), a)
+    return out
+
+
+@lru_cache(maxsize=1)
+def maxbex_canonical() -> dict:
+    """Hourly JAO Core values held over the 4 quarter-hours: import capacity into DE-LU (sum of MaxBex X>DE over
+    the physical neighbours), export capacity (DE>X), and the min/max net position of DE (flow-based domain)."""
+    mb = pd.read_csv(JAO / "maxbex_core.csv", parse_dates=["timestamp_utc"]).set_index("timestamp_utc")
+    npos = pd.read_csv(JAO / "maxnetpos_core.csv", parse_dates=["timestamp_utc"]).set_index("timestamp_utc")
+    h = pd.DataFrame({
+        "maxbex_imp": mb[[f"{n}>DE" for n in CORE_NEIGHBOURS]].sum(axis=1, min_count=len(CORE_NEIGHBOURS)),
+        "maxbex_exp": mb[[f"DE>{n}" for n in CORE_NEIGHBOURS]].sum(axis=1, min_count=len(CORE_NEIGHBOURS)),
+    }).join(npos.rename(columns={"minDE": "netpos_min", "maxDE": "netpos_max"})[["netpos_min", "netpos_max"]],
+            how="outer")
+    h.index = pd.DatetimeIndex(h.index).tz_convert("UTC")
+    q = h.reindex(pd.date_range(h.index.min(), h.index.max() + pd.Timedelta(minutes=45), freq="15min")).ffill(limit=3)
+    q.index = q.index.tz_convert(fb.TZ)
+    return {c: _canonical(q[c], c) for c in q.columns}
+
+
+def _lookup(m: pd.DataFrame, days: pd.DatetimeIndex, mtu0: np.ndarray) -> np.ndarray:
+    pos = {d: i for i, d in enumerate(m.index)}
+    r = np.array([pos.get(x, -1) for x in days])
+    return np.where(r >= 0, m.to_numpy()[np.maximum(r, 0), mtu0], np.nan)
+
+
 # ----------------------------------------------------------------------------- tables
 def _run_days(hours: tuple) -> list[pd.Timestamp]:
     days = set()
@@ -224,6 +290,17 @@ def build(cutoff: str, version: str = "train", start=None, end=None, log=print) 
         wl = fb.week_load().reindex(days)
         out["load_week_min"] = wl["load_week_min"].to_numpy()
         out["load_week_max"] = wl["load_week_max"].to_numpy()
+    c1 = D1[cutoff]
+    if c1.day_load:
+        dl = day_load_canonical()
+        out["load_de"] = _lookup(dl["DE_LU"], days, mtu0)
+        out["load_nb"] = sum(_lookup(dl[a], days, mtu0) for a in ("FR", "NL", "AT"))
+    if c1.maxbex:
+        for k, m in maxbex_canonical().items():
+            out[k] = _lookup(m, days, mtu0)
+    if c1.exaa_d:  # EXAA of the delivery day itself (named like the D-2 lag, so LEAR/NN treat it as a price)
+        from pipeline.features import exaa as fx
+        out["exaa_lag0"] = _lookup(fx.exaa_canonical(), days, mtu0)
     gf = fb.gas_features(days, co.lead_days, log)
     for c in ("gas", "gas_chg7", "gas_rel28"):
         out[c] = gf[c].to_numpy()
@@ -242,8 +319,15 @@ def input_fingerprint(cutoff: str | None = None) -> str:
             h.update(p.read_bytes() if p.exists() else b"-")
     for p in sorted((LSDF / "det").glob("20*/*.parquet")):
         h.update(f"{p.name}:{p.stat().st_size}".encode())
+    extra = []
+    if cutoff is not None and D1[cutoff].day_load:
+        extra += [fb.DATA / "entsoe" / f"load_day_{a}.csv" for a in LOAD_AREAS]
+    if cutoff is not None and D1[cutoff].maxbex:
+        extra += [JAO / "maxbex_core.csv", JAO / "maxnetpos_core.csv"]
+    if cutoff is not None and D1[cutoff].exaa_d:
+        extra += [fb.DATA / "entsoe" / "day_ahead_prices_DE_LU_exaa.csv"]
     for p in [LSDF / "manifest_runs.csv", fb.DATA / "entsoe" / "day_ahead_prices_DE_LU_sdac.csv",
-              fb.DATA / "entsoe" / "load_week_DE_LU.csv", *sorted((fb.DATA / "gas_the").glob("*.csv"))]:
+              fb.DATA / "entsoe" / "load_week_DE_LU.csv", *sorted((fb.DATA / "gas_the").glob("*.csv")), *extra]:
         if p.exists():
             h.update(p.read_bytes())
     return h.hexdigest()
@@ -285,13 +369,15 @@ def load_cache(cutoff: str, check_inputs: bool = True, live: bool = False) -> pd
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--cutoff", choices=sorted(D1) + ["all", "variants"], required=True,
-                    help="all = the three live cut-offs, variants = the 9 pre-specified wind variants")
+    ap.add_argument("--cutoff", choices=sorted(D1) + ["all", "variants", "late"], required=True,
+                    help="all = the three live cut-offs 07/08/09, variants = the 9 pre-specified wind variants, "
+                         "late = D-1_10/11/12")
     ap.add_argument("--start")
     ap.add_argument("--end")
     a = ap.parse_args(argv)
     base = ["D-1_07", "D-1_08", "D-1_09"]
-    sel = {"all": base, "variants": [c for c in sorted(D1) if c not in base]}.get(a.cutoff, [a.cutoff])
+    sel = {"all": base, "late": list(LATE),
+           "variants": [c for c in sorted(D1) if c not in base and c not in LATE]}.get(a.cutoff, [a.cutoff])
     for c in sel:
         for version in ("train", "live"):
             f = build(c, version, a.start, a.end)

@@ -93,13 +93,21 @@ def daily_matrix(cutoff: str, use_week_load: bool = False, keep_days=(),
     f = (icon_d1.load_cache(cutoff, live=live) if frame is None else frame).copy()
     f["hdd"] = np.clip(15.0 - f["t2m"], 0.0, None)
     lags = [c for c in f.columns if c.startswith(("price_lag", "exaa_lag"))]  # exaa_lag only in D-2 caches
-    per_mtu = PER_MTU + lags
+    # D-1_10/11/12 (08.12.2026): day-ahead load forecast per MTU (robust scaling via the 'load' name); exaa_lag0
+    # (D-1_12) is in `lags` and scaled like a price
+    per_mtu = PER_MTU + lags + [c for c in ("load_de", "load_nb") if c in f.columns]
     wide = f[per_mtu].unstack("mtu")
     wide.columns = [f"{_rename(c)}_mtu_{m}" for c, m in wide.columns]
     w = f[WIND_HOURLY].unstack("mtu")
     hourly = w.T.groupby([w.columns.get_level_values(0), (w.columns.get_level_values(1) - 1) // 4]).mean().T  # MTU 1..96
     hourly.columns = [f"{_rename(c)}_h{h:02d}" for c, h in hourly.columns]
     wide = pd.concat([wide, hourly], axis=1)
+    mbx = [c for c in ("maxbex_imp", "maxbex_exp", "netpos_min", "netpos_max") if c in f.columns]
+    if mbx:  # D-1_11/12: JAO values are hourly -> one column per hour (the 4 quarter-hours are identical)
+        m = f[mbx].unstack("mtu")
+        mh = m.T.groupby([m.columns.get_level_values(0), (m.columns.get_level_values(1) - 1) // 4]).mean().T
+        mh.columns = [f"{c}_h{h:02d}" for c, h in mh.columns]
+        wide = pd.concat([wide, mh], axis=1)
     day = f.groupby(level="delivery_date")
     cal = pd.DataFrame(index=wide.index)
     # Week-ahead load (D-1_08/09): one minimum and one maximum per delivery day, so two daily columns (07.12.2026,
