@@ -182,6 +182,22 @@ def fetch_d1(run: pd.Timestamp, log: Log, cutoff: str, prefit: bool = False) -> 
         log.flags.append("price fetch failed")
     rc = _py("fetch_icon_d2_dwd.py", "--day", r, "--hours", "03,06", "--catch-up")
     log.step("fetch ICON-D2 (DWD)", returncode=rc, fetched_at=datetime.now(BERLIN).isoformat(timespec="seconds"))
+    c1 = icon_d1.D1[cutoff]
+    if c1.day_load:  # D-1_10/11/12 (08.12.2026): day-ahead load forecast of R+1 (and the days since the last fetch)
+        rcs = {a: _py("fetch_entsoe_load.py", "--only", f"day_{a}") for a in icon_d1.LOAD_AREAS}
+        icon_d1.day_load_canonical.cache_clear()
+        log.step("fetch day-ahead load", returncodes=rcs, fetched_at=datetime.now(BERLIN).isoformat(timespec="seconds"))
+        if any(rcs.values()):
+            log.flags.append("day-ahead load fetch failed")
+    if c1.maxbex:  # JAO Core MaxBex / net positions up to delivery day R+1 (merged into the CSV)
+        rc = _py("fetch_jao_maxbex.py", "--start", (run - pd.Timedelta(days=10)).strftime("%Y-%m-%d"),
+                 "--end", (run + pd.Timedelta(days=1)).strftime("%Y-%m-%d"), "--merge")
+        icon_d1.maxbex_canonical.cache_clear()
+        log.step("fetch MaxBex", returncode=rc, fetched_at=datetime.now(BERLIN).isoformat(timespec="seconds"))
+        if rc:
+            log.flags.append("MaxBex fetch failed")
+    if c1.exaa_d:  # EXAA of R+1 (auction 10:15 on R)
+        fetch_exaa(run, log)
     if cutoff in icon_d1.WEEK_LOAD:
         rc = _py("fetch_entsoe_load.py", "--only", "week_DE_LU")
         log.step("fetch week load", returncode=rc)
