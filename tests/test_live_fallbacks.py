@@ -45,8 +45,12 @@ def test_last_chance_and_fit_budget():
 
 def test_task_list():
     t = {name: (h, m, args) for name, h, m, args in sch.tasks()}
-    assert t["DayAhead D-1 train"][2] == "-Cutoff D-1_07,D-1_08,D-1_09,D-1_11,D-1_12 -Prefit"
-    assert t["DayAhead D-1_10 main"] == (9, 53, "-Cutoff D-1_10 -FallbackOnly")
+    # phase 2 (switched on 09.12.2026): D-1_10 has its own model, preparation 09:05, final run 09:53, R0 at 09:58
+    assert sch.PHASE2 and not sch.FALLBACK_ONLY
+    assert t["DayAhead D-1 train"][2] == "-Cutoff D-1_07,D-1_08,D-1_09,D-1_10,D-1_11,D-1_12 -Prefit"
+    assert t["DayAhead D-1_10 prepare"] == (9, 5, "-Cutoff D-1_10 -Prepare")
+    assert t["DayAhead D-1_10 main"] == (9, 53, "-Cutoff D-1_10 -Finalize")
+    assert t["DayAhead D-1_10 retry"] == (9, 58, "-Cutoff D-1_10 -Retry -FallbackOnly")
     assert t["DayAhead D-1_12 retry"] == (11, 30, "-Cutoff D-1_12 -Retry")
     assert not any(n in t for n in sch.OBSOLETE_TASKS)
 
@@ -106,8 +110,8 @@ def test_fallback_only_resubmits_the_nearest_predecessor(tmp_path, monkeypatch):
     monkeypatch.setattr(lc, "REPO", tmp_path)
     _write_payloads(tmp_path, "D-1_08", "2026-12-10", 8.0)
     _write_payloads(tmp_path, "D-2", "2026-12-10", 2.0)
-    with pytest.raises(SystemExit) as e:  # D-1_10 is fallback-only in phase 1; 09 has nothing -> 08 is used
-        lc.main(["--cutoff", "D-1_10", "--run-date", "2026-12-09"])
+    with pytest.raises(SystemExit) as e:  # R0 only (the 09:58 retry of D-1_10); 09 has nothing -> 08 is used
+        lc.main(["--cutoff", "D-1_10", "--run-date", "2026-12-09", "--fallback-only"])
     assert e.value.code == 0
     out = tmp_path / "D-1_10" / "2026-12-10"
     # test run (no --submit): the R0 copy is shown as .r0.json, never as the cut-off's payload
