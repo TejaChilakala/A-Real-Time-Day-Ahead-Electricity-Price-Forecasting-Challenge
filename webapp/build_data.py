@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 REPO = Path(__file__).resolve().parents[1]
 LIVE = REPO / "results" / "live"
 OUT = Path(__file__).resolve().parent / "data.js"
-NAME = re.compile(r"^(D-\d(?:_\d{2}L?)?)_(\d{4}-\d{2}-\d{2})_(\d{4})(_prefit|_prep)?(?:_r0)?\.log$")  # _prep: -Prepare, _r0: -FallbackOnly
+NAME = re.compile(r"^(D-\d(?:_\d{2}L?)?)_(\d{4}-\d{2}-\d{2})_(\d{4})(_prefit|_prep)?(_r0)?\.log$")  # _prep: -Prepare, _r0: -FallbackOnly
 # flags that mean "handled by a fallback rule"; same list as scripts/live/notify.py FALLBACK_MARKS
 FALLBACK_MARKS = ("R0:", "R2:", "night model used", "fallback to the older run", "waiting for the retry",
                   "previous-day weather for dwind", "fallback NN without EXAA", "SQRA/ensemble skipped")
@@ -30,11 +30,34 @@ STEP = re.compile(r"^\[\s*([\d.]+)s\]\s+(.+?)(?:\s+(\{.*\}))?\s*$")
 PATH = re.compile(r"[A-Z]:(\\{1,2})Users\1[^\\]+\1[Dd]ocuments\1dayahead\1")
 USER = re.compile(r"Users(\\{1,2})[^\\\s]+")
 STEP_START = re.compile(r"^\[\s*[\d.]+s\]")
-WRAP = 120  # PowerShell transcript line width
+WRAP = 120  # PowerShell transcript line width (default; the console width of a task can differ, see wrap_width)
+STAMP = re.compile(r"^(Start|End) time: (\d{14})$")
+
+
+def wrap_width(raw: list[str]) -> int:
+    """Line width at which this transcript wraps: the longest length (>= 100) that occurs at least twice for lines
+    followed by a continuation (no step line, no blank). 120 for most runs, 165 for some D-1 runs (08.12.2026)."""
+    count: dict[int, int] = {}
+    for line, nxt in zip(raw, raw[1:]):
+        if len(line) >= 100 and nxt.strip() and not STEP_START.match(nxt):
+            count[len(line)] = count.get(len(line), 0) + 1
+    widths = [w for w, n in count.items() if n >= 2]
+    return max(widths) if widths else WRAP
+
+
+def header(f: Path) -> dict:
+    """Transcript header and footer: duration (start to end, s), footer present, switches of run_cutoff.ps1."""
+    raw = f.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    t = {m.group(1): datetime.strptime(m.group(2), "%Y%m%d%H%M%S") for x in raw if (m := STAMP.match(x.strip()))}
+    host = next((x for x in raw if x.startswith("Host Application:")), "")
+    return {"duration": (t["End"] - t["Start"]).total_seconds() if len(t) == 2 else None,
+            "ended": any("transcript end" in x for x in raw),
+            "retry": " -Retry" in host, "prepare": " -Prepare" in host}
 
 
 def read_lines(f: Path) -> list[str]:
     raw = f.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    width = wrap_width(raw)
     out: list[str] = []
     cont = ""
     for line in raw:
@@ -43,8 +66,8 @@ def read_lines(f: Path) -> list[str]:
         else:
             out.append(line)
         # wrapped at the transcript width; a wrap at a blank leaves 119 characters (blank trimmed) inside a step dict
-        cont = "x" if len(line) == WRAP else ""
-        if len(line) == WRAP - 1 and STEP_START.match(out[-1]) and not out[-1].endswith("}"):
+        cont = "x" if len(line) == width else ""
+        if len(line) == width - 1 and STEP_START.match(out[-1]) and not out[-1].endswith("}"):
             cont = " "
     body = []
     for line in out:  # drop the transcript header and footer
@@ -58,24 +81,36 @@ def read_lines(f: Path) -> list[str]:
     return [x for x in body if x.strip()]
 
 
-def json_steps(cutoff: str, day: str, prefit: str | None, steps: list[dict]) -> list[dict]:
-    """Prefer the run's JSON log (complete), if it belongs to this run: same run date and same final step time.
+def json_log(cutoff: str, day: str, prefit: str | None, r0: str | None, steps: list[dict],
+             duration: float | None) -> dict | None:
+    """The run's JSON log (complete steps and flags), if it belongs to this run, else None.
 
-    The transcript can miss steps (console buffering); the JSON log is overwritten by a later run for the same
-    target, hence the match on the final step time."""
-    if not steps:
-        return steps
+    The transcript can miss steps (console buffering) or hold none at all (the Python output of some scheduled tasks
+    does not reach the transcript, D-1 08./09.12.2026); the JSON log is overwritten by a later run for the same
+    target. Match: same run date and, with transcript steps, the same final step time; without any, a final step
+    time that fits into the transcript's duration (start to end, at most 10 min for git and health check).
+    A -FallbackOnly run (_r0) writes run_log_r0.json if the cut-off already has a main-run log."""
     target = date.fromisoformat(day) + timedelta(days=int(cutoff[2]))
-    f = LIVE / cutoff / str(target) / ({"_prefit": "prefit_log.json", "_prep": "prepare_log.json"}.get(prefit or "")
-                                      or "run_log.json")
-    if not f.exists():
-        return steps
-    js = json.loads(f.read_text(encoding="utf-8")).get("steps", [])
-    if js and js[0].get("run_date") == day and abs(js[-1].get("t_s", -1) - steps[-1]["t_s"]) < 0.5:
-        for s in js:
-            s.pop("response", None)
-        return js
-    return steps
+    names = ({"_prefit": ["prefit_log.json"], "_prep": ["prepare_log.json"]}.get(prefit or "")
+             or (["run_log_r0.json", "run_log.json"] if r0 else ["run_log.json"]))
+    for name in names:
+        f = LIVE / cutoff / str(target) / name
+        if not f.exists():
+            continue
+        d = json.loads(f.read_text(encoding="utf-8"))
+        js = d.get("steps", [])
+        if not js or js[0].get("run_date") != day:
+            continue
+        last = js[-1].get("t_s", -1)
+        if steps:
+            ok = abs(last - steps[-1]["t_s"]) < 0.5
+        else:
+            ok = duration is not None and 0 <= duration - last <= 600
+        if ok:
+            for s in js:
+                s.pop("response", None)
+            return {"steps": js, "flags": [str(x) for x in d.get("flags", [])]}
+    return None
 
 
 def fmt_step(s: dict) -> str:
@@ -102,7 +137,8 @@ def parse_run(f: Path) -> dict | None:
     m = NAME.match(f.name)
     if not m:
         return None
-    cutoff, day, hhmm, prefit = m.groups()
+    cutoff, day, hhmm, prefit, r0 = m.groups()
+    hd = header(f)
     lines = read_lines(f)
     steps, exit_code, tests = [], None, None
     for line in lines:
@@ -123,7 +159,9 @@ def parse_run(f: Path) -> dict | None:
         if t:
             tests = {"passed": int(t.group(1)), "failed": int(t.group(2) or 0)}
     n_transcript = len(steps)
-    steps = json_steps(cutoff, day, prefit, steps)
+    js = json_log(cutoff, day, prefit, r0, steps, hd["duration"])
+    if js:
+        steps = js["steps"]
     if len(steps) > n_transcript:  # transcript missed steps (console buffering): show the complete list
         lines = merge_log(lines, steps)
     start = next((s for s in steps if s["step"] == "start"), {})
@@ -136,35 +174,44 @@ def parse_run(f: Path) -> dict | None:
         skipped = [x for x in lines if "already submitted" in x]
     no_submit = any("submit=False" in x for x in lines[:3])
     raw = next((x[7:] for x in lines if x.startswith("FLAGS: ")), "none")
-    try:
-        flags = [] if raw == "none" else [str(x) for x in ast.literal_eval(raw)]
-    except (ValueError, SyntaxError):
-        flags = [raw]
+    if js:  # complete; the transcript line can be cut where the console wraps
+        flags = js["flags"]
+    else:
+        try:
+            flags = [] if raw == "none" else [str(x) for x in ast.literal_eval(raw)]
+        except (ValueError, SyntaxError):
+            flags = [raw]
+    # payloads this run is meant to submit: 2 (NN point + quantile) when the cut-off has no LEAR backtest, else 6
+    expected = 2 if any(x.endswith(": NN only") for x in flags) else 6
     # D-2 main run without EXAA leaves it to the retry: it carries the same "fallback" flag but submits nothing,
     # so it is "waiting", not a fallback (found 08.12.2026)
     waiting = any(s["step"] == "EXAA wait" for s in steps) or any("waiting for the retry" in x for x in flags)
     fallback = None if waiting else (next((x for x in flags if x.startswith("R0:")), None)
                                      or next((x for x in flags if any(m in x for m in FALLBACK_MARKS)), None))
-    partial = not prefit and 0 < len(subs) and len(subs) + len(skipped) < 6
+    partial = not prefit and 0 < len(subs) and len(subs) + len(skipped) < expected
     warn = []
     if partial:
-        warn.append(f"nur {len(subs)}/6 eingereicht" + (f": {fallback}" if fallback else ""))
+        warn.append(f"nur {len(subs)}/{expected} eingereicht" + (f": {fallback}" if fallback else ""))
     if waiting:
         why_wait = next((x for x in flags if "waiting for the retry" in x), "")
         why_wait = why_wait.split(": nothing submitted")[0] if "nothing submitted" in why_wait else ""
         warn.append(("EXAA fehlte im Hauptlauf" if ("EXAA" in why_wait or not why_wait) else why_wait)
                     + ": nichts eingereicht, Wiederholung abgewartet")
     warn += [x for x in flags if (x != fallback or not partial) and not (waiting and ("fallback" in x or "waiting" in x))]
-    warn += [s["step"] for s in steps if s["step"] == "history" and s.get("missing")]
+    warn += [f"history: {s['missing']} Tag(e) fehlen" for s in steps if s["step"] == "history" and s.get("missing")]
+    warn += [x for x in lines if "git pull failed" in x]
     warn += [f"{s['step']}: {s.get('sklearn_convergence_warnings')} Konvergenzwarnungen"
              for s in steps if s.get("sklearn_convergence_warnings")]
-    errors = [x for x in lines if re.search(r"Traceback|Error|incomplete|stop\.$|failed", x)
-              and "passed" not in x]
+    errors = [x for x in lines if re.search(r"Traceback|Error|incomplete|stop\.$|failed", x.replace("'failed': []", ""))
+              and "passed" not in x and "git pull failed" not in x]
+    aborted = exit_code is None and hd["ended"]  # transcript closed without an exit code: run stopped
+    if aborted:
+        errors.append("Lauf abgebrochen (Transcript ohne Exit-Code beendet)")
     if waiting and exit_code == 0:
         status = "warn"
     elif not prefit and exit_code == 0 and not subs and (skipped or no_submit):
         status = "skip"  # retry after a successful run, or a test run without --submit
-    elif exit_code not in (None, 0) or (not prefit and exit_code == 0 and not subs):
+    elif aborted or exit_code not in (None, 0) or (not prefit and exit_code == 0 and not subs):
         status = "bad"
     elif exit_code is None:
         status = "run"
@@ -178,7 +225,9 @@ def parse_run(f: Path) -> dict | None:
         fc = {"sqra": get.get("SQRA", {}).get("q_mean"), "sqra_w95": get.get("SQRA", {}).get("width95"),
               "nn_point": get.get("NN point", {}).get("mean"), "nn_q": get.get("NN", {}).get("q_mean"),
               "nn_w95": get.get("NN", {}).get("width95")}
-    return {"id": f.stem, "cutoff": cutoff, "kind": "train" if prefit else ("test" if no_submit else "forecast"), "day": day,
+    role = ("prep" if prefit == "_prep" else "prefit" if prefit else "r0" if r0 else "retry" if hd["retry"] else "main")
+    return {"id": f.stem, "cutoff": cutoff, "kind": "train" if prefit else ("test" if no_submit else "forecast"), "role": role,
+            "expected": expected, "aborted": aborted, "day": day,
             "time": f"{hhmm[:2]}:{hhmm[2:]}", "target": target, "status": status, "exit_code": exit_code,
             "tests": tests, "duration_s": steps[-1]["t_s"] if steps else None, "steps": steps,
             "submitted": subs, "skipped": len(skipped), "flags": flags, "fallback": fallback, "partial": partial, "waiting": waiting, "warnings": warn, "errors": errors[-5:], "forecast": fc, "log": lines}
@@ -208,7 +257,8 @@ def read_payloads(folder: Path) -> dict | None:
     """The six payloads of one cut-off and target exactly as built for the Arena (physical MTU order).
 
     point: challenge 2, one value per MTU; quantile: challenge 8, rows of the Arena quantiles (ascending).
-    `sent` is True when a submitted_<model>_<kind>.json receipt exists."""
+    `sent` is True when a submitted_<model>_<kind>.json receipt exists; `from` names the predecessor cut-off whose
+    payload a rule-R0 run resubmitted (fallback_<model>_<kind>.json)."""
     out = {}
     for m in MODELS:
         for kind in ("point", "quantile"):
@@ -216,6 +266,9 @@ def read_payloads(folder: Path) -> dict | None:
             if f.exists():
                 p = json.loads(f.read_text(encoding="utf-8"))
                 out[f"{m}_{kind}"] = {"values": p["values"], "sent": (folder / f"submitted_{m}_{kind}.json").exists()}
+                fb = folder / f"fallback_{m}_{kind}.json"  # rule R0: payload copied from a predecessor cut-off
+                if fb.exists():
+                    out[f"{m}_{kind}"]["from"] = json.loads(fb.read_text(encoding="utf-8")).get("fallback_from")
     return out or None
 
 

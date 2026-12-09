@@ -248,6 +248,8 @@ const dm=s=>s?`${s.slice(8,10)}.${s.slice(5,7)}.`:'';
 const dur=s=>s==null?'–':s<90?`${Math.round(s)} s`:`${Math.floor(s/60)}:${String(Math.round(s%60)).padStart(2,'0')} min`;
 const ST={ok:['var(--ok)','fertig'],warn:['var(--warn)','mit Hinweis'],bad:['var(--bad)','fehlgeschlagen'],run:['var(--run)','läuft'],skip:['var(--skip)','übersprungen']};
 const KIND={train:'Training',forecast:'Abgabe',test:'Probelauf'};
+// run label from the run's role (build_data.py): preparation, retry, rule-R0 run; else the kind
+const KL=r=>r.role==='prep'?'Vorbereitung':r.kind==='test'?KIND.test:r.role==='retry'?'Wiederholung':r.role==='r0'?'Abgabe (R0)':KIND[r.kind];
 const ICON={ok:'<path d="M5 12l5 5 9-11"/>',warn:'<path d="M12 7v6M12 17v.5"/>',bad:'<path d="M7 7l10 10M17 7L7 17"/>',run:'<path d="M12 6v6l4 2"/>'};
 const runs=D.runs.slice().sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time));
 const days=[...new Set(runs.map(r=>r.day))].sort();
@@ -261,38 +263,48 @@ function stageOf(cut,kind){const l=todays.filter(r=>r.cutoff===cut&&r.kind===kin
 // payloads submitted for a cut-off on the current day, over all its runs (a retry can add the rest)
 function subsOf(cut){return [...new Set(todays.filter(r=>r.cutoff===cut&&r.kind==='forecast').flatMap(r=>r.submitted||[]))];}
 function fbOf(cut){return todays.find(r=>r.cutoff===cut&&r.fallback)?.fallback;}
+// payloads a cut-off is meant to submit today: 2 (NN only, no LEAR backtest) or 6
+function expOf(cut){const e=todays.filter(r=>r.cutoff===cut&&r.kind==='forecast').map(r=>r.expected||6);return e.length?Math.min(...e):6;}
+// short reason on a complete tile that needed a fallback rule
+function fbShort(fb){const r0=fb.match(/^R0: .*payloads of (.+?) \(/),m=fb.match(/EXAA of (\d{4}-\d{2}-\d{2}) missing/);
+ const nm=fb.match(/^(.+?): prefit training rows changed; night model used/);
+ return r0?`Rückfall R0: alle Payloads von ${r0[1]} übernommen`:nm?`Nachtmodell statt Neufit (${nm[1]} u. a.: Trainingszeilen geändert, keine Zeit bis zur Wiederholung)`:m?`EXAA für ${dm(m[1])} fehlte · NN ohne EXAA eingereicht, SQRA/Ensemble mit EXAA`:'Rückfall: '+fb;}
 function fbReason(fb,subs){const m=fb&&fb.match(/EXAA of (\d{4}-\d{2}-\d{2}) missing/),r0=fb&&fb.match(/^R0: .*payloads of (.+?) \(/);
  return (r0?`Rückfall R0: Prognose von ${r0[1]} · `:m?`EXAA für ${dm(m[1])} fehlte · `:fb?fb+' · ':'')+'eingereicht: '+subs.map(x=>x.replace(' point',' Punkt').replace(' quantile',' Quantil').replace(/^nn/,'NN').replace(/^sqra/,'SQRA').replace(/^ensemble/,'Ensemble')).join(', ');}
-const runLab=r=>r.waiting?'wartet auf Wiederholung':r.partial?`Fallback ${r.submitted.length}/6`:ST[r.status][1];
+const runLab=r=>r.waiting?'wartet auf Wiederholung':r.partial?`Fallback ${r.submitted.length}/${r.expected||6}`:r.aborted?'abgebrochen':ST[r.status][1];
 function why(r){if(r.errors?.length)return r.errors[r.errors.length-1];if(r.warnings?.length)return r.warnings.join(' · ');return '';}
 
 function dash(){
  const subs=todays.filter(r=>r.kind==='forecast');
  const cuts=['D-3','D-2',...(D.cutoffs||CUTS).filter(c=>c.startsWith('D-1_')&&runs.some(r=>r.cutoff===c))];
- const done=cuts.filter(c=>subsOf(c).length===6),part=cuts.filter(c=>subsOf(c).length&&subsOf(c).length<6);
- const fails=todays.filter(r=>r.status==='bad').length;
+ const done=cuts.filter(c=>subsOf(c).length>=expOf(c)),part=cuts.filter(c=>subsOf(c).length&&subsOf(c).length<expOf(c));
+ // failed submission runs (a retry can fix them) and failed training runs (no retry; the cut-off then fits at the cut-off)
+ const fails=todays.filter(r=>r.status==='bad'&&r.kind!=='train').length,tfails=todays.filter(r=>r.status==='bad'&&r.kind==='train').length;
  // per cut-off: complete, partial (fallback), failed (forecast ran, nothing submitted) or pending (no forecast run yet)
  const pend=cuts.filter(c=>!todays.some(r=>r.cutoff===c&&r.kind==='forecast'));
  const wait=cuts.filter(c=>!subsOf(c).length&&todays.some(r=>r.cutoff===c&&r.kind==='forecast')&&todays.filter(r=>r.cutoff===c&&r.kind==='forecast').every(r=>r.waiting));
  const failed=cuts.filter(c=>!pend.includes(c)&&!wait.includes(c)&&!subsOf(c).length);
  const s=done.length===cuts.length?'ok':failed.length?'bad':part.length||wait.length?'warn':'run';
- const head=done.length===cuts.length?'Alles eingereicht':[...done.map(c=>`${c} komplett`),...part.map(c=>`${c} nur ${subsOf(c).length}/6`),
+ const head=done.length===cuts.length?'Alles eingereicht':[...done.map(c=>`${c} komplett`),...part.map(c=>`${c} nur ${subsOf(c).length}/${expOf(c)}`),
   ...wait.map(c=>`${c} wartet auf Wiederholung`),...failed.map(c=>`${c} fehlt`),...pend.map(c=>`${c} ausstehend`)].join(' · ').replace(/D-/g,'D\u2011');
  $('#verdict').style.setProperty('--c',ST[s][0]);
  $('#verdict').innerHTML=`<div class="big" style="--c:${ST[s][0]}"><svg class="i" viewBox="0 0 24 24">${ICON[s]}</svg></div>
  <div><h1>${head}</h1>
- <p>${dm(today)}: ${cuts.reduce((n,c)=>n+subsOf(c).length,0)} von ${cuts.length*6} Payloads${fails?` · ${fails} Fehlversuch${fails>1?'e':''}, ${done.length===cuts.length?'durch Wiederholung behoben':'offen'}`:' · keine Fehler'}</p></div>`;
+ <p>${dm(today)}: ${cuts.reduce((n,c)=>n+subsOf(c).length,0)} von ${cuts.reduce((n,c)=>n+expOf(c),0)} Payloads${fails?` · ${fails} Fehlversuch${fails>1?'e':''} bei Abgaben, ${done.length===cuts.length?'durch Wiederholung behoben':'offen'}`:''}${tfails?` · ${tfails} Training${tfails>1?'släufe':'slauf'} fehlgeschlagen`:''}${fails||tfails?'':' · keine Fehler'}</p></div>`;
  $('#tiles').innerHTML=cuts.map(c=>{
   const t=stageOf(c,'train'),f=stageOf(c,'forecast');
-  const ns=subsOf(c).length,fb=fbOf(c),ok=ns===6,part=ns>0&&ns<6,wt=!ns&&f?.waiting;
+  const ns=subsOf(c).length,ne=expOf(c),fb=fbOf(c),ok=ns>=ne,part=ns>0&&ns<ne,wt=!ns&&f?.waiting;
+  // no own training: a cut-off that only resubmits predecessor payloads (rule R0, D-1_10 in phase 1)
+  const noTrain=SCHED.some(x=>x[1]===c)&&SCHED.filter(x=>x[1]===c).every(x=>x[2].includes('(R0)'));
   const tc=ok?(todays.some(r=>r.cutoff===c&&(r.status==='bad'||r.status==='warn'))||t?.status==='warn'?'warn':'ok'):part||wt?'warn':(f?'bad':'skip');
   const st=(r,lab)=>{const k=r?(r.kind==='forecast'&&part?'warn':r.status):'skip';
-   return `<div class="stage" style="--c:${ST[k][0]}"><small>${lab}</small><strong>${!r?'ausstehend':r.kind==='forecast'&&part?'Fallback':r.waiting?'wartet auf Wiederholung':ST[k][1]}</strong>
-   <div class="t">${r?`${r.time} · ${dur(r.duration_s)}${r.kind==='forecast'?` · ${ns}/6`:''}`:'–'}</div></div>`;};
+   if(!r&&lab==='Training'&&noTrain)return `<div class="stage" style="--c:${ST.skip[0]}"><small>${lab}</small><strong>entfällt (R0)</strong><div class="t">kein eigenes Modell</div></div>`;
+   return `<div class="stage" style="--c:${ST[k][0]}"><small>${lab}</small><strong>${!r?'ausstehend':r.aborted?'abgebrochen':r.kind==='forecast'&&part?'Fallback':r.waiting?'wartet auf Wiederholung':ST[k][1]}</strong>
+   <div class="t">${r?`${r.time} · ${dur(r.duration_s)}${r.kind==='forecast'?` · ${ns}/${ne}`:''}`:'–'}</div></div>`;};
   const P=D.forecasts[f?.target]?.[c];
   const fc=f?.forecast?.sqra!=null?f.forecast:P&&{sqra:mean(P.sqra_point?.values),nn_point:mean(P.nn_point?.values),sqra_w95:mean(P.sqra_quantile?.values.map(r=>r[4]-r[0]))};
-  return `<div class="tile" style="--c:${ST[tc][0]}" data-run="${f?.id||t?.id||''}"><div class="hd"><b>${c}</b><span>Zieltag ${dm(f?.target||t?.target)}</span><em>${ok?'eingereicht':part?`nur ${ns}/6`:wt?'Wiederholung':'offen'}</em></div>
-  <div class="pipe">${st(t,'Training')}${st(f,'Abgabe')}</div>${part?`<p class="fb">${esc(fbReason(fb,subsOf(c)))}</p>`:ok&&fb?`<p class="fb">${esc(fbReason(fb,[]).replace(' · eingereicht: ',' · NN ohne EXAA eingereicht, SQRA/Ensemble mit EXAA'))}</p>`:''}
+  return `<div class="tile" style="--c:${ST[tc][0]}" data-run="${f?.id||t?.id||''}"><div class="hd"><b>${c}</b><span>Zieltag ${dm(f?.target||t?.target)}</span><em>${ok?'eingereicht':part?`nur ${ns}/${ne}`:wt?'Wiederholung':'offen'}</em></div>
+  <div class="pipe">${st(t,'Training')}${st(f,'Abgabe')}</div>${part?`<p class="fb">${esc(fbReason(fb,subsOf(c)))}</p>`:ok&&fb?`<p class="fb">${esc(fbShort(fb))}</p>`:''}
   <div class="nums"><div><small>SQRA-Median</small><b>${eur(fc?.sqra)} <span>€/MWh</span></b></div><div><small>NN Punkt</small><b>${eur(fc?.nn_point)} <span>€/MWh</span></b></div><div><small>95 % Breite</small><b>${eur(fc?.sqra_w95,0)} <span>€</span></b></div></div></div>`;}).join('');
  // next run, Berlin clock
  const now=new Date(new Date().toLocaleString('en-US',{timeZone:'Europe/Berlin'}));const m=now.getHours()*60+now.getMinutes();
@@ -301,27 +313,31 @@ function dash(){
  $('#next').innerHTML=`<div class="cd">${dd>=60?Math.floor(dd/60)+' h ':''}${dd%60} min</div><div><small>Nächster Lauf</small><strong>${t} · ${c} ${kk}</strong><small>auf der KIT-VM, Berliner Zeit</small></div>`;
  // issues
  const iss=runs.filter(r=>r.status==='bad'||r.status==='warn').reverse().slice(0,4);
- $('#issues').innerHTML=iss.map(r=>`<li data-run="${r.id}" style="--c:${ST[r.status][0]}"><i></i><div><b>${r.cutoff} ${KIND[r.kind]} ${dm(r.day)} ${r.time}</b> · ${runLab(r)}<small>${esc(why(r)).slice(0,140)}</small></div></li>`).join('')||'<li><div>Keine Hinweise</div></li>';
+ $('#issues').innerHTML=iss.map(r=>`<li data-run="${r.id}" style="--c:${ST[r.status][0]}"><i></i><div><b>${r.cutoff} ${KL(r)} ${dm(r.day)} ${r.time}</b> · ${runLab(r)}<small>${esc(why(r)).slice(0,140)}</small></div></li>`).join('')||'<li><div>Keine Hinweise</div></li>';
  // mini charts: what was submitted on the latest run day with a submission (today, else the day before)
  const subDay=[...days].reverse().find(d=>runs.some(r=>r.day===d&&r.kind==='forecast'&&r.submitted?.length));
- const subs2=['D-2','D-3'].map(c=>{const r=runs.filter(x=>x.day===subDay&&x.cutoff===c&&x.kind==='forecast'&&x.submitted?.length).pop();
-  return r&&D.forecasts[r.target]?.[c]?{c,t:r.target,P:D.forecasts[r.target][c],n:r.submitted.length,time:r.time}:null;}).filter(Boolean);
+ const subs2=CUTS.map(c=>{const r=runs.filter(x=>x.day===subDay&&x.cutoff===c&&x.kind==='forecast'&&x.submitted?.length).pop();
+  return r&&D.forecasts[r.target]?.[c]?{c,t:r.target,P:D.forecasts[r.target][c],n:r.submitted.length,time:r.time,from:Object.values(D.forecasts[r.target][c]).find(p=>p.from)?.from}:null;}).filter(Boolean);
  $('#mini-t').textContent=subDay?`Abgaben ${subDay===todayBerlin()?'heute':'vom '+dm(subDay)}`:'Noch keine Abgaben';
- $('#minis').innerHTML=subs2.map((x,i)=>`<h3 class="mh">${x.c} · Zieltag ${dm(x.t)}<small>${x.time} · ${x.n}/6</small></h3><div class="fig" data-i="${i}"></div>`).join('');
+ $('#minis').innerHTML=subs2.map((x,i)=>`<h3 class="mh">${x.c} · Zieltag ${dm(x.t)}<small>${x.time} · ${x.n} eingereicht${x.from?` · von ${x.from} übernommen (R0)`:''}</small></h3><div class="fig" data-i="${i}"></div>`).join('');
  subs2.forEach((x,i)=>{const P=x.P,box=$(`#minis .fig[data-i="${i}"]`);
   chart(box,{bands:P.ensemble_quantile?[{n:'Ensemble 50/95 %',c:COL.band,q:P.ensemble_quantile.values,op:.16}]:[],
    lines:['ensemble','sqra','nn'].filter(m=>P[m+'_point']).map(m=>({n:MOD[m][0]+' Punkt',c:MOD[m][1],v:P[m+'_point'].values,w:m==='ensemble'?2.4:1.5}))},
    i?document.createElement('div'):$('#mini-k'),null);
-  box.onclick=()=>{fcP='day';fcPick.day=x.t;fcC=x.c;fcView();go('fc');};});
+  box.onclick=()=>{fcP='day';fcPick.day=x.t;fcC=x.c;fcAuto=false;fcView();go('fc');};});
  $('#stamp').textContent='Stand '+dm(D.generated?.slice(0,10))+' '+(D.generated?.slice(11,16)||'');
  $('#src').textContent=`Daten aus results/live (VM-Logs und eingereichte Payloads), ${runs.length} Läufe der letzten Tage. Wird nach jedem VM-Lauf automatisch neu gebaut (GitHub Action).`;
 }
 
+// rgb(...) -> the same colour with the hue turned by dh degrees and the lightness changed by dl points (HSL)
+function shade(rgb,dh,dl){const v=(rgb.match(/[\d.]+/g)||[0,0,0]).slice(0,3).map(x=>x/255),[r,g,b]=v,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;
+ let h=0,s=0;if(d){s=d/(1-Math.abs(2*l-1));h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;}
+ return `hsl(${((h+dh)%360+360)%360} ${Math.round(s*100)}% ${Math.max(20,Math.min(80,Math.round(l*100+dl)))}%)`;}
 const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
 const cv=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color;};
 const MOD={ensemble:['Ensemble'],sqra:['SQRA'],nn:['NN']},CUTC={},COL={};
 function applyLook(){MOD.ensemble[1]=cv('--m-ens');MOD.sqra[1]=cv('--m-sqra');MOD.nn[1]=cv('--m-nn');
- CUTC['D-3']=cv('--c-d3');CUTC['D-2']=cv('--c-d2');CUTC['D-1']=CUTC['D-1_07']=CUTC['D-1_08']=CUTC['D-1_09']=CUTC['D-1_10']=CUTC['D-1_11']=CUTC['D-1_12']=cv('--c-d1');
+ CUTC['D-3']=cv('--c-d3');CUTC['D-2']=cv('--c-d2');CUTC['D-1']=cv('--c-d1');['D-1_07','D-1_08','D-1_09','D-1_10','D-1_11','D-1_12'].forEach((c,i)=>CUTC[c]=shade(CUTC['D-1'],(i-2.5)*22,(i-2.5)*-4));
  Object.assign(COL,{band:cv('--band'),grid:cv('--grid'),mute:cv('--mute'),act:cv('--act'),warn:cv('--warn')});
  document.querySelector('meta[name=theme-color]').content=cv('--bg');}
 const CUTS=['D-3','D-2','D-1_07','D-1_08','D-1_09','D-1_10','D-1_11','D-1_12'];
@@ -397,7 +413,7 @@ function val(t,c,k,met){const p=D.forecasts[t]?.[c]?.[k],y=D.actuals?.[t];if(!p)
 function fcAgg(){
  const key=fcPick[fcP],cal=perDays(fcP,key),td=cal.filter(t=>D.forecasts[t]);
  const cuts=CUTS.filter(c=>td.some(t=>D.forecasts[t][c])),hasY=td.some(t=>D.actuals?.[t]);
- if((fcC==='all'&&cuts.length<2)||(fcC!=='all'&&!cuts.includes(fcC)))fcC=cuts.length>1?'all':cuts[0];
+ if((fcC==='all'&&cuts.length<2)||(fcC!=='all'&&!cuts.includes(fcC))||(fcAuto&&cuts.length>1&&fcC!=='all')){fcC=cuts.length>1?'all':cuts[0];fcAuto=true;}
  if(!hasY)fcMet='mean';if(fcC==='all'&&!METOK(fcMet,fcM))fcMet=fcM.endsWith('point')?'rmse':'pinball';
  $('#fccut').innerHTML=(cuts.length>1?[['all','Alle Cut-offs']]:[]).concat(cuts.map(c=>[c,c])).map(([k,l])=>`<button class="chip" aria-pressed="${k===fcC}" data-fc="${k}">${l}</button>`).join('')+`<button class="chip" aria-pressed="${showTest}" data-test="1" title="Nicht eingereichte Probeläufe einblenden">Probeläufe</button>`;
  $('#fcmod').innerHTML=SUBK.map(k=>`<button class="chip" aria-pressed="${fcC==='all'?k===fcM:fcSel.has(k)}" data-fm="${k}" style="${k.endsWith('quantile')?'border-style:dashed':''}">${lab(k)}</button>`).join('');
@@ -415,12 +431,15 @@ function fcAgg(){
  if(fcC==='all'){
   const met=hasY?'err':'mean';
   $('#fctab-t').textContent=hasY?`Ø Fehler pro Tag je Cut-off (kleiner ist besser)`:'Ø Tagesmittel je Cut-off (€/MWh)';
-  $('#fctab').innerHTML=`<tr><th>Modell</th>${cuts.map(c=>`<th>${c}</th>`).join('')}<th>Δ</th><th>n</th></tr>`+SUBK.map(k=>{
-   const paired=td.filter(t=>cuts.every(c=>val(t,c,k,met)!=null)); // same days for every cut-off
-   const v=cuts.map(c=>mean(paired.map(t=>val(t,c,k,met))));
-   let d='–';if(paired.length&&v[0]){const p=(v[v.length-1]-v[0])/v[0]*100;d=hasY?`<span style="color:${p<0?'var(--ok)':'var(--bad)'}">${p>0?'+':''}${eur(p)} %</span>`:`${p>0?'+':''}${eur(p)} %`;}
-   return `<tr${k===fcM?' style="background:var(--card2)"':''}><td>${lab(k)}${hasY?` <small class="mute">${mfmt(k)}</small>`:''}</td>${v.map(x=>`<td>${eur(x)}</td>`).join('')}<td>${d}</td><td>${paired.length}</td></tr>`;}).join('');
-  $('#fc-n').textContent=`Gepaart: je Modell nur Tage, an denen alle ${cuts.length} Cut-offs vorliegen (n). Δ vom frühesten zum spätesten Cut-off.`+(hasY?' Signifikanz (GW-Test mit Holm) folgt, sobald genug Tage vorliegen.':` Ist-Preise fehlen für diesen Zeitraum noch, daher nur Tagesmittel statt Fehler.`);
+  $('#fctab').innerHTML=`<tr><th>Modell</th>${cuts.map(c=>`<th>${c}</th>`).join('')}<th>Δ</th><th>n Δ</th></tr>`+SUBK.map(k=>{
+   const ds=cuts.map(c=>td.filter(t=>val(t,c,k,met)!=null)),v=ds.map((l,i)=>mean(l.map(t=>val(t,cuts[i],k,met))));
+   // Δ paired: earliest and latest cut-off that have this model, on the days where both have it
+   const ia=ds.findIndex(l=>l.length),ib=ds.length-1-[...ds].reverse().findIndex(l=>l.length);
+   const pd=ia>=0&&ib>ia?ds[ia].filter(t=>ds[ib].includes(t)):[];
+   const pa=mean(pd.map(t=>val(t,cuts[ia],k,met))),pb=mean(pd.map(t=>val(t,cuts[ib],k,met)));
+   let d='–';if(pd.length&&pa){const p=(pb-pa)/pa*100;d=(hasY?`<span style="color:${p<0?'var(--ok)':'var(--bad)'}">`:'<span>')+`${p>0?'+':''}${eur(p)} %</span> <small class="mute">${cuts[ia]}→${cuts[ib]}</small>`;}
+   return `<tr${k===fcM?' style="background:var(--card2)"':''}><td>${lab(k)}${hasY?` <small class="mute">${mfmt(k)}</small>`:''}</td>${v.map((x,i)=>`<td>${eur(x)}${ds[i].length?` <small class="mute">n=${ds[i].length}</small>`:''}</td>`).join('')}<td>${d}</td><td>${pd.length}</td></tr>`;}).join('');
+  $('#fc-n').textContent=`Je Cut-off Mittel über seine eigenen Tage im Zeitraum (n je Zelle); die Spalten sind daher nicht gepaart und nur beschreibend vergleichbar. Δ gepaart: frühester gegen spätesten Cut-off mit diesem Modell, nur über gemeinsame Tage (n Δ).`+(hasY?' Signifikanz (GW-Test mit Holm) folgt, sobald genug Tage vorliegen.':` Ist-Preise fehlen für diesen Zeitraum noch, daher nur Tagesmittel statt Fehler.`);
  }else{
   $('#fctab-t').textContent=`Alle 6 Einreichungen ${fcC} · ${perLabel(fcP,key)}`;
   $('#fctab').innerHTML=`<tr><th>Modell</th><th>Tage</th><th>Mittel</th><th>95 %</th>${hasY?'<th>Fehler</th><th>Abd. 50/95</th>':''}</tr>`+SUBK.map(k=>{
@@ -455,10 +474,10 @@ function dayChart(box,lines,cal,keyEl,readEl,unit,met){
   svg.onmousemove=mv;svg.ontouchmove=mv;svg.ontouchstart=mv;};
  if(box._ro)box._ro.disconnect();box._ro=new ResizeObserver(draw);box._ro.observe(box);
 }
-let fcT=null,fcC='all',fcSel=new Set(['ensemble_point','sqra_point','nn_point','ensemble_quantile']),fcM='ensemble_point';
+let fcAuto=true,fcT=null,fcC='all',fcSel=new Set(['ensemble_point','sqra_point','nn_point','ensemble_quantile']),fcM='ensemble_point';
 function fcDay(){
  fcT=$('#fcsel').value;const F=D.forecasts[fcT]||{},y=D.actuals?.[fcT],cuts=CUTS.filter(c=>F[c]);
- if((fcC==='all'&&cuts.length<2)||(fcC!=='all'&&!F[fcC]))fcC=cuts.length>1?'all':cuts[0];
+ if((fcC==='all'&&cuts.length<2)||(fcC!=='all'&&!F[fcC])||(fcAuto&&cuts.length>1&&fcC!=='all')){fcC=cuts.length>1?'all':cuts[0];fcAuto=true;}
  $('#fccut').innerHTML=(cuts.length>1?[['all','Alle Cut-offs']]:[]).concat(cuts.map(c=>[c,c])).map(([k,l])=>`<button class="chip" aria-pressed="${k===fcC}" data-fc="${k}">${l}</button>`).join('')+`<button class="chip" aria-pressed="${showTest}" data-test="1" title="Nicht eingereichte Probeläufe einblenden">Probeläufe</button>`;
  $('#fcmod').innerHTML=SUBK.map(k=>`<button class="chip" aria-pressed="${fcC==='all'?k===fcM:fcSel.has(k)}" data-fm="${k}" style="${k.endsWith('quantile')?'border-style:dashed':''}">${lab(k)}</button>`).join('');
  const day=new Date(fcT+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});
@@ -467,7 +486,7 @@ function fcDay(){
  if(fcC==='all'){
   const q=fcM.endsWith('quantile');
   spec={bands:q?cuts.map(c=>({n:`${c} 95 %`,c:CUTC[c],q:F[c][fcM]?.values||[],op:.08})):[],
-   lines:cuts.filter(c=>F[c][fcM]).map(c=>({n:c+(q?' Median':''),c:CUTC[c],v:pointOf(fcM,F[c][fcM]),w:c===cuts[cuts.length-1]?2.4:1.6})).concat(yl)};
+   lines:cuts.filter(c=>F[c][fcM]).map(c=>({n:c+(F[c][fcM].from?` (= ${F[c][fcM].from}, R0)`:'')+(q?' Median':''),c:CUTC[c],v:pointOf(fcM,F[c][fcM]),w:c===cuts[cuts.length-1]?2.4:1.6,dash:!!F[c][fcM].from})).concat(yl)};
   $('#fc-t').textContent=`${lab(fcM)} · Zieltag ${day} · alle Cut-offs`;
  }else{
   const P=F[fcC];const sel=SUBK.filter(k=>fcSel.has(k)&&P[k]);
@@ -480,7 +499,7 @@ function fcDay(){
  const sc=(k,p)=>score(k,p,y), fmtS=k=>k.endsWith('point')?'RMSE':'Pinball';
  if(fcC==='all'){
   $('#fctab-t').textContent=y?'Fehler je Cut-off (kleiner ist besser)':'Tagesmittel je Cut-off (€/MWh)';
-  $('#fctab').innerHTML=`<tr><th>Modell</th>${cuts.map(c=>`<th>${c}</th>`).join('')}<th>${y?'Δ Fehler':'Ø |Revision|'}</th></tr>`+SUBK.map(k=>{
+  $('#fctab').innerHTML=`<tr><th>Modell</th>${cuts.map(c=>`<th>${c}${Object.values(F[c]).some(p=>p.from)?` <small class="mute">R0</small>`:''}</th>`).join('')}<th>${y?'Δ Fehler':'Ø |Revision|'}</th></tr>`+SUBK.map(k=>{
    const v=cuts.map(c=>F[c][k]?(y?sc(k,F[c][k]):mean(pointOf(k,F[c][k]))):null);
    const a=cuts.find(c=>F[c][k]),b=[...cuts].reverse().find(c=>F[c][k]);
    let d='–';
@@ -494,19 +513,19 @@ function fcDay(){
   $('#fctab-t').textContent=`Alle 6 Einreichungen ${fcC}`;
   $('#fctab').innerHTML=`<tr><th>Modell</th><th>Ø</th><th>Min</th><th>Max</th><th>Ø 95 %</th>${y?'<th>Fehler</th><th>Abd. 50/95</th>':''}</tr>`+SUBK.map(k=>{const p=P[k];if(!p)return `<tr><td>${lab(k)}</td><td colspan="${y?6:4}" class="mute">fehlt</td></tr>`;
    const v=pointOf(k,p),q=k.endsWith('quantile');
-   return `<tr><td>${lab(k)}${p.sent?'':' <small style="color:var(--warn)">nicht eingereicht</small>'}</td><td>${eur(mean(v))}</td><td>${eur(Math.min(...v),0)}</td><td>${eur(Math.max(...v),0)}</td><td>${q?eur(mean(p.values.map(r=>r[4]-r[0])),0):'–'}</td>${y?`<td>${eur(sc(k,p))} <small class="mute">${fmtS(k)}</small></td><td>${q?`${eur(cover(p,y,1,3),2)} / ${eur(cover(p,y,0,4),2)}`:'–'}</td>`:''}</tr>`;}).join('');
+   return `<tr><td>${lab(k)}${p.sent?'':' <small style="color:var(--warn)">nicht eingereicht</small>'}${p.from?` <small class="mute">von ${p.from} (R0)</small>`:''}</td><td>${eur(mean(v))}</td><td>${eur(Math.min(...v),0)}</td><td>${eur(Math.max(...v),0)}</td><td>${q?eur(mean(p.values.map(r=>r[4]-r[0])),0):'–'}</td>${y?`<td>${eur(sc(k,p))} <small class="mute">${fmtS(k)}</small></td><td>${q?`${eur(cover(p,y,1,3),2)} / ${eur(cover(p,y,0,4),2)}`:'–'}</td>`:''}</tr>`;}).join('');
   $('#fc-n').textContent=`Quelle: die Payloads, wie sie an die Arena gingen (payload_*.json in results/live/${fcC}/${fcT}). Punkt = Challenge 2, Quantil = Challenge 8 mit den Quantilen ${QL.join(', ')}.`+(y?'':' Fehler und Abdeckung erscheinen, sobald Ist-Preise vorliegen.');
  }
 }
 
 function runsView(f='all'){
- const fs=[['all','Alle'],['D-3','D-3'],['D-2','D-2'],['train','Training'],['forecast','Abgabe'],['bad','Probleme']];
+ const fs=[['all','Alle'],['D-3','D-3'],['D-2','D-2'],['D-1','D-1'],['train','Training'],['forecast','Abgabe'],['bad','Probleme']];
  $('#runf').innerHTML=fs.map(([k,l])=>`<button class="chip" aria-pressed="${k===f}" data-rf="${k}">${l}</button>`).join('');
- const l=runs.filter(r=>f==='all'||r.cutoff===f||r.kind===f||(f==='bad'&&(r.status==='bad'||r.status==='warn')));
+ const l=runs.filter(r=>f==='all'||r.cutoff===f||(f==='D-1'&&r.cutoff.startsWith('D-1_'))||r.kind===f||(f==='bad'&&(r.status==='bad'||r.status==='warn')));
  const by=[...new Set(l.map(r=>r.day))].sort().reverse();
  $('#runs').innerHTML=by.map(d=>`<div class="day">${new Date(d+'T12:00').toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'2-digit'})}</div>`+
   l.filter(r=>r.day===d).reverse().map(r=>`<button class="run" data-run="${r.id}" style="--c:${ST[r.status][0]}"><time>${r.time}</time>
-  <div><span class="tag">${r.cutoff}</span><span class="tag">${KIND[r.kind]}</span><small>Zieltag ${dm(r.target)}${r.skipped?' · war bereits eingereicht':r.kind==='forecast'?` · ${r.submitted.length}/6 eingereicht`:''}</small></div>
+  <div><span class="tag">${r.cutoff}</span><span class="tag">${KL(r)}</span><small>Zieltag ${dm(r.target)}${r.skipped?' · war bereits eingereicht':r.kind==='forecast'?` · ${r.submitted.length}/${r.expected||6} eingereicht`:''}</small></div>
   <em>${runLab(r)}<small>${dur(r.duration_s)}</small></em></button>`).join('')).join('')||'<p class="mute">Keine Läufe.</p>';
 }
 
@@ -515,9 +534,9 @@ function openRun(id){
  const fc=r.forecast;
  const rows=fc?[['SQRA-Median',fc.sqra,fc.sqra_w95],['NN Punkt',fc.nn_point,null],['NN Quantil-Median',fc.nn_q,fc.nn_w95]]:[];
  const info=s=>Object.entries(s).filter(([k])=>!['step','t_s'].includes(k)).map(([k,v])=>`${k}=${Array.isArray(v)?v.join('/'):v}`).join(', ');
- $('#sheetIn').innerHTML=`<div class="grab"></div><span class="tag">${r.cutoff}</span><span class="tag">${KIND[r.kind]}</span><span class="tag" style="color:${ST[r.status][0]}">${runLab(r)}</span>
+ $('#sheetIn').innerHTML=`<div class="grab"></div><span class="tag">${r.cutoff}</span><span class="tag">${KL(r)}</span><span class="tag" style="color:${ST[r.status][0]}">${runLab(r)}</span>
  <h2 style="font-size:26px;margin-top:10px">${dm(r.day)} ${r.time} · Zieltag ${dm(r.target)}</h2>
- <p class="mute sm">Laufzeit ${dur(r.duration_s)} · Exit-Code ${r.exit_code??'–'} · Tests ${r.tests?`${r.tests.passed} ok${r.tests.failed?', '+r.tests.failed+' fehlgeschlagen':''}`:'–'}${r.kind==='forecast'?` · ${r.submitted.length}/6 eingereicht`:''}</p>
+ <p class="mute sm">Laufzeit ${dur(r.duration_s)} · Exit-Code ${r.exit_code??'–'} · Tests ${r.tests?`${r.tests.passed} ok${r.tests.failed?', '+r.tests.failed+' fehlgeschlagen':''}`:'–'}${r.kind==='forecast'?` · ${r.submitted.length}/${r.expected||6} eingereicht`:''}</p>
  ${r.errors?.length?`<div class="err">${r.errors.map(esc).join('<br>')}</div>`:''}
  ${r.warnings?.length?`<div class="err" style="border-color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent)">${r.warnings.map(esc).join('<br>')}</div>`:''}
  ${rows.length?`<table><tr><th>Modell</th><th>Ø €/MWh</th><th>95 % Breite</th></tr>${rows.map(([n,v,w])=>`<tr><td>${n}</td><td>${eur(v)}</td><td>${eur(w)}</td></tr>`).join('')}</table>`:''}
@@ -545,13 +564,13 @@ function go(v){document.querySelectorAll('nav button').forEach(b=>b.dataset.v===
 
 function settings(){
  $('#sheetIn').innerHTML=`<div class="grab"></div><h2>Benachrichtigungen</h2><div class="set">
- ${[['Training abgeschlossen','02:00 D-3, 02:30 D-2',1],['Abgabe abgeschlossen','mit Payloads und Tagesmittel',1],['Nur bei Problemen','Fehlversuch, Rückfall, Flag',0],['Warnung 11:50','wenn ein Cut-off noch nicht eingereicht ist',1],['Nachtruhe 23–07 Uhr','nachts nur Fehler',1]]
+ ${[['Training abgeschlossen',SCHED.filter(x=>x[2]==='Training').map(x=>x[0]+' '+x[1]).join(', '),1],['Abgabe abgeschlossen','mit Payloads und Tagesmittel',1],['Nur bei Problemen','Fehlversuch, Rückfall, Flag',0],['Warnung 11:50','wenn ein Cut-off noch nicht eingereicht ist',1],['Nachtruhe 23–07 Uhr','nachts nur Fehler',1]]
   .map(([t,s,c])=>`<label><div>${t}<small>${s}</small></div><input class="sw" type="checkbox" ${c?'checked':''}></label>`).join('')}</div>
  <p class="note">Der Versand der Push-Nachrichten wird im nächsten Schritt angebunden.</p><button class="btn" style="width:100%" id="closeSheet">Schließen</button>`;
  $('#sheet').classList.add('on');}
 
 // init
-$('#logsel').innerHTML=days.slice().reverse().map(d=>`<optgroup label="${dm(d)}">${runs.filter(r=>r.day===d).reverse().map(r=>`<option value="${r.id}">${r.time} ${r.cutoff} ${KIND[r.kind]} · ${runLab(r)}</option>`).join('')}</optgroup>`).join('');
+$('#logsel').innerHTML=days.slice().reverse().map(d=>`<optgroup label="${dm(d)}">${runs.filter(r=>r.day===d).reverse().map(r=>`<option value="${r.id}">${r.time} ${r.cutoff} ${KL(r)} · ${runLab(r)}</option>`).join('')}</optgroup>`).join('');
 $('#logf').innerHTML=[['all','Alles'],['steps','Schritte'],['prob','Probleme']].map(([k,l])=>`<button class="chip" aria-pressed="${k==='all'}" data-lf="${k}">${l}</button>`).join('');
 const bad=runs.filter(r=>r.day===today&&r.status==='bad').length;
 if(bad)document.querySelector('nav [data-v=runs]').insertAdjacentHTML('beforeend',`<span class="badge">${bad}</span>`);
@@ -574,7 +593,7 @@ document.addEventListener('click',e=>{
  const tb=e.target.closest('[data-test]');if(tb){showTest=!showTest;applyFc();fcView();}
  const fpb=e.target.closest('[data-fp]');if(fpb){fcP=fpb.dataset.fp;fcView();}
  const fxb=e.target.closest('[data-fx]');if(fxb&&!fxb.disabled){fcMet=fxb.dataset.fx;fcView();}
- const fcb=e.target.closest('[data-fc]');if(fcb){fcC=fcb.dataset.fc;fcView();}
+ const fcb=e.target.closest('[data-fc]');if(fcb){fcC=fcb.dataset.fc;fcAuto=false;fcView();}
  const fmb=e.target.closest('[data-fm]');if(fmb){const k=fmb.dataset.fm;if(fcC==='all')fcM=k;else{fcSel.has(k)?fcSel.delete(k):fcSel.add(k);}fcView();}
  const r=e.target.closest('[data-run]');if(r&&r.dataset.run&&!e.target.closest('.sheet'))openRun(r.dataset.run);
  if(e.target.id==='closeSheet'||e.target.id==='sheet')$('#sheet').classList.remove('on');});
