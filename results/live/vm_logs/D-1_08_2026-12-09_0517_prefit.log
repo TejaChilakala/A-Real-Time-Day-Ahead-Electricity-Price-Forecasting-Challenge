@@ -19,3 +19,9 @@ SerializationVersion: 1.1.0.1
 Berlin time 2026-12-09 05:17, cutoff D-1_08, submit=False, prefit=True, prepare=False, finalize=False, jobs=2, waited for the lock 0 s
 code version ba0a6513
 
+
+live_cutoff exit code 1
+**********************
+Windows PowerShell transcript end
+End time: 20261208210503
+**********************
