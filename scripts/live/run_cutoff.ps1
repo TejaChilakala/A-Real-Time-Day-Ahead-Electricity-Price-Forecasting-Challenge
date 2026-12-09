@@ -120,7 +120,12 @@ function Try-Lock {
         $item = Get-Item $Lock -ErrorAction SilentlyContinue
         $age = if ($item) { ((Get-Date) - $item.LastWriteTime).TotalMinutes } else { 0 }
         $proc = if ($owner -gt 0) { Get-Process -Id $owner -ErrorAction SilentlyContinue } else { $null }
-        $alive = $proc -and ($proc.ProcessName -match "powershell|pwsh") -and (($ticks -eq 0) -or ($proc.StartTime.Ticks -eq $ticks))
+        # StartTime of a process in another logon session or with other rights (e.g. an elevated console vs. a task)
+        # can be unreadable: then it counts as alive. Removing a live owner's lock let D-1_07 (06:00 task) run in
+        # parallel with the D-1_08 training on 09.12.2026 (stale feature cache, interrupted git rebase).
+        $st = $null
+        if ($proc) { try { $st = $proc.StartTime.Ticks } catch { $st = $null } }
+        $alive = $proc -and ($proc.ProcessName -match "powershell|pwsh") -and (($ticks -eq 0) -or ($null -eq $st) -or ($st -eq $ticks))
         if (($owner -gt 0 -and -not $alive) -or ($owner -eq 0 -and $age -gt 1)) {
             # remove exactly the file just judged stale: hold a handle that only allows deletion (no other process can
             # open or replace it meanwhile), re-read it, delete only if unchanged (review 09.12.2026)
