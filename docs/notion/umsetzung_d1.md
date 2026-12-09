@@ -542,6 +542,27 @@ wird in der Arbeit so berichtet. Das heutige D-1_10 (09 + Last) bleibt nur als b
   `run_cutoff.ps1`. Betreff „RÜCKFALL“ und Push „mit Rückfall“ (Priorität 4), wenn alle Probleme durch eine Regel
   abgefangen wurden.
 - **Monitor-App** (`webapp/`): alle acht Cut-offs, Zeitplan aus `schedule.py` (in `data.js`), Rückfall-Grund je Kachel.
+  Korrekturen nach unabhängiger Prüfung der D-1-Anzeige (09.12.2026, Daten 08./09.12., 26 D-1-Logs):
+  - `build_data.py` liest das JSON-Log (`run_log.json`, `prefit_log.json`, `prepare_log.json`, `run_log_r0.json`)
+    auch dann, wenn das PowerShell-Transcript keine Schrittzeile enthält (bei einigen D-1-Tasks kommt die Python-Ausgabe
+    nicht im Transcript an). Zuordnung zum Lauf: gleicher Lauftag und letzter Schritt innerhalb der Transcript-Dauer
+    (höchstens 10 min Abstand). Vorher stand z. B. D-1_12 08.12. 11:24 auf „fehlgeschlagen, 0/6“, obwohl 6
+    `submitted_*`-Marker vorliegen.
+  - Flags kommen aus dem JSON-Log (die Transcript-Zeile bricht je nach Konsolenbreite bei 120 oder 165 Zeichen um,
+    die Breite wird jetzt je Log bestimmt). Läufe mit Transcript-Ende ohne Exit-Code heißen „abgebrochen“ (Fehler)
+    statt „läuft“. Rolle je Lauf: Training, Vorbereitung, Abgabe, Wiederholung, Abgabe (R0).
+  - Soll-Anzahl je Cut-off: 2 Payloads bei „NN only“ (kein LEAR-Backtest), sonst 6; die Tagesbilanz zählt gegen diese
+    Zahl. Fehlgeschlagene Trainingsläufe werden getrennt von Abgabe-Fehlversuchen gezählt.
+  - Rückfall-Text je Grund (R0: „alle Payloads von D-1_09 übernommen“, Nachtmodell statt Neufit, EXAA fehlte);
+    D-1_10 zeigt „Training entfällt (R0)“. Von R0 kopierte Payloads (`fallback_*.json`) sind im Prognose-Tab
+    gestrichelt und als „= D-1_09, R0“ gekennzeichnet.
+  - Wochen-/Monatstabelle: Mittel je Cut-off über seine eigenen Tage (n je Zelle, nicht gepaart, beschreibend);
+    Δ gepaart zwischen frühestem und spätestem Cut-off über gemeinsame Tage (n Δ). Vorher verlangte die Tabelle alle
+    Cut-offs am selben Tag und blieb leer (n = 0).
+  - Mini-Charts und Lauf-Filter mit D-1, eigene Farbe je D-1-Cut-off.
+  - GitHub Pages: Build und Deploy in getrennten Jobs plus zweiter Deploy-Versuch nach 30 s. Grund: 7 von 47
+    Deploys (06.–09.12.) scheiterten mit „No artifacts named github-pages“, die Abfrage kam 0,3–0,5 s nach dem Upload.
+    Ein Neustart eines solchen Laufs scheitert ebenfalls („Multiple artifacts“), daher Aufteilung statt Rerun.
 
 ### 7.6 Absicherungen aus der Code-Prüfung (09.12.2026)
 
