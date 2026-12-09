@@ -450,7 +450,9 @@ def nn_frame(cutoff: str, frame: pd.DataFrame, kind: str, target: pd.Timestamp |
     from pipeline.nn.features import apply_config, compact_frame
     cfg, source = nn_live.tuned_config(cutoff, kind)
     cfg = nn_live.without_exaa(cfg, frame)  # EXAA fallback: level='exaa' -> 'd'
-    compact = compact_frame(cutoff)
+    # the table this run built, not the cache on disk: a parallel run that fetched new data in between made the
+    # cache "stale" and stopped the D-1_07 night training on 09.12.2026 (identical content, same fingerprint)
+    compact = compact_frame(cutoff, frame=frame)
     compact_live = compact_frame(cutoff, frame=frame_live) if frame_live is not None else compact
     cfg = nn_live.without_dwind(cfg, compact_live, target)  # dwind fallback (only with a target, not in the prefit)
     f, cols = apply_config(compact, cfg)
