@@ -170,6 +170,10 @@ table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
 th{color:var(--mute);font-weight:500;text-align:right;padding:6px 4px;white-space:nowrap;border-bottom:1px solid var(--line)}
 td{text-align:right;padding:8px 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
+/* info sheet (bell): text tables wrap and stay left-aligned */
+table.info th,table.info td{white-space:normal;text-align:left;vertical-align:top;word-break:break-word}table.info td:first-child{width:34%}table.info code{font-size:12px}
+table.info.prio td:nth-child(3),table.info.prio th:nth-child(3){white-space:nowrap;width:1%}
+table.info.runs td:first-child,table.info.runs td:nth-child(2){width:auto;white-space:nowrap}
 /* sheet */
 .sheet{position:fixed;inset:0;z-index:9;background:rgba(3,6,20,.5);display:none;align-items:flex-end;justify-content:center}
 .sheet.on{display:flex}
@@ -197,7 +201,7 @@ nav .badge{position:absolute;top:3px;left:calc(50% + 8px);background:var(--bad);
 <div class="app">
 <header><b>DayAhead Monitor</b><small id="stamp"></small>
 <button class="icon" id="reload" aria-label="Neu laden" title="Neuesten Stand holen"><svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg></button>
-<button class="icon" id="gear" aria-label="Benachrichtigungen"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg></button></header>
+<button class="icon" id="gear" aria-label="Benachrichtigungen (Info)" title="Was die VM wann meldet"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg></button></header>
 <div class="looks" id="looks"></div>
 <main>
 <div class="view on" id="v-dash">
@@ -566,12 +570,38 @@ function logView(){
 function go(v){document.querySelectorAll('nav button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$('main').scrollTo(0,0);}
 
+// bell: what the VM actually sends (scripts/live/notify.py, run_cutoff.ps1); read-only, the app cannot change it
 function settings(){
- $('#sheetIn').innerHTML=`<div class="grab"></div><h2>Benachrichtigungen</h2><div class="set">
- ${[['Training abgeschlossen',SCHED.filter(x=>x[2]==='Training').map(x=>x[0]+' '+x[1]).join(', '),1],['Abgabe abgeschlossen','mit Payloads und Tagesmittel',1],['Nur bei Problemen','Fehlversuch, Rückfall, Flag',0],['Warnung 11:50','wenn ein Cut-off noch nicht eingereicht ist',1],['Nachtruhe 23–07 Uhr','nachts nur Fehler',1]]
-  .map(([t,s,c])=>`<label><div>${t}<small>${s}</small></div><input class="sw" type="checkbox" ${c?'checked':''}></label>`).join('')}</div>
- <p class="note">Der Versand der Push-Nachrichten wird im nächsten Schritt angebunden.</p><button class="btn" style="width:100%" id="closeSheet">Schließen</button>`;
- $('#sheet').classList.add('on');}
+ const now=berlin(new Date()),nm=now.getHours()*60+now.getMinutes();
+ const day=todayBerlin(),tr=runs.filter(x=>x.day===day);
+ const row=([t,c,k])=>{const [h,m]=t.split(':').map(Number),d=h*60+m;
+  // the D-1 training chain (03:00) starts one training per D-1 cut-off one after another: summarise them
+  const chain=c==='D-1'?tr.filter(x=>x.cutoff.startsWith('D-1_')&&x.kind==='train'):null;
+  const r=chain?null:tr.find(x=>x.cutoff===c&&x.time===t);
+  const st=chain&&chain.length?`<span style="color:${ST[chain.some(x=>x.status==='bad')?'bad':chain.some(x=>x.status==='warn')?'warn':'ok'][0]}">${chain.filter(x=>x.status==='ok'||x.status==='warn').length}/${chain.length} fertig</span>`
+   :r?`<span style="color:${ST[r.status][0]}">${runLab(r)}</span>`:d<=nm?'<span class="mute">kein Lauf</span>':'<span class="mute">geplant</span>';
+  return `<tr${!r&&d>nm&&!row.next?(row.next=1,' style="background:var(--card2)"'):''}><td>${t}</td><td>${c}</td><td>${k}</td><td>${st}</td></tr>`;};
+ row.next=0;
+ const P=[['Abgabe fertig','„D-1_09 Abgabe fertig“: 6/6 eingereicht, SQRA- und NN-Tagesmittel','3','mit Ton'],
+  ['Training oder Vorbereitung fertig','„Modelle für die Abgabe vortrainiert“','2','still'],
+  ['Problem, das eine Rückfallregel abgefangen hat','„… mit Rückfall“: R0, R2, älterer Wetterlauf, Nachtmodell, wartet auf Wiederholung','4','mit Ton'],
+  ['Problem','„… PROBLEM“: Exit-Code, Fehler, fehlgeschlagener Gesundheitscheck, Lauf wegen belegter Sperre übersprungen','4','mit Ton'],
+  ['Wiederholung, alles schon eingereicht','kein Push (Mail wie sonst)','–','–']];
+ $('#sheetIn').innerHTML=`<div class="grab"></div><h2>Benachrichtigungen</h2>
+ <p class="sm mute">Nur Information: Mail und Push verschickt die KIT-VM nach jedem Lauf (<code>scripts/live/notify.py</code>). Diese App kann daran nichts ändern.</p>
+ <h3 style="margin-top:14px">Push (ntfy) je Lauf</h3>
+ <table class="info prio"><tr><th>Ereignis</th><th>Nachricht</th><th>Prio</th></tr>${P.map(([e,n,pr,t])=>`<tr><td>${e}</td><td class="sm">${esc(n)}</td><td>${pr}<br><small class="mute">${t}</small></td></tr>`).join('')}</table>
+ <p class="sm mute">Prio = ntfy-Priorität 1–5; „still“ heißt ohne Ton (Android). Ein Tipp auf die Nachricht öffnet diese App, wenn auf der VM <code>NTFY_CLICK</code> gesetzt ist. Mail kommt nach jedem Lauf mit Betreff „[DayAhead &lt;Cut-off&gt;] OK / RÜCKFALL / PROBLEM“.</p>
+ <h3 style="margin-top:14px">Ändern</h3>
+ <table class="info"><tr><th>Wo</th><th>Was</th></tr>
+ <tr><td>VM, Datei <code>.env</code></td><td class="sm"><code>NTFY_LEVEL=problems</code>: Push nur bei Problemen und Rückfällen · <code>NOTIFY_MAIL=0</code>: keine Mail · gilt ab dem nächsten Lauf</td></tr>
+ <tr><td>ntfy-App am Handy</td><td class="sm">Thema stummschalten oder Benachrichtigungston je Priorität; unter Android zusätzlich „Mindestpriorität“ je Thema (z. B. 4 = nur Probleme)</td></tr>
+ <tr><td>VM, Test</td><td class="sm"><code>python scripts/live/notify.py --cutoff D-3 --test</code> schickt eine Testmail und einen Test-Push</td></tr></table>
+ <h3 style="margin-top:14px">Läufe heute (${dm(day)})</h3>
+ <table class="info runs"><tr><th>Zeit</th><th>Cut-off</th><th>Lauf</th><th>Stand</th></tr>${SCHED.map(row).join('')}</table>
+ <p class="sm mute">Zeiten aus <code>pipeline/operational/schedule.py</code>, Berliner Zeit; der nächste geplante Lauf ist hinterlegt. Wiederholungen laufen nur, wenn der Hauptlauf nicht alles eingereicht hat; „kein Lauf“ ist dort also normal.</p>
+ <button class="btn" style="width:100%;margin-top:10px" id="closeSheet">Schließen</button>`;
+ $('#sheet').classList.add('on');$('#sheetIn').scrollTop=0;}
 
 // init
 $('#logsel').innerHTML=days.slice().reverse().map(d=>`<optgroup label="${dm(d)}">${runs.filter(r=>r.day===d).reverse().map(r=>`<option value="${r.id}">${r.time} ${r.cutoff} ${KL(r)} · ${runLab(r)}</option>`).join('')}</optgroup>`).join('');
