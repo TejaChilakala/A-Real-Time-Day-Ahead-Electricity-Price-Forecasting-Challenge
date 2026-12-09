@@ -1,0 +1,23 @@
+{
+ "cutoff": "D-1_10",
+ "days": [
+  "2026-09-01",
+  "2026-12-08"
+ ],
+ "week_load": true,
+ "gas": true,
+ "dwind": true,
+ "members": {
+  "56": {
+   "X_shape": [
+    397,
+    1188
+   ],
+   "n_days": 99,
+   "wall_s": 312.4,
+   "cpu_s_per_day_median": 27.61,
+   "median_nonzero_coef": 18.0
+  }
+ },
+ "feature_commit": "6c17d18d49d34ab1c152e6a8f269b34f32c00ab8"
+}
