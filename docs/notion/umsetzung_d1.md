@@ -26,7 +26,7 @@ Validierungstage (Validierung 04.–31.08. in allen D-1-Läufen leer, `n_days: 0
 | Merkmalstabellen 07–12 (Training + Live) | fertig | `pipeline/features/icon_d1.py`, `tests/test_features_icon_d1.py` |
 | NN-Backtest Punkt + Quantil, alle 6 Cut-offs, 01.09.–30.11. | fertig | `results/nn_backtest/D-1_<hh>/`, `scripts/analysis/run_d1_backtests.sh` |
 | LEAR 56/112/364 + SQRA, 07–09 (01.09.–06.12.) und 10–12 (01.09.–02.12.) | fertig | `results/cutoff_backtest/D-1_<hh>/`, `scripts/analysis/run_d1_late_lear.sh` |
-| Auswertungen | fertig | `reports/d1_backtest/summary.json`, `lear_vs_nn.json`, `december.json`, `late_cutoffs.json`, `overview.json`, `wind_variants.json` |
+| Auswertungen | fertig | `reports/d1_backtest/summary.json`, `lear_vs_nn.json`, `december.json`, `late_cutoffs_order0812.json` (Reihenfolge 08.12.; neue Reihenfolge folgt in `late_cutoffs.json`), `overview.json`, `wind_variants.json` |
 | Windvarianten 120 m / Leistungskurve (vorab registriert) | ausgewertet, nicht übernommen; LEAR-Teil nicht gelaufen | `reports/d1_backtest/wind120_preregistration.md` |
 | Live-Ablauf 07/08/09 | im VM-Zeitplan; 08.12.: nur 09 erfolgreich | `pipeline/operational/live_cutoff.py`, `scripts/live/register_tasks.ps1` |
 | Rückfälle, globale Sperre, neuer Zeitplan (Phase 1, Abschnitt 7) | gebaut 09.12. (`claude/d-1`), Merge auf `main` und Registrierung auf der VM ausstehend | `pipeline/operational/schedule.py`, `live_cutoff.py`, `scripts/live/run_cutoff.ps1`, `tests/test_live_fallbacks.py` |
@@ -314,7 +314,10 @@ Befunde (In-Sample):
 Vorab festgelegt: Schrittliste und Testmethode in `scripts/analysis/eval_d1_late.py` (Commit `76ae3de2`,
 08.12. 01:13 UTC, vor dem Commit der NN-Ergebnisse `45e8d497` 01:31 UTC und vor allen LEAR-Läufen; belegt ist nur die
 Commit-Reihenfolge). Verlust: Punkt RMSE/Tag, Quantil Pinball/Tag; GW zweiseitig, Holm über die 3 Schritte je Modell,
-dazu gepaarter t-Test. Quelle `reports/d1_backtest/late_cutoffs.json` (`<modell>.steps`).
+dazu gepaarter t-Test. Quelle `reports/d1_backtest/late_cutoffs_order0812.json` (`<modell>.steps`).
+**Achtung (09.12.):** Die Zahlen in 5.3–5.6 gehören zur Reihenfolge vom 08.12.; das dortige D-1_10 (09 + Last) heißt
+seit dem Tausch D-1_10L (Ergebnisse unter `results/*/D-1_10L/`). Die neue Schrittfolge 09 → 10 MaxBex → 11 Last → 12
+EXAA ist vorab in `eval_d1_late.py` festgeschrieben (Commit vor dem Backtest des neuen D-1_10).
 
 | Modell (Tage, n) | 09 → 10 Day-Ahead-Last: Gewinn, GW p, Holm p | 10 → 11 MaxBex | 11 → 12 EXAA |
 | --- | --- | --- | --- |
@@ -356,7 +359,7 @@ aus den gerundeten Anzeigewerten ergeben sich teils ±0,01 abweichende Werte. Pu
 
 ### 5.6 Benchmark EXAA-naiv bei 12:00
 
-(`late_cutoffs.json` → `benchmarks_point`)
+(`late_cutoffs_order0812.json` → `benchmarks_point`)
 
 | Modell bei D-1_12 | n | RMSE/Tag EXAA-naiv → Modell | Gewinn | GW p |
 | --- | --- | --- | --- | --- |

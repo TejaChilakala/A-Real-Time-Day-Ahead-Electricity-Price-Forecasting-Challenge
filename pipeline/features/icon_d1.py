@@ -4,9 +4,13 @@ Information set (CLAUDE.md "D-1", Notion "Notizen" 06.12.2026):
     D-1_07   ICON-D2 03 UTC run of D-1, SDAC lags d-1, d-2, d-7, gas, calendar (no week-ahead load)
     D-1_08   as D-1_07 plus the ENTSO-E week-ahead load (E2: feature ablation, the load is public at both cut-offs)
     D-1_09   ICON-D2 06 UTC run of D-1 (03 UTC when 09:00 Berlin is summer time), week-ahead load
-    D-1_10   as D-1_09 plus the ENTSO-E day-ahead load forecast of the delivery day (DE-LU; FR + NL + AT summed)
-    D-1_11   as D-1_10 plus JAO Core MaxBex / max. net positions DE (published ~10:45 on D-1)
+    D-1_10   as D-1_09 plus JAO Core MaxBex / max. net positions DE (lastModifiedOn 09:50-09:52, n = 8 delivery days)
+    D-1_11   as D-1_10 plus the ENTSO-E day-ahead load forecast of the delivery day (DE-LU; FR + NL + AT summed)
     D-1_12   as D-1_11 plus the EXAA price of the delivery day (auction 10:15 on D-1)
+    D-1_10L  reference only (the D-1_10 of 08.12.2026): D-1_09 plus the day-ahead load, no MaxBex
+Order of 10 and 11 swapped (decision Teja 09.12.2026, phase 2): MaxBex is out at 09:50-09:52, the day-ahead load
+only has to be out by 10:00 (Eiser: typically ~10:30, not measured), so MaxBex belongs to 10:00 and the load to 11:00
+(as decided on 02.12.). D-1_11 keeps its inputs (load + MaxBex); the old D-1_10 is kept as D-1_10L.
 D-1_10/11/12 (decided 08.12.2026, Teja): one new information per step (ablation for hypothesis A); all three keep
 the ICON-D2 06 UTC run (D-1_10 in summer time: 03 UTC, because 06 UTC is complete only at ~10:05 CEST), so in
 winter time 09 -> 10 -> 11 -> 12 differ by exactly one data set; in summer time 10 -> 11 also changes 03 -> 06 UTC.
@@ -65,8 +69,8 @@ class D1Cutoff:
     week_load: bool
     wind: str = "10m"                   # "10m" | "120m" | "pc" (capacity factor of the 120 m wind)
     train_hours: tuple = TRAIN_HOURS    # training run order (first available run wins)
-    day_load: bool = False              # ENTSO-E day-ahead load forecast of D (D-1_10 on)
-    maxbex: bool = False                # JAO Core MaxBex / net positions DE (D-1_11 on)
+    day_load: bool = False              # ENTSO-E day-ahead load forecast of D (D-1_11 on; D-1_10L)
+    maxbex: bool = False                # JAO Core MaxBex / net positions DE (D-1_10 on)
     exaa_d: bool = False                # EXAA price of D (D-1_12)
 
 
@@ -86,9 +90,10 @@ for _b in list(D1):
                                _w, VARIANT_HOURS)
 
 D1.update({
-    "D-1_10": D1Cutoff("D-1_10", 10, "06", "03", True, day_load=True),
+    "D-1_10": D1Cutoff("D-1_10", 10, "06", "03", True, maxbex=True),
     "D-1_11": D1Cutoff("D-1_11", 11, "06", "06", True, day_load=True, maxbex=True),
     "D-1_12": D1Cutoff("D-1_12", 12, "06", "06", True, day_load=True, maxbex=True, exaa_d=True),
+    "D-1_10L": D1Cutoff("D-1_10L", 10, "06", "03", True, day_load=True),  # reference: the D-1_10 of 08.12.2026
 })
 LATE = ("D-1_10", "D-1_11", "D-1_12")
 WEEK_LOAD = {k for k, v in D1.items() if v.week_load}
