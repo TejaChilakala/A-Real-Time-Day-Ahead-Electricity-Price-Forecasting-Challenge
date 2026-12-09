@@ -1,7 +1,7 @@
 # Umsetzung D-1: Übersicht (Cut-offs 07:00 bis 12:00)
 
 Thematische Übersicht über alles, was für die sechs D-1-Cut-offs entschieden, umgesetzt und gemessen ist.
-Angelegt am 09.12.2026 im Repo (keine Notion-Seite, siehe `README.md`); Datenstand: Repo `claude/d-1`, Live-Läufe bis
+Angelegt im Repo (erster Commit `cd76a57a`, 09.12.2026; keine Notion-Seite, siehe `README.md`); Datenstand: Repo `claude/d-1`, Live-Läufe bis
 08.12.2026 (Liefertag 09.12.). Wird bei jeder Entscheidung und Umsetzung im selben Commit wie der Code aktualisiert.
 
 Konventionen: Zahlen nur aus Dateien im Repo, Quelle jeweils angegeben. Werte mit 3 Nachkommastellen in der Quelle sind
@@ -30,22 +30,24 @@ Validierungstage (Validierung 04.–31.08. in allen D-1-Läufen leer, `n_days: 0
 | Windvarianten 120 m / Leistungskurve (vorab registriert) | ausgewertet, nicht übernommen; LEAR-Teil nicht gelaufen | `reports/d1_backtest/wind120_preregistration.md` |
 | Live-Ablauf 07/08/09 | fertig, im VM-Zeitplan; 08.12.: nur 09 erfolgreich | `pipeline/operational/live_cutoff.py`, `scripts/live/register_tasks.ps1` |
 | Live-Ablauf 10/11/12 | Code fertig (Last, MaxBex, EXAA); **nicht im VM-Zeitplan**; 12 einmal manuell gelaufen (08.12.) | `live_cutoff.fetch_d1`, Commit `0acca07d` |
-| Entscheidung E8 (Punkt-Einreichung Ensemble ja/nein) | **offen** (live wird trotzdem das Ensemble eingereicht) | Abschnitt 5.8 |
+| Entscheidung E8 (Punkt-Einreichung Ensemble ja/nein) | **offen** (live wird trotzdem das Ensemble eingereicht) | Abschnitte 5.6, 6, 9 |
 | Test Hypothese B | **nicht gerechnet** | Abschnitt 5.5 |
 
 ## 2. Informationsstand je Cut-off
 
-Liefertag D, Lauftag R = D − 1, `lead_days` = 1, Preis-Lags d−1, d−2, d−7, Gas (Gastag R − 1, Variante ii), Kalender,
-Δ Wind (dwind) bei allen sechs (`pipeline/features/icon_d1.py`, Registry `D1`; Test `test_cutoffs_registered_with_lead_one`).
+Liefertag D, Lauftag R = D − 1, `lead_days` = 1, Preis-Lags d−1, d−2, d−7, Gas (Gastag R − 1, Variante ii), Kalender
+(`pipeline/features/icon_d1.py`, Registry `D1`; Tests `test_cutoffs_registered_with_lead_one` für 07–09,
+`test_late_cutoffs_add_one_information_each` für 10–12). Δ Wind (dwind) bei allen sechs: NN über `final_config`
+(`dwind: true` in `reports/nn_tuning/D-1_<hh>[_point].json`), LEAR über `cutoff_backtest.LEAR_DWIND = {"D-2", *icon_d1.D1}`.
 
 | Cut-off | ICON-D2 live Winter / Sommer | Neu gegenüber Vorgänger | Wochenlast | NN-Merkmale Quantil / Punkt | LEAR-Spalten |
 | --- | --- | --- | --- | --- | --- |
 | D-1_07 | 03 / 03 UTC | – | nein | 41 / 37 | 1 090 |
 | D-1_08 | 03 / 03 UTC | Wochenlast (Merkmals-Ablation, E2) | ja | 43 / 39 | 1 092 |
 | D-1_09 | 06 / 03 UTC | neuerer Wetterlauf (nur Winter) | ja | 43 / 39 | 1 092 |
-| D-1_10 | 06 / 03 UTC | ENTSO-E-Day-Ahead-Last von D: DE-LU (`load_de`), FR+NL+AT summiert (`load_nb`) | ja | 47 / 43 | 1 284 |
+| D-1_10 | 06 / 03 UTC | ENTSO-E-Day-Ahead-Last von D: DE-LU (`load_de`), FR+NL+AT summiert (`load_nb`), im NN je mit Tagesmittel (`*_daymean`) | ja | 47 / 43 | 1 284 |
 | D-1_11 | 06 / 06 UTC | JAO Core: `maxbex_imp` (Σ X→DE), `maxbex_exp` (Σ DE→X) über AT, BE, CZ, FR, NL, PL; `netpos_min/max` | ja | 51 / 47 | 1 380 |
-| D-1_12 | 06 / 06 UTC | EXAA-Preis von D (Auktion 10:15 an D-1), `exaa_lag0` | ja | 53 / 49 | 1 476 |
+| D-1_12 | 06 / 06 UTC | EXAA-Preis von D (Auktion 10:15 an D-1), `exaa_lag0` (NN zusätzlich `exaa_lag0_daymean`) | ja | 53 / 49 | 1 476 |
 
 Quellen: NN `results/nn_backtest/D-1_<hh>/{final,point/final}/meta.json` (`n_features`); LEAR
 `results/cutoff_backtest/D-1_<hh>/meta.json` (`members.56.X_shape[1]`; D-1_09 hat dort kein `X_shape`, 1 092 wie D-1_08).
@@ -54,16 +56,19 @@ Quellen: NN `results/nn_backtest/D-1_<hh>/{final,point/final}/meta.json` (`n_fea
 - **Entscheidung 08.12. (Teja, Docstring `icon_d1.py`):** 10, 11 und 12 behalten den 06-UTC-Lauf. Damit unterscheiden
   sich 09 → 10 → 11 → 12 im Winter um genau einen Datensatz (saubere Ablation für Hypothese A). Der 09-UTC-Lauf bei
   12:00 wird bewusst nicht genutzt, weil er den EXAA-Schritt (Hypothese B) um eine zweite Änderung erweitern würde.
-  D-1_10 nimmt im Sommer 03 UTC, weil 06 UTC erst gegen ca. 10:05 MESZ vollständig ist; im Sommer ändert sich bei
-  10 → 11 deshalb zusätzlich der Lauf (03 → 06 UTC). Dafür gibt es eine Winter-Auswertung (Abschnitt 5.4).
-- Abweichung von der Cut-off-Tabelle in CLAUDE.md (Stand 02.12.): dort MaxBex schon bei 10:00 und ICON-D2 09 UTC bei
-  12:00 (Winter). Der Code führt MaxBex erst bei 11:00 ein (Begründung im Code: „published ~10:45“, Docstring
-  `scripts/data/fetch_jao_maxbex.py`, seit 01.12.). Dem widerspricht die Messung in `input_variablen_je_cutoff.md`
+  D-1_10 nimmt im Sommer 03 UTC; im Code begründet mit „06 UTC erst gegen ca. 10:05 MESZ vollständig“. Diese Angabe
+  ist nicht gemessen und passt nicht zu den Messungen in 3.3 (06 UTC vollständig 07:05 bzw. 07:20 UTC, im Sommer also
+  ca. 09:05–09:20 MESZ, n = 1 je) — zu prüfen, bevor der Sommer relevant wird (nach dem Live-Test). Im Sommer ändert
+  sich bei 10 → 11 deshalb zusätzlich der Lauf (03 → 06 UTC); dafür gibt es eine Winter-Auswertung (Abschnitt 5.4).
+- Abweichung von der Cut-off-Tabelle in CLAUDE.md (Stand 02.12.): dort MaxBex schon bei 10:00 (Entscheidung Teja
+  02.12.) und ICON-D2 09 UTC bei 12:00 (Winter). Der Code führt MaxBex erst bei 11:00 ein, begründet mit „published
+  ~10:45“ (Docstring `scripts/data/fetch_jao_maxbex.py`, seit 01.12.). Eine Entscheidung von Teja dafür ist nicht
+  dokumentiert (der Docstring nennt für 08.12. nur „eine neue Information je Schritt“ und die Laufwahl). Dem widerspricht die Messung in `input_variablen_je_cutoff.md`
   (JAO `lastModifiedOn` 09:50–09:52, Liefertage 24.11.–01.12.). Klärung offen (Abschnitt 8).
 - Folge von E1/E2: Die Trainingstabellen von 08 und 09 sind identisch (Prefit 08.12.: `n_train_rows` 33 696 und gleiche
   `best_epochs` [30, 40, 27, 18, 21] beim Punkt-NN, `results/live/D-1_0{8,9}/2026-12-09/prefit_log.json`); 08 und 09
   unterscheiden sich nur in der Zielzeile im Winter. Nulltest: an den Sommertagen 01.09.–24.10. (n = 54) liefern 08 und
-  09 gleiche Tagesverluste (`summary.json` → `neighbours_descriptive.D-1_08->D-1_09_winter_only.summer_days_identical_input = true`,
+  09 gleiche Tagesverluste (`summary.json` → `{point,quantile}.neighbours_descriptive["D-1_08->D-1_09_winter_only"].summer_days_identical_input = true`,
   geprüft per `np.allclose`). Für LEAR/SQRA ist die Gleichheit konstruiert (`assemble_d1_09.py` übernimmt D-1_08 bis 24.10.), kein eigener Test.
 
 ## 3. Datengrundlage
@@ -88,7 +93,7 @@ Nach Liefertag, Bereich 01.10.2025–08.12.2026 (`scripts/analysis/plot_d1_data_
   (`results/live/D-1_09/2026-12-09/run_log.json`, Schritt `features`, `n_days`). Für 22.01. und 19.06. gibt es weder
   06 noch 03 UTC; diese Tage haben kein Wetter und fallen aus dem Training.
 - Späte Cut-offs: ENTSO-E-Day-Ahead-Last DE-LU/FR/NL/AT je 41 764 Zeilen (15 min), 01.10.2025–09.12.2026, ohne fehlende
-  oder unvollständige Tage (`data/training/entsoe/manifest_load.json`, `day_<Gebiet>`; AT aus der CSV gezählt). JAO
+  oder unvollständige Tage (`data/training/entsoe/manifest_load.json`, `day_<Gebiet>`). JAO
   MaxBex und MaxNetPos stündlich, je 10 441 Zeilen, 30.09.2025 22:00 UTC – 09.12.2026 22:00 UTC
   (`data/training/jao/{maxbex,maxnetpos}_core.csv`). EXAA 20.09.2025–09.12.2026 ohne fehlende Tage.
 - Das Fenster ist auf 364 Tage begrenzt; mit Wetter ab 26.10.2025 ist es ab Ende Oktober 2026 voll ausgeschöpft.
@@ -102,9 +107,10 @@ Nach Liefertag, Bereich 01.10.2025–08.12.2026 (`scripts/analysis/plot_d1_data_
   Variable eine ZIP-Datei. Ikosaedergitter, uuid `c6b12daa91ad64045b26c1b6452a2a20`, 542 040 Zellen (`GRID_UUID`, `N_CELLS`).
 - Extrahiert (det): `u_10m`, `v_10m`, `aswdir_s`, `aswdifd_s`, `vmax_10m`, `t_2m` als Regionsmittel für c1, c5, c25,
   N1, N2, N3, O, pop_c1, pop_c5 (`KINDS["det"]`). Vorlaufschritte 21−HH bis 47−HH (`leads_for`), also 27 Stundenschritte;
-  Strahlung viertelstündlich (105 Schritte, `wanted_steps`).
-- Prüfung je GRIB-Nachricht (Gitter, Lauf, Schritt). Fehlt ein Schritt, gilt der Lauf als `incomplete`, und die
-  Merkmalsbildung nimmt den nächstälteren Lauf (`run_status`). Im Manifest sind 2 Läufe `incomplete` (20251025_09, 20251028_09).
+  Strahlung viertelstündlich (105 Schritte = 26 h × 4 + 1; beim DWD-Abruf `fetch_icon_d2_dwd.wanted_steps`).
+- Prüfung je GRIB-Nachricht (Gitter, Lauf, Schritt). Vollständigkeit wird nur an den vollen Stundenschritten gemessen:
+  fehlt einer, gilt der Lauf als `incomplete`, und die Merkmalsbildung nimmt den nächstälteren Lauf (`run_status`);
+  ein fehlender Viertelstundenschritt der Strahlung markiert den Lauf nicht. Im Manifest sind 2 Läufe `incomplete` (20251025_09, 20251028_09).
 - Ausgabe: eine Parquet-Datei je Lauf (`data/training/lsdf_icon_d2/det/YYYY/YYYYMMDD_HH.parquet`) plus `manifest_runs.csv`.
   Dateistand 08.12.: 03 UTC 173 Läufe (ab 20260619), 06 UTC 408 (ab 20251025), 09 UTC 429 (ab 20251004).
 - Regionen (`scripts/data/icon_d2_regions.py`): Land c1/c5/c25 nach Flächenanteil der 0,02°-Clusterpunkte je Zelle;
@@ -146,8 +152,9 @@ Nach Liefertag, Bereich 01.10.2025–08.12.2026 (`scripts/analysis/plot_d1_data_
   `features_<cutoff>_live.parquet` (Lauf des Cut-offs). LEAR und NN trainieren auf der ersten und nehmen die
   Prognosetag-Zeile aus der zweiten, im Backtest und live gleich. `test_train_and_live_tables_differ_only_in_weather`
   prüft das; er braucht den Merkmals-Cache und wird ohne `data/features/` übersprungen (in der Cloud-Kopie ungeprüft).
-- Die späten Tabellen sind geschachtelt: jede ist der Vorgänger plus die neuen Spalten
-  (`test_late_feature_columns_nested`, `test_late_cutoffs_add_one_information_each`, `test_load_and_maxbex_values_match_raw`).
+- Die späten Tabellen sind geschachtelt: jede ist der Vorgänger plus die neuen Spalten (`test_late_feature_columns_nested`;
+  Rohwerte `test_load_and_maxbex_values_match_raw`). Beide brauchen die Merkmals-Caches und werden ohne sie übersprungen
+  (in der Cloud-Kopie ungeprüft); ohne Cache läuft nur `test_late_cutoffs_add_one_information_each` (Flags, Laufstunden).
 - Seit 08.12. (Commit `89e0f870`) kommen die NN-Preistrends (`trend_dm*`, `trend_lag14`) aus der SDAC-Datei statt
   aus den Tabellenzeilen; vorher waren sie nach einem Tag ohne Wetter NaN. Die NN-Backtests liefen vor dieser Änderung;
   laut Commit bleiben definierte Werte gleich (ungeprüft, ob Backtesttage betroffen sind).
@@ -186,18 +193,21 @@ D-2-Live-Konfiguration ohne `level="exaa"` (`reports/nn_tuning/D-1_<hh>.json`, `
 | Lauf | Zeitraum | n | Maschine |
 | --- | --- | --- | --- |
 | NN Punkt + Quantil, alle 6 Cut-offs | 01.09.–30.11.2026 | 91 | Cloud |
-| NN Dezember (07–09) | 01.–06.12.2026 | 6 | Cloud (`nn_dec2.log`) |
+| NN Dezember (07–09) | 01.–06.12.2026 | 6 | Cloud (07: `nn_dec.log`; 08/09: `nn_dec2.log`, Neulauf, weil `nn_dec.log` dort nur 2 Tage hat) |
 | LEAR D-1_07 | 01.09.–06.12. | 97 | Cloud; Abbruch im SQRA-Schritt (`remodels` fehlte), SQRA danach aus den LEAR-Dateien neu berechnet (`meta.json` `sqra_note`; Skript nicht genannt) |
 | LEAR D-1_08 | 01.09.–02.12. (93) + 03.–06.12. angehängt | 97 | Mac; Anhang `append_lear_days.py` (Maschine ungeprüft) |
-| LEAR D-1_09 | Sommer bis 24.10. aus D-1_08 (54), Winterlauf ab 25.10. (43) | 97 | Mac (`assemble_d1_09.py`) |
-| LEAR D-1_10/11/12 | 01.09.–02.12. | 93 | ungeprüft (nicht in `meta.json` vermerkt) |
+| LEAR D-1_09 | Sommer bis 24.10. aus D-1_08 (54), Winter ab 25.10. (43 = 39 Winterlauf bis 02.12. + 4 angehängt 03.–06.12.) | 97 | Winterlauf Mac; Anhang `append_lear_days.py` (Maschine nicht vermerkt; CPU-Median Fenster 364 453,26 s spricht eher für die Cloud, ungeprüft); `assemble_d1_09.py` |
+| LEAR D-1_10/11/12 | 01.09.–02.12. | 93 | laut Commit-Autor: D-1_10 und D-1_11 Fenster 56/112 Cloud (Claude), D-1_11 Fenster 364 und D-1_12 Teja (vermutlich Mac); nicht in `meta.json` vermerkt |
 | SQRA (gepoolt, 60 Kalibriertage) | ab 31.10. | 37 (07–09) / 33 (10–12) | – |
 
 - Entscheidung 07.12. (Teja, Laufzeit; Kommentar in `run_d1_backtests.sh`): LEAR erst ab 01.09., daher SQRA erst ab 31.10.
-- LEAR-Schätzer an allen Prognosetagen `LassoLarsCV` (kein Rückfall im Log). CPU-Median je Tag, Fenster 364: Cloud (07) 451,16 s, Mac (08) 261,31 s.
+- LEAR-Schätzer bei 07/08/09 (inkl. Dezember-Anhang) an allen Prognosetagen `LassoLarsCV`, kein Rückfall im Log; für
+  10/11/12 sind keine LEAR-Logs im Repo (ungeprüft). CPU-Median je Tag, Fenster 364: Cloud (07) 451,16 s, Mac (08) 261,31 s.
 - LEAR-Begrenzung (`clip_forecast`, aus den Logs summiert): 07 Fenster 56: 147 Prognosen an 10 Tagen, Fenster 112: 81 an 3 Tagen;
   08: 167 an 11 / 85 an 4; 09 (Winterlauf): 52 an 2 / 42 an 1.
-- D-1_11, Fenster 364: `X_shape` 397 Zeilen statt 391 wie bei 56/112, anderer `feature_commit` (`8725a03c`); Wirkung auf die Prognosen ungeprüft.
+- D-1_11, Fenster 364: `X_shape` 397 Zeilen statt 391 wie bei 56/112. Die drei Fenster liefen auf verschiedenen
+  Merkmals-Commits (laut Git-Historie von `meta.json`: 56 `fe14f230`, 112 `3be9f207`, 364 `8725a03c`; `meta.json`
+  behält nur den letzten). Wirkung auf die Prognosen ungeprüft.
 
 ### 5.2 D-1_07/08/09: NN gegen naiv und D-2
 
@@ -287,13 +297,15 @@ Befunde (In-Sample):
 
 - 07–11: Punkt-NN und LEAR Ø3 liegen im Herbst 0,14–0,62 €/MWh RMSE/Tag auseinander; NN gegen LEAR Ø3 bei 07/08/09
   −0,42 / −0,81 / −1,22 % (GW p = 1,0 je, n = 91; `lear_vs_nn.json`). LEAR unterschätzt bei 07–09 um +6,57 bis
-  +7,53 €/MWh, ab 10 nur noch um ca. +1,5 (die Day-Ahead-Last korrigiert das Niveau). Das NN überschätzt leicht (−0,69 bis −1,47).
+  +7,53 €/MWh, ab 10 nur noch um ca. +1,5 (die Day-Ahead-Last korrigiert das Niveau). Das NN überschätzt leicht
+  (07–11: −0,79 bis −1,47; 12: −0,69).
 - Ensemble im November: Punkt bei 07–11 jeweils kleinster RMSE (26,43–26,91), bei 12 nicht (19,08 vs. SQRA-Median 18,26).
   Gegen das Punkt-NN bei 07/08/09 +14,03 / +13,10 / +13,95 % (GW p 0,0901 / 0,1272 / 0,1378; t p 0,0131 / 0,0221 / 0,0224),
   gegen SQRA-Median +6,58 / +10,69 / +9,90 % (GW p 0,5743 / 1,0 / 1,0) (`lear_vs_nn.json`, `sqra_period`).
 - Quantil-Ensemble hat an allen sechs Cut-offs den kleinsten Pinball (n = 31). SQRA und Ensemble überdecken bei 07–11
-  das 95-%-Intervall zu stark (0,967–0,98), bei 50 % ebenfalls (0,532–0,624); das Quantil-NN liegt näher am Soll
-  (95 %: 0,929–0,946). Schmaler ist nicht besser: Pinball immer mit Überdeckung lesen.
+  das 95-%-Intervall zu stark (0,967–0,98), bei 50 % ebenfalls (0,532–0,624). Das Quantil-NN liegt bei 95 % an
+  08–11 näher am Soll (0,931–0,946), bei 07 unterdeckt es (0,929; Ensemble 0,968 liegt dort näher an 0,95).
+  Schmaler ist nicht besser: Pinball immer mit Überdeckung lesen.
 
 ### 5.4 Hypothese A: Nachbarschritte 09 → 10 → 11 → 12
 
@@ -333,10 +345,11 @@ Abgeleitet aus den Tagesmitteln (gleiche Tage, daher Differenz der Mittel = Mitt
 | Vergleich | Verbesserung LEAR-Seite | Verbesserung NN | Differenz |
 | --- | --- | --- | --- |
 | Punkt, Herbst n = 91 (LEAR Ø3 vs. Punkt-NN) | 31,38 → 17,84 = 13,54 €/MWh (43,15 %) | 32,00 → 21,26 = 10,74 (33,57 %) | +2,80 €/MWh, Richtung B |
-| Punkt, Nov. n = 31 (LEAR Ø3 vs. Punkt-NN) | 28,25 → 18,45 = 9,79 (34,67 %) | 31,30 → 22,00 = 9,30 (29,71 %) | +0,49 €/MWh |
+| Punkt, Nov. n = 31 (LEAR Ø3 vs. Punkt-NN) | 28,25 → 18,45 = 9,79 (34,67 %) | 31,30 → 22,00 = 9,30 (29,72 %) | +0,49 €/MWh |
 | Quantil, Nov. n = 31 (SQRA vs. Quantil-NN) | 6,71 → 4,74 = 1,97 (29,31 %) | 7,80 → 4,94 = 2,85 (36,60 %) | −0,89, gegen B |
 
-Punkt zeigt in Richtung B, Quantil (nur n = 31) dagegen. Ein SQRA-Vergleich über den ganzen Herbst ist nicht möglich
+Differenzen aus den ungerundeten Mitteln berechnet (z. B. LEAR Nov. 28,2457 → 18,4535; Quantil-NN 7,7984 → 4,9440);
+aus den gerundeten Anzeigewerten ergeben sich teils ±0,01 abweichende Werte. Punkt zeigt in Richtung B, Quantil (nur n = 31) dagegen. Ein SQRA-Vergleich über den ganzen Herbst ist nicht möglich
 (SQRA erst ab 31.10.).
 
 ### 5.6 Benchmark EXAA-naiv bei 12:00
@@ -350,7 +363,7 @@ Punkt zeigt in Richtung B, Quantil (nur n = 31) dagegen. Ein SQRA-Vergleich übe
 | SQRA-Median | 31 | 18,55 → 18,26 | +1,55 % | 0,7635 |
 | Ensemble Punkt | 31 | 18,55 → 19,08 | −2,85 % | 1,0 |
 
-Kein Modell schlägt EXAA-naiv signifikant; das Punkt-NN ist im Mittel schlechter. Für E8 bei 12:00 relevant.
+Kein Modell schlägt EXAA-naiv signifikant; Punkt-NN (−13,85 %) und Punkt-Ensemble (−2,85 %) sind im Mittel schlechter. Für E8 bei 12:00 relevant.
 
 Variante `level="exaa"` bei D-1_12 (Anker = EXAA-Tagesmittel von D statt letzter SDAC-Tag; nicht vorab gelistet,
 nur Herbst, `variant_level_exaa_D-1_12`): Punkt RMSE 21,26 → 20,53 (+3,43 %, GW p 0,5472), Quantil Pinball 4,45 → 4,46
@@ -418,10 +431,10 @@ ein Vorteil von `w` im Herbst wäre eher überschätzt.
 
 | Nr. | Inhalt | Datum / wer | Begründung | Status |
 | --- | --- | --- | --- | --- |
-| E1 | Laufmix wie Eiser: Training auf der 06-UTC-Historie (ab 25.10.2025; 03 UTC, wo 06 fehlt, sonst Tag ohne Wetter weglassen), live der Lauf des Cut-offs | 06.12., Teja | Mit 03 UTC allein am 01.09. nur 74 Trainingstage, SQRA erst ab 13.10. (n ≈ 49) (`notizen.md`, ungeprüft) | umgesetzt; bewusste Abweichung von „identisch in Training und live“ bei 07/08 (und 09/10 im Sommer) |
+| E1 | Laufmix wie Eiser: Training auf der 06-UTC-Historie (ab 25.10.2025; 03 UTC, wo 06 fehlt, sonst Tag ohne Wetter weglassen), live der Lauf des Cut-offs | 06.12., Teja | Mit 03 UTC allein am 01.09. nur 74 Trainingstage, SQRA erst ab 13.10. (n ≈ 49) (`notizen.md`; nachgezählt 20.06.–31.08. = 73 Liefertage vor Lag-Verlusten) | umgesetzt; bewusste Abweichung von „identisch in Training und live“ bei 07/08 (und 09/10 im Sommer) |
 | E2 | 07 ohne, 08 mit Wochenlast | 06.12., Teja | Merkmals-Ablation (Wochenlast liegt zu beiden Cut-offs vor) | umgesetzt |
 | E3 | NN-Konfiguration = D-2 live ohne EXAA, fest | 06.12., Teja | keine eigene Abstimmung | umgesetzt für alle 6 Cut-offs |
-| E4 | Wind 10 m (c5 + Offshore), Strahlung direkt + diffus (c5, 15 min), Temperatur pop_c1 (LEAR: Heizgradtage), keine Böen | 06.12., Teja | LSDF hat keine 100 m | umgesetzt; durch die Windvarianten bestätigt (5.8) |
+| E4 | Wind 10 m (c5 + Offshore), Strahlung direkt + diffus (c5, 15 min), Temperatur pop_c1 (LEAR: Heizgradtage), keine Böen | 06.12., Teja | LSDF hat keine 100 m | umgesetzt; keine der vorab gelisteten Alternativen erfüllt die Regel (5.8; Punkt-NN `w` im Herbst +0,87 %, unter 2 %) |
 | E5 | zuerst ohne EPS-Streuung, später vorab festgelegte Ablation | 06.12., Teja | – | offen (EPS-Historie nicht extrahiert) |
 | E6 | Wochenlast ohne Abwarten des Loggers | 06.12., Teja | Revisionsrisiko ungeprüft | umgesetzt; Logger-Auswertung offen |
 | E7 | Slot-MLP | 06.12., Teja | – | umgesetzt |
@@ -429,7 +442,8 @@ ein Vorteil von `w` im Herbst wäre eher überschätzt.
 | – | LEAR-Backtest D-1 erst ab 01.09. | 07.12., Teja | Laufzeit | umgesetzt (SQRA ab 31.10.) |
 | – | Windvarianten a/w/p mit Regel vorab | 07.12., Teja | 120 m ist die Nabenhöhe | keine Variante zulässig, 10 m bleibt |
 | – | VM-Zeitplan 07/08/09: Hauptlauf 06:00/07:00/08:20, Wiederholung 06:15/07:15/08:35 | 08.12., Teja | 09 Uhr erst 08:20, weil 06 UTC erst gegen 08:05 vollständig ist | umgesetzt (`register_tasks.ps1`, Commit `dfd2b6a4`) |
-| – | D-1_10/11/12: je Schritt genau eine neue Information, alle mit 06 UTC, kein 09-UTC-Lauf bei 12:00, MaxBex erst ab 11:00 | 08.12., Teja (Docstring `icon_d1.py`) | Ablation für Hypothese A, sauberer EXAA-Schritt für B | umgesetzt; MaxBex-Zeit siehe 8 |
+| – | D-1_10/11/12: je Schritt genau eine neue Information, 06-UTC-Lauf (D-1_10 im Sommer 03 UTC), kein 09-UTC-Lauf bei 12:00 | 08.12., Teja (Docstring `icon_d1.py`) | Ablation für Hypothese A, sauberer EXAA-Schritt für B | umgesetzt |
+| – | MaxBex erst ab 11:00 (statt ab 10:00 wie am 02.12. entschieden) | **nicht dokumentiert** (nur Code, Begründung „published ~10:45“) | widerspricht der Messung 09:50–09:52 | mit Teja klären (8, 9) |
 
 ## 7. Live-Betrieb (KIT-VM, Stand 08.12.2026)
 
@@ -443,15 +457,20 @@ ein Vorteil von `w` im Herbst wäre eher überschätzt.
 3. **Rückfall Vortagswetter für dwind** (`fill_previous_day`, 08.12.): fehlt in der Live-Tabelle der Tag D−1, wird
    dessen Zeile aus der Trainingstabelle übernommen (mit Flag).
 4. **Eingangsprüfung** (`check_inputs_d1`): Die Zielzeile braucht Wetter vom Lauftag R. Gesucht ist der Lauf des
-   Cut-offs; ein älterer Lauf von R wird mit Flag akzeptiert, sonst Abbruch. Folge: bei 09 (Winter) und 10–12 Rückfall
-   06 → 03 UTC; bei 07/08 (03 UTC) gibt es keinen älteren Lauf (00 UTC wird nicht geholt), also keine Einreichung.
+   Cut-offs; ein älterer Lauf von R wird mit Flag akzeptiert, sonst Abbruch. Folge: Rückfall 06 → 03 UTC bei 09 und 10
+   im Winter sowie bei 11/12 ganzjährig; bei 07/08 (und 09/10 im Sommer, 03 UTC) gibt es keinen älteren Lauf (00 UTC
+   wird nicht geholt), also keine Einreichung.
 5. **Modelle**: LEAR 56/112/364 mit `X_live`, SQRA kalibriert auf `results/cutoff_backtest/D-1_<hh>` plus Live-Historie,
-   NN Punkt + Quantil. Rückfall NN: dwind fehlt → Modell ohne dwind (Flag). Ohne LEAR-Backtest nur NN.
-6. **Fehlende Day-Ahead-Last oder MaxBex**: kein Rückfall implementiert; LEAR/SQRA stoppt („Target feature row contains
-   NaN“), das NN wirft „incomplete compact features“. Die Regel aus CLAUDE.md (MaxBex ab 09:51, bis 09:57, sonst Rückfall)
+   NN Punkt + Quantil. Ohne LEAR-Backtest nur NN. Der NN-Rückfall „dwind fehlt → Modell ohne dwind“
+   (`nn_live.without_dwind`) ist bei D-1 nicht erreichbar: LEAR nutzt dwind auch (`LEAR_DWIND`), ein NaN entfernt die
+   Zielzeile aus `X_live`, und der Lauf stoppt vor dem NN (so am 08.12. 07:44, Commit `89e0f870`).
+6. **Fehlende Day-Ahead-Last oder MaxBex (oder jede andere NaN-Spalte der Zielzeile außer EXAA)**: kein Rückfall.
+   `cb.daily_matrix` behält nur vollständige Zeilen (`cutoff_backtest.py` Z. 135), die Zielzeile fehlt in `X_live`, und
+   `live_cutoff` stoppt mit „Target … has incomplete features (price lags or weather); stop.“ (Z. 566–571) — vor dem NN,
+   es wird also für keinen Account eingereicht. Die Regel aus CLAUDE.md (MaxBex ab 09:51, bis 09:57, sonst Rückfall)
    gibt es im Code nicht. Fehlendes EXAA bei 12: allgemeiner Rückfall über `exaa_lag*` (nur NN ohne EXAA), für D-1_12 ungetestet.
 7. **Frist** = Uhrzeit des Cut-offs (`cutoff_time`), kein Abgabepuffer. `last_chance()` nutzt fest 12:00
-   (`CUTOFF_TIME`); für 07–11 nur beim EXAA-Rückfall relevant, bei 12 zufällig richtig.
+   (`CUTOFF_TIME`); es wird nur im EXAA-Rückfall aufgerufen, den es bei D-1 nur bei 12 gibt (dort zufällig richtig).
 8. **Prefit nachts**: Modell nur bei unverändertem Fingerprint der Trainingszeilen, sonst Training am Cut-off (Flag).
 
 ### 7.2 VM-Zeitplan (`scripts/live/register_tasks.ps1`, Berlin)
@@ -506,12 +525,16 @@ Korrekturen am 08.12.:
 - **Day-Ahead-Last:** Training nutzt die zuletzt abgerufene Version; Revisionen nach 10:00 an D-1 sind ungeprüft
   (mögliches Leck). Veröffentlichungszeit nicht gemessen (gesetzliche Frist 10:00, unsere 10-min-Regel braucht 09:50).
 - **MaxBex-Zeit widersprüchlich** (Code „~10:45“, Messung `lastModifiedOn` 09:50–09:52); keine eigene Messung im Repo.
-  Indiz n = 1: die Rohdatei für den Liefertag 09.12. wurde am 08.12. um 10:50 Berlin gespeichert (Commit `03f4d65e`).
+  Nur Obergrenzen: Commit der Rohdatei für den Liefertag 09.12. am 08.12. um 10:50 Berlin (`03f4d65e`; die Datei
+  enthält kein `lastModifiedOn`), Live-Abruf D-1_12 am 08.12. um 11:27 mit rc 0. Beides entscheidet nicht zwischen 09:50 und 10:45.
 - **Wetter-Verfügbarkeit** nur n = 1–2 (DWD 03 UTC 05:06, 06 UTC 08:05 bzw. vor 08:22); bei 09:00 unter 1 h Puffer.
 - **Kein Rückfall** bei 07/08 ohne 03-UTC-Lauf und bei 10–12 ohne Day-Ahead-Last/MaxBex: dann keine Einreichung.
-- **Maschinenmix LEAR:** 07 Cloud, 08/09 Mac; bei D-3 gemessen bis 12 €/MWh je Slot Unterschied zwischen Maschinen.
-  Für D-1 nicht gemessen; LEAR 07 vs. 08 ist mit der Maschine vermischt. Live zählt die VM.
-- **Laufzeit am Cut-off:** Ohne passendes Nachtmodell 2 161 s (D-1_09) bzw. 1 377 s (D-1_12). Die Nachtmodelle werden
+- **Maschinenmix LEAR:** 07 Cloud, 08/09 Mac, 10 und 11 (56/112) Cloud, 11 (364) und 12 Teja/Mac (Commit-Autoren,
+  5.1); bei D-3 gemessen bis 12 €/MWh je Slot Unterschied zwischen Maschinen. Für D-1 nicht gemessen; die Vergleiche
+  07 → 08 und 10 → 11 → 12 (Hypothesen A und B) sind mit der Maschine vermischt, D-1_11 sogar innerhalb des
+  Cut-offs. Live zählt die VM.
+- **Laufzeit am Cut-off:** Ohne passendes Nachtmodell 2 161 s (D-1_09; davon ca. 1 047 s für das Nachrechnen von
+  2 fehlenden SQRA-Historientagen, t = 133,8 → 1 180,6 s) bzw. 1 377 s (D-1_12). Die Nachtmodelle werden
   kaum wiederverwendet, solange sich die Trainingstabelle zwischen Nacht und Cut-off ändert.
 
 ## 9. Offene Punkte
@@ -529,8 +552,8 @@ Korrekturen am 08.12.:
    Präregistrierung vorgesehen — Entscheidung dokumentieren.
 8. **E5:** EPS-Historie extrahieren, dann Ablation. **E6:** Wochenlast-Logger auswerten (`log_week_load.py --report`).
 9. **GW-Implementierung prüfen** (viele p = 1,0, Abweichung zum t-Test).
-10. **Arena-Tracks:** Am 09.12. reichen D-3, D-2, D-1_09 und D-1_12 über dieselben drei Accounts für denselben Liefertag
-    ein; ob die Arena sie über den Einreichzeitpunkt trennt, ist ungeprüft.
+10. **Arena-Tracks:** Für den Liefertag 09.12. haben D-3 (06.12.), D-2 (07.12.), D-1_09 und D-1_12 (08.12.) über
+    dieselben drei Accounts eingereicht; ob die Arena sie über den Einreichzeitpunkt trennt, ist ungeprüft.
 11. **Live-Auswertung** 10.12.–10.01. über alle Cut-offs (welcher Account wann mit welchem Rückfall); Webapp zeigt nur
     bis D-1_09 und den alten Zeitplan.
 12. Cache-Test `test_train_and_live_tables_differ_only_in_weather` auf der VM ausführen; SQRA-Neuberechnung D-1_07
@@ -538,11 +561,13 @@ Korrekturen am 08.12.:
 
 ## 10. Abweichungen zu anderen Dokumenten (zu bereinigen)
 
-- CLAUDE.md, Cut-off-Tabelle: MaxBex bei 10:00 und ICON-D2 09 UTC bei 12:00 (Code: MaxBex ab 11, 06 UTC); „Wochenlast“
-  auch bei 07 (laut E2 nicht).
+- CLAUDE.md, Cut-off-Tabelle: MaxBex bei 10:00 und ICON-D2 09 UTC bei 12:00 (Code: MaxBex ab 11, 06 UTC); 06 UTC bei
+  10:00 ohne Sommer-Ausnahme (Code: Sommer 03 UTC); „Wochenlast“ auch bei 07 (laut E2 nicht).
 - CLAUDE.md und `notizen.md` (07.12.): VM-Zeiten 05:20/05:45/08:10 bzw. 06:15/07:00/08:35 und „noch nicht auf `main`“;
   gültig sind 06:00/07:00/08:20 bzw. 06:15/07:15/08:35, D-1 läuft seit 08.12. von `main`.
-- CLAUDE.md und `notizen.md`: 403 Läufe 06 UTC; `data_coverage.json` zählt 405 Liefertage. Differenz ungeklärt.
+- CLAUDE.md und `notizen.md`: „06 UTC 403 Läufe (ab 25.10.2025, fehlt 21.01./18.06.)“; das widerspricht dem eigenen
+  Zeitraum (25.10.2025–05.12.2026 = 407 Lauftage − 2 = 405) und der dort ebenfalls genannten Trainingstabelle mit 405
+  Liefertagen (`data_coverage.json`: 405). Richtig ist 405.
 - `input_variablen_je_cutoff.md`: Trainingsfenster D-1 „ab 19.06.2026“; mit E1 ab 25./26.10.2025.
 - `datenquellen.md`: für 12:00 ICON-D2 09 UTC.
 - CLAUDE.md „Nächste Schritte“: JAO-Monitoring „für MaxBex bei 10:00“.
