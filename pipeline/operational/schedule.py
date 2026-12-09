@@ -42,7 +42,7 @@ DEADLINE = {"D-1_07": (7, 0), "D-1_08": (8, 0), "D-1_09": (9, 0), "D-1_10": (10,
 # Phase 2 (Teja 09.12.2026): D-1_10 = 09 + MaxBex with its own model, split into a preparation run at 09:05 (fetch,
 # tables, SQRA history, fit only a missing/outdated night model) and the final run at 09:53 (MaxBex only, forecast,
 # submit); the retry at 09:58 is R0 only. Switched on once its LEAR backtest (SQRA calibration) exists.
-PHASE2 = False
+PHASE2 = True
 # night training (prefit); the D-1 cut-offs run as one chain task, one after the other
 NIGHT = {"D-3": (2, 0), "D-2": (2, 30)}
 D1_CHAIN = ("D-1_07", "D-1_08", "D-1_09", *(("D-1_10",) if PHASE2 else ()), "D-1_11", "D-1_12")

@@ -85,12 +85,13 @@ and does a nonlinear neural network exploit this information differently from th
 | D-2 12:00 | d-2, d-3, d-7 | IFS 00 UTC D-2 (+ IFS-ENS) | Wochenlast | nein | EXAA von D-1 als Lag (entschieden 03.12.) |
 | D-1 07:00 / 08:00 | d-1, d-2, d-7 | ICON-D2 03 UTC (EPS 00 UTC) | Wochenlast | nein | nein |
 | D-1 09:00 | d-1, d-2, d-7 | ICON-D2 06 UTC (EPS 03 UTC); Sommer 03 UTC | Wochenlast | nein | nein |
-| D-1 10:00 | d-1, d-2, d-7 | ICON-D2 06 UTC (Sommer 03 UTC) | Wochenlast | ja (ab Phase 2; bis dahin R0 auf 09) | nein |
+| D-1 10:00 | d-1, d-2, d-7 | ICON-D2 06 UTC (Sommer 03 UTC) | Wochenlast | ja (live ab Lauftag 10.12.) | nein |
 | D-1 11:00 | d-1, d-2, d-7 | ICON-D2 06 UTC | Folgetag DE-LU, FR, NL, AT | ja | nein |
 | D-1 12:00 | d-1, d-2, d-7 | ICON-D2 06 UTC (kein 09 UTC, sauberer EXAA-Schritt) | Folgetag | ja | ja (10:15-Auktion) |
 
-- Stand 09.12. (Teja): Tausch 10 ↔ 11 (10 = MaxBex, 11 = Day-Ahead-Last) beschlossen, Umsetzung Phase 2; der Code hat
-  bis dahin D-1_10 = 09 + Last, D-1_11 = 09 + Last + MaxBex (= künftiges 11). Rückfälle, Zeitplan und globale Sperre:
+- Stand 09.12. (Teja): Tausch 10 ↔ 11 umgesetzt (Phase 2, `schedule.PHASE2 = True`): D-1_10 = 09 + MaxBex, D-1_11 = 09 +
+  MaxBex + Day-Ahead-Last; altes D-1_10 (09 + Last) als Referenz D-1_10L. 10 Uhr live: Vorbereitung 09:05 (`--prepare`),
+  Abschluss 09:53 (`--finalize`, nur MaxBex), 09:58 nur R0 auf 09. Rückfälle, Zeitplan und globale Sperre:
   `docs/notion/umsetzung_d1.md` Abschnitt 7, Zeiten zentral in `pipeline/operational/schedule.py`.
 
 - EXAA-Lag bei D-2 (entschieden 03.12., Teja): die EXAA-Auktion am Tag D-2 um 10:15 betrifft den Liefertag D-1 und liegt
@@ -234,7 +235,7 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 - VM `iip-vcomp125` (Windows, Python 3.13, Repo `C:\Users\ukgmb\Documents\dayahead`), geteilt: höchstens 2 Kerne (`run_cutoff.ps1 -Jobs 2`).
   VM pullt `main` vor jedem Lauf und pusht nur `results/live` und `data/training` nach `main`. Claude pusht auf `main` nur nach Ansage an Teja.
 - Zeitplan ab 09.12. (Teja) für alle Cut-offs: `pipeline/operational/schedule.py` (Nacht D-3 02:00, D-2 02:30, D-1-Kette
-  03:00; D-1_07 06:00/06:15, 08 07:05/07:20, 09 08:15/08:30, 10 09:53/09:58 (Phase 1 nur R0), 11 10:30/10:45, dann
+  03:00; D-1_07 06:00/06:15, 08 07:05/07:20, 09 08:15/08:30, 10 Vorbereitung 09:05, 09:53/09:58 (Abschluss / R0), 11 10:30/10:45, dann
   D-1_12 11:00, D-2 11:10, D-3 11:20 und Wiederholungen 11:30/11:40/11:50), registriert mit `register_tasks.ps1 [-Submit]` (Standard `-Cutoff all`).
   Globale Sperre für alle Läufe (ersetzt die Sperrdatei je Cut-off), Mail/Push nach jedem Lauf mit Rückfall-Grund.
 - Zeitplan bis 08.12. (Teja 04.12., `scripts/live/register_tasks.ps1`): 02:00 Nachttraining (`--prefit`: LEAR 3 Fenster + Punkt-/Quantil-NN,

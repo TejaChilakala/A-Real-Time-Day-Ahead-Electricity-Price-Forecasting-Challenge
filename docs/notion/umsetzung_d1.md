@@ -31,7 +31,7 @@ Validierungstage (Validierung 04.–31.08. in allen D-1-Läufen leer, `n_days: 0
 | Live-Ablauf 07/08/09 | im VM-Zeitplan; 08.12.: nur 09 erfolgreich | `pipeline/operational/live_cutoff.py`, `scripts/live/register_tasks.ps1` |
 | Rückfälle, globale Sperre, neuer Zeitplan (Phase 1, Abschnitt 7) | gebaut 09.12. (`claude/d-1`), Merge auf `main` und Registrierung auf der VM ausstehend | `pipeline/operational/schedule.py`, `live_cutoff.py`, `scripts/live/run_cutoff.ps1`, `tests/test_live_fallbacks.py` |
 | Live-Ablauf 11/12 | Code fertig, ab Phase 1 im Zeitplan; 12 einmal manuell gelaufen (08.12.) | `live_cutoff.fetch_d1`, Commit `0acca07d` |
-| Live 10 | Phase 1 nur R0 (Payload von 09); eigenes Modell 09 + MaxBex in Phase 2 | `schedule.FALLBACK_ONLY` |
+| Live 10 | ab Lauftag 10.12. eigenes Modell 09 + MaxBex (Phase 2: Vorbereitung 09:05, Abschluss 09:53, R0 09:58); am 09.12. nur R0 auf 09 | `schedule.PHASE2`, `live_cutoff --prepare/--finalize` |
 | Entscheidung E8 (Punkt-Einreichung Ensemble ja/nein) | **offen** (live wird trotzdem das Ensemble eingereicht) | Abschnitte 5.6, 6, 9 |
 | Test Hypothese B | **nicht gerechnet** | Abschnitt 5.5 |
 
@@ -317,7 +317,25 @@ Commit-Reihenfolge). Verlust: Punkt RMSE/Tag, Quantil Pinball/Tag; GW zweiseitig
 dazu gepaarter t-Test. Quelle `reports/d1_backtest/late_cutoffs_order0812.json` (`<modell>.steps`).
 **Achtung (09.12.):** Die Zahlen in 5.3–5.6 gehören zur Reihenfolge vom 08.12.; das dortige D-1_10 (09 + Last) heißt
 seit dem Tausch D-1_10L (Ergebnisse unter `results/*/D-1_10L/`). Die neue Schrittfolge 09 → 10 MaxBex → 11 Last → 12
-EXAA ist vorab in `eval_d1_late.py` festgeschrieben (Commit vor dem Backtest des neuen D-1_10).
+EXAA ist vorab in `eval_d1_late.py` festgeschrieben (Commit `fffd60b2`, vor dem Backtest des neuen D-1_10).
+
+**Neue Reihenfolge (ab 09.12., gilt für die Arbeit)**, `reports/d1_backtest/late_cutoffs.json`; neues D-1_10 = 09 + MaxBex,
+LEAR/SQRA auf dem Mac (01.09.–08.12., 99 Tage, 1 188 Spalten), NN 01.09.–30.11.; In-Sample-Charakter wie oben:
+
+| Modell (Tage, n) | 09 → 10 MaxBex: Gewinn, GW p, Holm p | 10 → 11 Day-Ahead-Last | 11 → 12 EXAA |
+| --- | --- | --- | --- |
+| Punkt-NN (Herbst, 91) | +0,38 %, 0,1021, 0,2042 | +2,12 %, 0,9063, 0,9063 | +33,57 %, < 0,0001, < 0,0001 |
+| Quantil-NN (Herbst, 91) | +1,12 %, 1,0, 1,0 | +2,09 %, 0,238, 0,476 | +40,91 %, < 0,0001, < 0,0001 |
+| LEAR Ø3 (Herbst, 91) | +0,07 %, 1,0, 1,0 | +3,14 %, 0,6652, 1,0 | +43,15 %, < 0,0001, < 0,0001 |
+| SQRA-Median (Nov., 31) | +0,4 %, 0,3658, 0,7316 | +5,79 %, 1,0, 1,0 | +33,64 %, 0,0401, 0,1203 |
+| SQRA Quantil (Nov., 31) | +0,54 %, 0,7643, 1,0 | +5,98 %, 0,9164, 1,0 | +29,31 %, 0,0055, 0,0165 |
+| Ensemble Punkt (Nov., 31) | +1,31 %, 1,0, 1,0 | −1,39 %, 0,7186, 1,0 | +27,85 %, 0,0578, 0,1734 |
+| Ensemble Quantil (Nov., 31) | +2,42 %, 0,3344, 0,6688 | +1,33 %, 0,4362, 0,6688 | +29,31 %, 0,0396, 0,1188 |
+
+RMSE/Tag Punkt-NN 09/10/11/12: 32,82 / 32,69 / 32,00 / 21,26; Pinball/Tag Quantil-NN 7,79 / 7,70 / 7,54 / 4,45 (Überdeckung
+95 % 0,937 / 0,937 / 0,936 / 0,943). Befund: MaxBex bringt in keinem Modell messbar etwas (0,07–2,42 %, Holm p ≥ 0,20), die
+Day-Ahead-Last 2–6 % ohne Signifikanz, EXAA bleibt der einzige große Schritt. Die Erwartung von Hypothese A für die Last
+ist auch in der neuen Reihenfolge nicht bestätigt. Die Tabelle darunter ist die Reihenfolge vom 08.12. (Referenz).
 
 | Modell (Tage, n) | 09 → 10 Day-Ahead-Last: Gewinn, GW p, Holm p | 10 → 11 MaxBex | 11 → 12 EXAA |
 | --- | --- | --- | --- |
@@ -464,7 +482,7 @@ einer Stelle: `pipeline/operational/schedule.py`; `live_cutoff.py`, `scripts/liv
 | Phase | Inhalt | Stand |
 | --- | --- | --- |
 | 1 | globale Sperre, R0, 00-UTC-Rückfall, R2 (MaxBex/Last vom Vortag), Nachtmodell-Regel, neuer Zeitplan (07/08/09, 11, 12, D-2/D-3), 11 und 12 live, 10 vorläufig nur R0 auf 09, Mail/Push mit Rückfall, App mit 10/11/12 | gebaut 09.12. auf `claude/d-1`, Merge auf `main` und `register_tasks.ps1 -Submit` auf der VM stehen aus |
-| 2 | Tausch 10 ↔ 11: 10 = 09 + MaxBex, 11 = 09 + MaxBex + Day-Ahead-Last (= bisheriges D-1_11); altes 10 als Referenz `D-1_10L`; Hypothese-A-Schritte 09 → 10 MaxBex → 11 Last → 12 EXAA vorab festgeschrieben (`eval_d1_late.py`, Commit `fffd60b2`); neuer NN- und LEAR-Backtest für 10 (Cloud, 01.09.–08.12.); Live in drei Teilen: **09:05 Vorbereitung** (Abruf, Tabellen, SQRA-Historie, LEAR/NN nur nachtrainieren, wenn das Nachtmodell fehlt oder nicht passt; Teja 09.12.), **09:53 Abschluss** (ohne git pull und Gesundheitscheck, holt nur MaxBex, prognostiziert, reicht ein), **09:58** nur R0 auf 09 | Code und Feature-Umstellung fertig; Backtest läuft; Live-Schalter `schedule.PHASE2` noch aus |
+| 2 | Tausch 10 ↔ 11: 10 = 09 + MaxBex, 11 = 09 + MaxBex + Day-Ahead-Last (= bisheriges D-1_11); altes 10 als Referenz `D-1_10L`; Hypothese-A-Schritte 09 → 10 MaxBex → 11 Last → 12 EXAA vorab festgeschrieben (`eval_d1_late.py`, Commit `fffd60b2`); neuer NN- und LEAR-Backtest für 10 (Cloud, 01.09.–08.12.); Live in drei Teilen: **09:05 Vorbereitung** (Abruf, Tabellen, SQRA-Historie, LEAR/NN nur nachtrainieren, wenn das Nachtmodell fehlt oder nicht passt; Teja 09.12.), **09:53 Abschluss** (ohne git pull und Gesundheitscheck, holt nur MaxBex, prognostiziert, reicht ein), **09:58** nur R0 auf 09 | fertig; Backtest (Mac, 09.12.) und Auswertung 5.4; `schedule.PHASE2 = True` seit 09.12. (live ab Lauftag 10.12.) |
 | 3 | R1: fehlt die Wochenlast bei 09–12, derselbe Cut-off ohne Wochenlast (Variante im Nachttraining, SQRA-Näherung mit Flag) statt Rückfall auf 07 | offen; bis dahin greift R0 |
 
 Der Tausch in Phase 2 folgt der Datenverfügbarkeit (MaxBex `lastModifiedOn` 09:50–09:52, n = 8 Liefertage; die
@@ -517,7 +535,7 @@ wird in der Arbeit so berichtet. Das heutige D-1_10 (09 + Last) bleibt nur als b
 | D-1_07 | 06:00 | 06:15 | 07:00 |
 | D-1_08 | 07:05 | 07:20 | 08:00 |
 | D-1_09 | 08:15 | 08:30 | 09:00 |
-| D-1_10 (Phase 1: nur R0) | 09:53 | 09:58 | 10:00 |
+| D-1_10 | Vorbereitung 09:05, Abschluss 09:53 (nur MaxBex) | 09:58 (nur R0 auf 09) | 10:00 |
 | D-1_11 | 10:30 | 10:45 | 11:00 |
 | D-1_12 | 11:00 | 11:30 | 12:00 |
 | D-2 | 11:10 | 11:40 | 12:00 |
