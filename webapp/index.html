@@ -94,7 +94,9 @@ html,body{height:100%;overflow:hidden}
 main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:12px}
 header{flex:none;position:relative;z-index:5;background:var(--hd-bg,color-mix(in srgb,var(--bg) 92%,transparent));color:var(--hd-ink,inherit);backdrop-filter:blur(10px);
 padding:calc(env(safe-area-inset-top) + 10px) var(--pad) 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
-header b{font:800 17px var(--font-d)}header small{color:var(--hd-mute,var(--mute));font-size:13px;white-space:nowrap;margin-left:auto;margin-right:6px;text-align:right;line-height:1.3}
+header b{font:800 17px var(--font-d)}header small{color:var(--hd-mute,var(--mute));font-size:13px;white-space:nowrap;margin-left:auto;margin-right:2px;text-align:right;line-height:1.3;flex-shrink:0}
+header b{min-width:0}@media(max-width:370px){header small .lbl{display:none}header .icon{width:34px}}
+@keyframes spin{to{transform:rotate(360deg)}}#reload.spin svg{animation:spin .8s linear infinite}
 header small .late{display:table;margin:2px 0 0 auto;padding:0 6px;border-radius:4px;background:var(--warn);color:#fff;font-weight:600}
 .icon{width:44px;height:44px;display:grid;place-items:center;border-radius:12px}
 svg.i{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -194,6 +196,7 @@ nav .badge{position:absolute;top:3px;left:calc(50% + 8px);background:var(--bad);
 <body>
 <div class="app">
 <header><b>DayAhead Monitor</b><small id="stamp"></small>
+<button class="icon" id="reload" aria-label="Neu laden" title="Neuesten Stand holen"><svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg></button>
 <button class="icon" id="gear" aria-label="Benachrichtigungen"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg></button></header>
 <div class="looks" id="looks"></div>
 <main>
@@ -586,6 +589,11 @@ setLook(look);runsView();logView();
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>setLook(look));}catch{}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 $('#logsel').onchange=logView;$('#logq').oninput=logView;$('#fcsel').onchange=()=>{fcPick[fcP]=$('#fcsel').value;fcView();};$('#gear').onclick=settings;
+// drop the cache-busting parameter of the reload button from the address (also for a home-screen bookmark)
+if(new URLSearchParams(location.search).has('r'))history.replaceState(null,'',location.pathname+location.hash);
+// reload button: fresh page and data on demand; a new URL also bypasses a cached index.html (Pages caches 10 min)
+$('#reload').onclick=()=>{$('#reload').classList.add('spin');$('#reload').disabled=true;
+ const u=new URL(location.href);u.searchParams.set('r',Date.now());location.replace(u.toString());};
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText([...$('#log').children].map(d=>d.textContent).join('\n'));$('#copy').textContent='Kopiert';}catch{$('#copy').textContent='Nicht möglich';}setTimeout(()=>$('#copy').textContent='Kopieren',1500);};
 document.addEventListener('click',e=>{
  const rf=e.target.closest('[data-rf]');if(rf)runsView(rf.dataset.rf);
@@ -618,7 +626,7 @@ function freshness(){
  const ago=mins<1?'gerade eben':mins<60?`vor ${mins} min`:mins<1440?`vor ${Math.floor(mins/60)}:${String(mins%60).padStart(2,'0')} h`:`vor ${Math.floor(mins/1440)} Tag(en)`;
  const late=overdue(),el=$('#stamp');
  const sameDay=g.toDateString()===berlin(new Date()).toDateString();
- el.innerHTML=`Stand ${sameDay?'':dm(D.generated.slice(0,10))+' '}${D.generated.slice(11,16)} · ${ago}`+(late?`<span class="late">veraltet: ${esc(late.c)} ${late.t} fehlt</span>`:'');
+ el.innerHTML=`<span class="lbl">Stand </span>${sameDay?'':dm(D.generated.slice(0,10))+' '}${D.generated.slice(11,16)}${sameDay?' · '+ago:''}`+(late?`<span class="late">veraltet: ${esc(late.c)} ${late.t}<span class="lbl"> fehlt</span></span>`:'');
  el.title=late?`Der letzte Build ist älter als der Lauf ${late.c} ${late.kind} ${late.t}, der seit ${liveAfter(late.kind)} min online sein sollte. Ursache: Lauf noch nicht fertig, Push oder Deploy fehlgeschlagen (Actions prüfen).`:'';}
 // poll the tiny version.json every 2 min while visible and on return to the app; reload when a newer build is live
 async function checkBuild(){

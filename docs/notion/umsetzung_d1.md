@@ -570,6 +570,8 @@ wird in der Arbeit so berichtet. Das heutige D-1_10 (09 + Last) bleibt nur als b
     (Abgabe) online sein sollte, der Build aber älter ist (längste Läufe 08./09.12.: Training 49 min, Abgabe 9 min).
     Wiederholungen und R0-Läufe zählen nicht: sie pushen nicht, wenn nichts fehlt, R0 nie (bleibt ohne git, Teja 10.12.).
     R0-Abgaben erscheinen daher erst mit dem nächsten regulären Lauf (D-1_10 09:53 etwa mit D-1_11 gegen 10:40).
+    Knopf „Neu laden“ in der Kopfzeile: lädt Seite und Daten sofort mit neuer Adresse (umgeht auch eine bis zu 10 min
+    zwischengespeicherte `index.html`), der Zusatz in der Adresse wird danach wieder entfernt.
 
 ### 7.6 Absicherungen aus der Code-Prüfung (09.12.2026)
 
