@@ -261,7 +261,7 @@ function stageOf(cut,kind){const l=todays.filter(r=>r.cutoff===cut&&r.kind===kin
 // payloads submitted for a cut-off on the current day, over all its runs (a retry can add the rest)
 function subsOf(cut){return [...new Set(todays.filter(r=>r.cutoff===cut&&r.kind==='forecast').flatMap(r=>r.submitted||[]))];}
 function fbOf(cut){return todays.find(r=>r.cutoff===cut&&r.fallback)?.fallback;}
-function fbReason(fb,subs){const m=fb&&fb.match(/EXAA of (\d{4}-\d{2}-\d{2}) missing/),r0=fb&&fb.match(/^R0: .*payloads of ([^ (]+)/);
+function fbReason(fb,subs){const m=fb&&fb.match(/EXAA of (\d{4}-\d{2}-\d{2}) missing/),r0=fb&&fb.match(/^R0: .*payloads of (.+?) \(/);
  return (r0?`Rückfall R0: Prognose von ${r0[1]} · `:m?`EXAA für ${dm(m[1])} fehlte · `:fb?fb+' · ':'')+'eingereicht: '+subs.map(x=>x.replace(' point',' Punkt').replace(' quantile',' Quantil').replace(/^nn/,'NN').replace(/^sqra/,'SQRA').replace(/^ensemble/,'Ensemble')).join(', ');}
 const runLab=r=>r.waiting?'wartet auf Wiederholung':r.partial?`Fallback ${r.submitted.length}/6`:ST[r.status][1];
 function why(r){if(r.errors?.length)return r.errors[r.errors.length-1];if(r.warnings?.length)return r.warnings.join(' · ');return '';}

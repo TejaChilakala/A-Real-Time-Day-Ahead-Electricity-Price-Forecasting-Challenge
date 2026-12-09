@@ -73,8 +73,9 @@ def _eur(v) -> str:
     return "-" if v is None else f"{float(v):.1f}".replace(".", ",")
 
 
+# shared with webapp/build_data.py (FALLBACK_MARKS there): flags that mean "handled by a fallback rule"
 FALLBACK_MARKS = ("R0:", "R2:", "night model used", "fallback to the older run", "waiting for the retry",
-                  "previous-day weather for dwind")
+                  "previous-day weather for dwind", "fallback NN without EXAA", "SQRA/ensemble skipped")
 
 
 def fallback_flags(flags: list[str]) -> list[str]:
@@ -87,9 +88,12 @@ def summary(a, now: datetime | None = None) -> tuple[str, str, dict]:
     target = (datetime.strptime(a.target, "%Y-%m-%d").date() if getattr(a, "target", "")
               else (now + timedelta(days=LEAD.get(a.cutoff, 1))).date())
     out = LIVE / a.cutoff / str(target)
-    f = out / ("prefit_log.json" if a.prefit else "run_log.json")
+    prep = getattr(a, "prepare", False)
+    if prep:
+        a.prefit = True  # preparation run (D-1_10 09:05) = a training with its own log
+    f = out / ("prepare_log.json" if prep else "prefit_log.json" if a.prefit else "run_log.json")
     log = json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
-    kind = "Training" if a.prefit else "Prognose"
+    kind = "Vorbereitung" if prep else "Training" if a.prefit else "Prognose"
     info = {"cutoff": a.cutoff, "kind": kind, "target": target, "time": now.strftime("%H:%M"),
             "exit_code": a.exit_code, "submitted": 0, "skipped": 0, "problems": []}
     lines = [f"{kind} {a.cutoff}, Zieltag {target}, Lauf {now:%d.%m.%Y %H:%M} Berlin",
@@ -166,8 +170,8 @@ def summary(a, now: datetime | None = None) -> tuple[str, str, dict]:
 def push_message(info: dict, topic: str, click: str = "") -> dict | None:
     """ntfy JSON message for one run, or None if nothing should be pushed (retry that only skipped)."""
     target = info["target"].strftime("%d.%m.")
-    if info["kind"] == "Training":
-        label = "Training"
+    if info["kind"] in ("Training", "Vorbereitung"):
+        label = info["kind"]
     else:
         label = "Abgabe"
         if info["ok"] and info["submitted"] == 0 and info["skipped"] > 0:
@@ -243,8 +247,9 @@ def main() -> None:
     ap.add_argument("--exit-code", type=int, default=0)
     ap.add_argument("--log", default="")
     ap.add_argument("--code", default="?")
-    ap.add_argument("--pushed", default="?")
+    ap.add_argument("--pushed", default="?", help="True/False, or none (run without git push)")
     ap.add_argument("--prefit", action="store_true")
+    ap.add_argument("--prepare", action="store_true", help="preparation run (phase 2, D-1_10 09:05): prepare_log.json")
     ap.add_argument("--tests-failed", action="store_true")
     ap.add_argument("--test", action="store_true", help="send a test mail and a test push")
     ap.add_argument("--test-push", action="store_true", help="send a test push only")

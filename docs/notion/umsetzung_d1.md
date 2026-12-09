@@ -463,8 +463,8 @@ einer Stelle: `pipeline/operational/schedule.py`; `live_cutoff.py`, `scripts/liv
 
 | Phase | Inhalt | Stand |
 | --- | --- | --- |
-| 1 | globale Sperre, R0, 00-UTC-Rückfall, R2 (MaxBex/Last vom Vortag), Nachtmodell-Regel, neuer Zeitplan (07/08/09, 11, 12, D-2/D-3), 11 und 12 live, 10 vorläufig nur R0 auf 09, Mail/Push mit Rückfall, App mit 10/11/12 | gebaut 09.12. auf `claude/d-1`, Merge auf `main` und `register_tasks.ps1 -All` auf der VM stehen aus |
-| 2 | Tausch 10 ↔ 11: 10 = 09 + MaxBex (Start 09:53, Abbruch 09:58 → R0 auf 09), 11 = 09 + MaxBex + Day-Ahead-Last (= heutiges D-1_11); neuer NN- und LEAR-Backtest für 10, Live-Historie, zweigeteilter Lauf 09:35/09:53; Hypothese-A-Schritte 09 → 10 MaxBex → 11 Last → 12 EXAA vorab festschreiben | offen |
+| 1 | globale Sperre, R0, 00-UTC-Rückfall, R2 (MaxBex/Last vom Vortag), Nachtmodell-Regel, neuer Zeitplan (07/08/09, 11, 12, D-2/D-3), 11 und 12 live, 10 vorläufig nur R0 auf 09, Mail/Push mit Rückfall, App mit 10/11/12 | gebaut 09.12. auf `claude/d-1`, Merge auf `main` und `register_tasks.ps1 -Submit` auf der VM stehen aus |
+| 2 | Tausch 10 ↔ 11: 10 = 09 + MaxBex, 11 = 09 + MaxBex + Day-Ahead-Last (= bisheriges D-1_11); altes 10 als Referenz `D-1_10L`; Hypothese-A-Schritte 09 → 10 MaxBex → 11 Last → 12 EXAA vorab festgeschrieben (`eval_d1_late.py`, Commit `fffd60b2`); neuer NN- und LEAR-Backtest für 10 (Cloud, 01.09.–08.12.); Live in drei Teilen: **09:05 Vorbereitung** (Abruf, Tabellen, SQRA-Historie, LEAR/NN nur nachtrainieren, wenn das Nachtmodell fehlt oder nicht passt; Teja 09.12.), **09:53 Abschluss** (ohne git pull und Gesundheitscheck, holt nur MaxBex, prognostiziert, reicht ein), **09:58** nur R0 auf 09 | Code und Feature-Umstellung fertig; Backtest läuft; Live-Schalter `schedule.PHASE2` noch aus |
 | 3 | R1: fehlt die Wochenlast bei 09–12, derselbe Cut-off ohne Wochenlast (Variante im Nachttraining, SQRA-Näherung mit Flag) statt Rückfall auf 07 | offen; bis dahin greift R0 |
 
 Der Tausch in Phase 2 folgt der Datenverfügbarkeit (MaxBex `lastModifiedOn` 09:50–09:52, n = 8 Liefertage; die
@@ -543,6 +543,27 @@ wird in der Arbeit so berichtet. Das heutige D-1_10 (09 + Last) bleibt nur als b
   abgefangen wurden.
 - **Monitor-App** (`webapp/`): alle acht Cut-offs, Zeitplan aus `schedule.py` (in `data.js`), Rückfall-Grund je Kachel.
 
+### 7.6 Absicherungen aus der Code-Prüfung (09.12.2026)
+
+Unabhängige Prüfung von Phase 1 (3 Prüfer, jeder Befund gegengeprüft): 29 Befunde, 25 bestätigt, alle behoben.
+Die wichtigsten Regeln, die dadurch dazukamen:
+- **Keine Doppel-Einreichung:** jede Einreichung reserviert `submitting_<m>_<k>.lock` atomar (auch zwischen einem
+  sperrfreien R0-Lauf und einem noch laufenden Hauptlauf desselben Cut-offs); eine Reservierung ohne Marker, älter als
+  10 min, gilt als verwaist.
+- **R0 schreibt nur, was eingereicht wurde:** die Kopie ersetzt `payload_*.json` erst nach erfolgreicher Einreichung,
+  die eigene, nicht eingereichte Prognose bleibt als `.unsent.json`; ein Probelauf schreibt nur `payload_*.r0.json`.
+- **Zeitregel auch für die SQRA-Historie und fehlende Nachtmodelle:** reichen die nötigen LEAR-Fits nicht bis zur
+  Wiederholung bzw. Frist − 5 min, werden SQRA und Ensemble in diesem Lauf ausgelassen (Hauptlauf: Wiederholung
+  versucht es erneut; letzte Chance: R0 für diese Accounts), das NN wird eingereicht.
+- **Sperre:** ein Eigentümer wird nur entfernt, wenn sein Prozess (PID und Startzeit) nicht mehr läuft; das Entfernen
+  prüft den Inhalt unter einem eigenen Dateihandle. Nachttrainings warten höchstens bis 05:50 (danach übersprungen).
+  Eine D-1-Wiederholung, die die Sperre erst 6 min vor der Frist bekommt, macht nur R0; eine D-2/D-3-Wiederholung
+  ohne Sperre rechnet ohne Sperre voll (sie hat keinen Vorgänger).
+- **Kleinigkeiten:** 00 UTC nur, wenn auch 03 UTC fehlt; fehlendes Vortagswetter für dwind wird als Grund genannt; ein
+  Widerspruch zwischen LEAR-Backtest und Live-Einstellungen löst R0 aus statt eines Abbruchs; Kettentraining meldet
+  den ersten Fehlercode; nur ASCII in den PowerShell-Meldungen (PS 5.1 liest UTF-8 ohne BOM falsch); leere Argumente
+  an `notify.py` werden vermieden (PS 5.1 verwirft sie); Aufgabenlimits 480/300/80 min (Kette/Nachttraining/sonst).
+
 ### 7.6 Erster Live-Tag 08.12.2026 (Liefertag 09.12.)
 
 (`results/live/vm_logs/D-1_*_2026-12-08_*.log`, `results/live/D-1_<hh>/2026-12-09/`, Commits „VM live …“)
@@ -600,7 +621,7 @@ Korrekturen am 08.12.:
 
 ## 9. Offene Punkte
 
-1. **Phase 1 live schalten:** Merge `claude/d-1` → `main` (OK Teja), auf der VM `register_tasks.ps1 -All -Submit`,
+1. **Phase 1 live schalten:** Merge `claude/d-1` → `main` (OK Teja), auf der VM `register_tasks.ps1 -Submit` (Standard `-Cutoff all`),
    erster Tag beobachten (Sperre, R0, 00 UTC, Nachtmodell). `run_cutoff.ps1`/`register_tasks.ps1` sind in der Cloud
    nicht ausführbar (keine PowerShell) und damit nur gelesen, nicht getestet.
 2. **Phase 2** (Tausch 10 ↔ 11, Backtest 10, Lauf 09:35/09:53/09:58) und **Phase 3** (R1 Wochenlast), siehe 7.1.
@@ -622,10 +643,10 @@ Korrekturen am 08.12.:
 
 ## 10. Abweichungen zu anderen Dokumenten (zu bereinigen)
 
-- CLAUDE.md, Cut-off-Tabelle: MaxBex bei 10:00 und ICON-D2 09 UTC bei 12:00 (Code: MaxBex ab 11, 06 UTC); 06 UTC bei
-  10:00 ohne Sommer-Ausnahme (Code: Sommer 03 UTC); „Wochenlast“ auch bei 07 (laut E2 nicht).
+- ~~CLAUDE.md, Cut-off-Tabelle~~ (09.12. angepasst: 10 MaxBex ab Phase 2, 11 Last, 12 mit 06 UTC); offen: „Wochenlast“
+  auch bei 07 (laut E2 nicht).
 - CLAUDE.md und `notizen.md` (07.12.): VM-Zeiten 05:20/05:45/08:10 bzw. 06:15/07:00/08:35 und „noch nicht auf `main`“;
-  gültig sind 06:00/07:00/08:20 bzw. 06:15/07:15/08:35, D-1 läuft seit 08.12. von `main`.
+  gültig sind seit 09.12. 06:00/07:05/08:15 bzw. 06:15/07:20/08:30 (7.4), D-1 läuft seit 08.12. von `main`.
 - CLAUDE.md und `notizen.md`: „06 UTC 403 Läufe (ab 25.10.2025, fehlt 21.01./18.06.)“; das widerspricht dem eigenen
   Zeitraum (25.10.2025–05.12.2026 = 407 Lauftage − 2 = 405) und der dort ebenfalls genannten Trainingstabelle mit 405
   Liefertagen (`data_coverage.json`: 405). Richtig ist 405.

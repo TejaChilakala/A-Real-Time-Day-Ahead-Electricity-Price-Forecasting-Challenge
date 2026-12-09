@@ -12,7 +12,8 @@ script after a daylight-saving change in only one of the two zones (March, Oct/N
 One run at a time: the global lock in run_cutoff.ps1 queues overlapping runs.
 
 Usage:  powershell -ExecutionPolicy Bypass -File scripts\live\register_tasks.ps1 [-Submit] [-Cutoff all|D-1_12|...]
-  -Submit   main runs and retries submit to the Energy Arena (the night training never submits)
+Phase 2 (schedule.PHASE2 = True) adds "DayAhead D-1_10 prepare" (09:05, -Prepare) and makes the 09:53 run -Finalize.
+  -Submit   main runs and retries submit to the Energy Arena (night training and preparation never submit)
   -Cutoff   only the tasks of one cut-off (default all; "all" also removes the tasks the plan of 09.12. replaced)
 #>
 param([switch]$Submit, [string]$Cutoff = "all")
@@ -34,8 +35,10 @@ foreach ($line in $lines) {
     $cuts = ([regex]::Match($runArgs, "-Cutoff (\S+)").Groups[1].Value).Split(",")
     if ($Cutoff -ne "all" -and -not ($cuts -contains $Cutoff)) { continue }
     $arg = "-NoProfile -ExecutionPolicy Bypass -File `"$Script`" $runArgs"
-    if ($Submit -and $runArgs -notmatch "-Prefit") { $arg += " -Submit" }
-    $limit = if ($cuts.Count -gt 1) { 240 } else { 80 }  # the night chain runs up to 5 trainings one after the other
+    if ($Submit -and $runArgs -notmatch "-Prefit|-Prepare") { $arg += " -Submit" }
+    # task time limits cover the lock wait plus the run: night chain (up to 6 trainings of ~17 min) 480 min, single
+    # night trainings 300 min (they stop waiting at 05:50 anyway), all other runs 80 min (review 09.12.2026)
+    $limit = if ($runArgs -match "-Prefit") { if ($cuts.Count -gt 1) { 480 } else { 300 } } else { 80 }
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes $limit) -MultipleInstances IgnoreNew
     $at = Local-At ([int]$h) ([int]$m)
     $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $arg -WorkingDirectory $Repo

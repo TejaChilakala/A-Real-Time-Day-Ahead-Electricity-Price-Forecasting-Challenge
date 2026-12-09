@@ -39,12 +39,24 @@ DAY = {
 }
 DEADLINE = {"D-1_07": (7, 0), "D-1_08": (8, 0), "D-1_09": (9, 0), "D-1_10": (10, 0), "D-1_11": (11, 0),
             "D-1_12": (12, 0), "D-2": (12, 0), "D-3": (12, 0)}
+# Phase 2 (Teja 09.12.2026): D-1_10 = 09 + MaxBex with its own model, split into a preparation run at 09:05 (fetch,
+# tables, SQRA history, fit only a missing/outdated night model) and the final run at 09:53 (MaxBex only, forecast,
+# submit); the retry at 09:58 is R0 only. Switched on once its LEAR backtest (SQRA calibration) exists.
+PHASE2 = False
 # night training (prefit); the D-1 cut-offs run as one chain task, one after the other
 NIGHT = {"D-3": (2, 0), "D-2": (2, 30)}
-D1_CHAIN = ("D-1_07", "D-1_08", "D-1_09", "D-1_11", "D-1_12")
+D1_CHAIN = ("D-1_07", "D-1_08", "D-1_09", *(("D-1_10",) if PHASE2 else ()), "D-1_11", "D-1_12")
 D1_CHAIN_START = (3, 0)
+PREPARE = {"D-1_10": (9, 5)} if PHASE2 else {}
+FINALIZE = {"D-1_10"} if PHASE2 else set()      # main run fetches only MaxBex (everything else at 09:05)
+RETRY_R0 = {"D-1_10"}                            # the retry (09:58) only resubmits the predecessor (no time left)
 # phase 1 (09.12.2026): cut-offs without a live model of their own; their track only resubmits the predecessor
-FALLBACK_ONLY = {"D-1_10"}
+FALLBACK_ONLY = set() if PHASE2 else {"D-1_10"}
+# night training must not run into the day: a prefit that has not got the lock by then is skipped (review 09.12.)
+PREFIT_LATEST = (5, 50)
+# a retry of a chained cut-off that gets the lock later than this before the deadline runs R0 only (full run ~4-6 min:
+# D-2 retry 08.12. 247 s to the first submission with night models, plus git and the health check ~40 s)
+LATE_RETRY_MIN = 6
 
 PREDECESSOR = {"D-1_07": "D-2", "D-1_08": "D-1_07", "D-1_09": "D-1_08", "D-1_10": "D-1_09",
                "D-1_11": "D-1_10", "D-1_12": "D-1_11"}
@@ -100,15 +112,19 @@ def tasks() -> list[tuple[str, int, int, str]]:
     """(task name, hour, minute, arguments of run_cutoff.ps1) of every Task Scheduler entry (Berlin times)."""
     out = [(f"DayAhead {c} train", h, m, f"-Cutoff {c} -Prefit") for c, (h, m) in NIGHT.items()]
     out.append(("DayAhead D-1 train", *D1_CHAIN_START, f"-Cutoff {','.join(D1_CHAIN)} -Prefit"))
+    out += [(f"DayAhead {c} prepare", h, m, f"-Cutoff {c} -Prepare") for c, (h, m) in PREPARE.items()]
     for c, (main, retry) in sorted(DAY.items(), key=lambda kv: kv[1][0]):
-        extra = " -FallbackOnly" if c in FALLBACK_ONLY else ""
-        out.append((f"DayAhead {c} main", *main, f"-Cutoff {c}{extra}"))
-        out.append((f"DayAhead {c} retry", *retry, f"-Cutoff {c} -Retry{extra}"))
+        main_extra = " -FallbackOnly" if c in FALLBACK_ONLY else (" -Finalize" if c in FINALIZE else "")
+        retry_extra = " -FallbackOnly" if (c in FALLBACK_ONLY or c in RETRY_R0) else ""
+        out.append((f"DayAhead {c} main", *main, f"-Cutoff {c}{main_extra}"))
+        out.append((f"DayAhead {c} retry", *retry, f"-Cutoff {c} -Retry{retry_extra}"))
     return out
 
 
-# task names registered before 09.12.2026 that the new plan replaces (removed by register_tasks.ps1 -All)
-OBSOLETE_TASKS = ("DayAhead D-1_07 train", "DayAhead D-1_08 train", "DayAhead D-1_09 train")
+# task names registered before 09.12.2026 that the new plan replaces (removed by register_tasks.ps1 with the
+# default -Cutoff all)
+OBSOLETE_TASKS = ("DayAhead D-1_07 train", "DayAhead D-1_08 train", "DayAhead D-1_09 train",
+                  *(() if PHASE2 else ("DayAhead D-1_10 prepare",)))
 
 
 def main(argv=None) -> None:
@@ -116,13 +132,21 @@ def main(argv=None) -> None:
     ap.add_argument("--tasks", action="store_true", help="print 'name|hour|minute|args' per task")
     ap.add_argument("--obsolete", action="store_true", help="print the obsolete task names, one per line")
     ap.add_argument("--cutoff")
-    ap.add_argument("--field", choices=("main", "retry", "deadline"))
+    ap.add_argument("--field", choices=("main", "retry", "deadline", "prefit_latest", "late_retry", "chain"))
     a = ap.parse_args(argv)
     if a.tasks:
         for name, h, m, args in tasks():
             print(f"{name}|{h}|{m}|{args}")
     elif a.obsolete:
         print("\n".join(OBSOLETE_TASKS))
+    elif a.field == "prefit_latest":
+        print(f"{PREFIT_LATEST[0]:02d}:{PREFIT_LATEST[1]:02d}")
+    elif a.cutoff and a.field == "chain":
+        print(",".join(chain(a.cutoff)))
+    elif a.cutoff and a.field == "late_retry":  # latest lock time for a full retry (chained cut-offs only)
+        if chain(a.cutoff):
+            d = at(datetime(2000, 1, 1), DEADLINE[a.cutoff]) - timedelta(minutes=LATE_RETRY_MIN)
+            print(f"{d.hour:02d}:{d.minute:02d}")
     elif a.cutoff and a.field:
         hm = DEADLINE[a.cutoff] if a.field == "deadline" else DAY[a.cutoff][0 if a.field == "main" else 1]
         print(f"{hm[0]:02d}:{hm[1]:02d}")

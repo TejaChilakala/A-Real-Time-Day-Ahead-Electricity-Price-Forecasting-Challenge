@@ -22,7 +22,10 @@ from zoneinfo import ZoneInfo
 REPO = Path(__file__).resolve().parents[1]
 LIVE = REPO / "results" / "live"
 OUT = Path(__file__).resolve().parent / "data.js"
-NAME = re.compile(r"^(D-\d(?:_\d{2})?)_(\d{4}-\d{2}-\d{2})_(\d{4})(_prefit)?(?:_r0)?\.log$")  # _r0: -FallbackOnly
+NAME = re.compile(r"^(D-\d(?:_\d{2}L?)?)_(\d{4}-\d{2}-\d{2})_(\d{4})(_prefit|_prep)?(?:_r0)?\.log$")  # _prep: -Prepare, _r0: -FallbackOnly
+# flags that mean "handled by a fallback rule"; same list as scripts/live/notify.py FALLBACK_MARKS
+FALLBACK_MARKS = ("R0:", "R2:", "night model used", "fallback to the older run", "waiting for the retry",
+                  "previous-day weather for dwind", "fallback NN without EXAA", "SQRA/ensemble skipped")
 STEP = re.compile(r"^\[\s*([\d.]+)s\]\s+(.+?)(?:\s+(\{.*\}))?\s*$")
 PATH = re.compile(r"[A-Z]:(\\{1,2})Users\1[^\\]+\1[Dd]ocuments\1dayahead\1")
 USER = re.compile(r"Users(\\{1,2})[^\\\s]+")
@@ -55,7 +58,7 @@ def read_lines(f: Path) -> list[str]:
     return [x for x in body if x.strip()]
 
 
-def json_steps(cutoff: str, day: str, prefit: bool, steps: list[dict]) -> list[dict]:
+def json_steps(cutoff: str, day: str, prefit: str | None, steps: list[dict]) -> list[dict]:
     """Prefer the run's JSON log (complete), if it belongs to this run: same run date and same final step time.
 
     The transcript can miss steps (console buffering); the JSON log is overwritten by a later run for the same
@@ -63,7 +66,8 @@ def json_steps(cutoff: str, day: str, prefit: bool, steps: list[dict]) -> list[d
     if not steps:
         return steps
     target = date.fromisoformat(day) + timedelta(days=int(cutoff[2]))
-    f = LIVE / cutoff / str(target) / ("prefit_log.json" if prefit else "run_log.json")
+    f = LIVE / cutoff / str(target) / ({"_prefit": "prefit_log.json", "_prep": "prepare_log.json"}.get(prefit or "")
+                                      or "run_log.json")
     if not f.exists():
         return steps
     js = json.loads(f.read_text(encoding="utf-8")).get("steps", [])
@@ -119,7 +123,7 @@ def parse_run(f: Path) -> dict | None:
         if t:
             tests = {"passed": int(t.group(1)), "failed": int(t.group(2) or 0)}
     n_transcript = len(steps)
-    steps = json_steps(cutoff, day, bool(prefit), steps)
+    steps = json_steps(cutoff, day, prefit, steps)
     if len(steps) > n_transcript:  # transcript missed steps (console buffering): show the complete list
         lines = merge_log(lines, steps)
     start = next((s for s in steps if s["step"] == "start"), {})
@@ -139,14 +143,17 @@ def parse_run(f: Path) -> dict | None:
     # D-2 main run without EXAA leaves it to the retry: it carries the same "fallback" flag but submits nothing,
     # so it is "waiting", not a fallback (found 08.12.2026)
     waiting = any(s["step"] == "EXAA wait" for s in steps) or any("waiting for the retry" in x for x in flags)
-    fallback = None if waiting else next((x for x in flags if x.startswith(("R0:", "R2:")) or "fallback" in x
-                                          or "night model used" in x), None)
+    fallback = None if waiting else (next((x for x in flags if x.startswith("R0:")), None)
+                                     or next((x for x in flags if any(m in x for m in FALLBACK_MARKS)), None))
     partial = not prefit and 0 < len(subs) and len(subs) + len(skipped) < 6
     warn = []
     if partial:
         warn.append(f"nur {len(subs)}/6 eingereicht" + (f": {fallback}" if fallback else ""))
     if waiting:
-        warn.append("EXAA fehlte im Hauptlauf: nichts eingereicht, Wiederholung abgewartet")
+        why_wait = next((x for x in flags if "waiting for the retry" in x), "")
+        why_wait = why_wait.split(": nothing submitted")[0] if "nothing submitted" in why_wait else ""
+        warn.append(("EXAA fehlte im Hauptlauf" if ("EXAA" in why_wait or not why_wait) else why_wait)
+                    + ": nichts eingereicht, Wiederholung abgewartet")
     warn += [x for x in flags if (x != fallback or not partial) and not (waiting and ("fallback" in x or "waiting" in x))]
     warn += [s["step"] for s in steps if s["step"] == "history" and s.get("missing")]
     warn += [f"{s['step']}: {s.get('sklearn_convergence_warnings')} Konvergenzwarnungen"

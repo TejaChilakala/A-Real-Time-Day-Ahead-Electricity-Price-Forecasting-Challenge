@@ -202,12 +202,18 @@ def fetch_d1(run: pd.Timestamp, log: Log, cutoff: str, prefit: bool = False) -> 
         log.flags.append("price fetch failed")
     rc = _py("fetch_icon_d2_dwd.py", "--day", r, "--hours", "03,06", "--catch-up")
     log.step("fetch ICON-D2 (DWD)", returncode=rc, fetched_at=datetime.now(BERLIN).isoformat(timespec="seconds"))
-    if not prefit:  # weather fallback (Teja 09.12.2026): the 00 UTC run of R only if the cut-off run is not there
+    if not prefit:  # weather fallback (Teja 09.12.2026): the 00 UTC run of R only if no newer run of R is usable
         icon_d1.run_status.cache_clear()
-        h0 = icon_d1.live_hour(cutoff, run)
-        if not icon_d1.run_file(run, h0).exists() or icon_d1.run_status().get(("det", f"{run:%Y%m%d}_{h0}"), "ok") != "ok":
+
+        def usable(h):
+            return icon_d1.run_file(run, h).exists() and \
+                icon_d1.run_status().get(("det", f"{run:%Y%m%d}_{h}"), "ok") == "ok"
+        hours = icon_d1.live_hours(cutoff, run)
+        newer = [h for h in hours if h != "00"]
+        if "00" in hours and not any(usable(h) for h in newer):
             rc0 = _py("fetch_icon_d2_dwd.py", "--day", r, "--hours", "00")
-            log.step("fetch ICON-D2 00 UTC (fallback)", returncode=rc0, missing_run=f"{run:%Y%m%d}_{h0}",
+            log.step("fetch ICON-D2 00 UTC (fallback)", returncode=rc0,
+                     missing_runs=[f"{run:%Y%m%d}_{h}" for h in newer],
                      fetched_at=datetime.now(BERLIN).isoformat(timespec="seconds"))
         icon_d1.run_status.cache_clear()
     c1 = icon_d1.D1[cutoff]
@@ -218,12 +224,7 @@ def fetch_d1(run: pd.Timestamp, log: Log, cutoff: str, prefit: bool = False) -> 
         if any(rcs.values()):
             log.flags.append("day-ahead load fetch failed")
     if c1.maxbex:  # JAO Core MaxBex / net positions up to delivery day R+1 (merged into the CSV)
-        rc = _py("fetch_jao_maxbex.py", "--start", (run - pd.Timedelta(days=10)).strftime("%Y-%m-%d"),
-                 "--end", (run + pd.Timedelta(days=1)).strftime("%Y-%m-%d"), "--merge")
-        icon_d1.maxbex_canonical.cache_clear()
-        log.step("fetch MaxBex", returncode=rc, fetched_at=datetime.now(BERLIN).isoformat(timespec="seconds"))
-        if rc:
-            log.flags.append("MaxBex fetch failed")
+        fetch_maxbex(run, log)
     if c1.exaa_d:  # EXAA of R+1 (auction 10:15 on R)
         fetch_exaa(run, log)
     if cutoff in icon_d1.WEEK_LOAD:
@@ -236,6 +237,24 @@ def fetch_d1(run: pd.Timestamp, log: Log, cutoff: str, prefit: bool = False) -> 
     log.step("fetch gas", rc_final=rc3, rc_preliminary=rc4)
     if rc3 or rc4:
         log.flags.append("gas fetch failed (features fall back to the latest earlier gas day, max. 3 days)")
+
+
+def fetch_maxbex(run: pd.Timestamp, log: Log) -> None:
+    """JAO Core MaxBex / max. net positions up to delivery day R+1, merged into the CSV; logs the fetch time and
+    whether R+1 is complete (publication time of MaxBex at D-1, lastModifiedOn 09:50-09:52 so far)."""
+    rc = _py("fetch_jao_maxbex.py", "--start", (run - pd.Timedelta(days=10)).strftime("%Y-%m-%d"),
+             "--end", (run + pd.Timedelta(days=1)).strftime("%Y-%m-%d"), "--merge")
+    icon_d1.maxbex_canonical.cache_clear()
+    nxt = run + pd.Timedelta(days=1)
+    try:
+        ok = bool(all(nxt in m.index and np.isfinite(m.loc[nxt].to_numpy(float)).all()
+                      for m in icon_d1.maxbex_canonical().values()))
+    except Exception:  # noqa: BLE001
+        ok = False
+    log.step("fetch MaxBex", returncode=rc, fetched_at=datetime.now(BERLIN).isoformat(timespec="seconds"),
+             delivery_day=str(nxt.date()), complete=ok)
+    if rc:
+        log.flags.append("MaxBex fetch failed")
 
 
 def fill_previous_day(frame_live: pd.DataFrame, frame: pd.DataFrame, target: pd.Timestamp, log: Log) -> pd.DataFrame:
@@ -304,6 +323,11 @@ def missing_inputs(frame_live: pd.DataFrame, target: pd.Timestamp) -> list[str]:
               "MaxBex": ("maxbex", "netpos"), "EXAA": ("exaa",), "price lags": ("price_lag",), "gas": ("gas",),
               "weather": ("ws_", "rad_", "t2m")}
     out = sorted({g for c in bad for g, pre in groups.items() if c.startswith(pre)})
+    if not out and not bad:  # the row itself is complete: LEAR's dwind needs the previous delivery day as well
+        prev = target - pd.Timedelta(days=1)
+        if not (pd.DatetimeIndex(frame_live.index.get_level_values(0)) == prev).any():
+            return [f"previous-day weather for dwind (no row for {prev.date()})"]
+        return ["unknown (target row dropped in daily_matrix)"]
     return out or bad
 
 
@@ -342,11 +366,11 @@ def lear_backtest_dir(cutoff: str) -> Path:
     d = cb.OUT / cutoff / LEAR_BACKTEST_TAG.get(cutoff, "v2")
     meta = json.loads((d / "meta.json").read_text())
     if bool(meta.get("gas", False)) != cb.LEAR_GAS:
-        raise SystemExit(f"LEAR backtest {d} gas={meta.get('gas')} differs from live LEAR_GAS={cb.LEAR_GAS}; stop.")
+        raise RuntimeError(f"LEAR backtest {d} gas={meta.get('gas')} differs from live LEAR_GAS={cb.LEAR_GAS}; stop.")
     if bool(meta.get("dwind", False)) != (cutoff in cb.LEAR_DWIND):
-        raise SystemExit(f"LEAR backtest {d} dwind={meta.get('dwind')} differs from live LEAR_DWIND; stop.")
+        raise RuntimeError(f"LEAR backtest {d} dwind={meta.get('dwind')} differs from live LEAR_DWIND; stop.")
     if bool(meta.get("week_load", False)) != (cutoff in icon_d1.WEEK_LOAD):
-        raise SystemExit(f"LEAR backtest {d} week_load={meta.get('week_load')} differs from live; stop.")
+        raise RuntimeError(f"LEAR backtest {d} week_load={meta.get('week_load')} differs from live; stop.")
     return d
 
 
@@ -435,19 +459,35 @@ def nn_frame(cutoff: str, frame: pd.DataFrame, kind: str, target: pd.Timestamp |
 
 
 def prefit_models(cutoff: str, frame: pd.DataFrame, X, Y, target: pd.Timestamp, lead: int, jobs: int,
-                  log: Log) -> None:
-    """Night run: fit LEAR (3 windows) and both NN models for `target` and store them (pipeline.operational.prefit)."""
+                  log: Log, only_missing: bool = False) -> None:
+    """Night run: fit LEAR (3 windows) and both NN models for `target` and store them (pipeline.operational.prefit).
+    only_missing (preparation run, D-1_10 at 09:05, Teja 09.12.2026): keep every stored model whose training rows
+    (and NN columns/configuration) are unchanged; fit only the missing or outdated ones."""
     from pipeline.nn.backtest import SEEDS
     d = pf.model_dir(cutoff, target)
     tz_target = target.tz_localize(cb.TZ)
     t0 = time.perf_counter()
-    with ProcessPoolExecutor(max(1, min(jobs, len(cb.MEMBERS)))) as ex:
-        for b in ex.map(pf._fit_lear_job, [(X, Y, tz_target, w, lead) for w in cb.MEMBERS]):
+    windows = list(cb.MEMBERS)
+    if only_missing:
+        def fresh(w):
+            b = pf.load(d / f"lear_d{w}.pkl")
+            return b is not None and b["fingerprint"] == pf.fingerprint(*pf.lear_train_rows(X, Y, tz_target, w, lead))
+        windows = [w for w in windows if not fresh(w)]
+    with ProcessPoolExecutor(max(1, min(jobs, max(1, len(windows))))) as ex:
+        for b in ex.map(pf._fit_lear_job, [(X, Y, tz_target, w, lead) for w in windows]):
             pf.save(d / f"lear_d{b['window']}.pkl", b)
-    log.step("prefit LEAR", windows=list(cb.MEMBERS), seconds=round(time.perf_counter() - t0, 1))
+    log.step("prefit LEAR", windows=windows, kept=[w for w in cb.MEMBERS if w not in windows],
+             seconds=round(time.perf_counter() - t0, 1))
     for kind in ("point", "quantile"):
         t0 = time.perf_counter()
         f, cols, cfg, source, _ = nn_frame(cutoff, frame, kind)
+        if only_missing:
+            b = pf.load(d / f"nn_{kind}.pkl")
+            X_nn, y_nn, _ = pf.nn_train_rows(f, cols, target, lead)
+            if b is not None and b["cols"] == cols and b["cfg"] == cfg.as_dict() \
+                    and b["fingerprint"] == pf.fingerprint(X_nn.assign(_y=y_nn)):
+                log.step(f"prefit NN {kind}", kept=True)
+                continue
         b = pf.fit_nn(f, cols, cfg, target, lead, SEEDS)
         b["config_from"] = source
         pf.save(d / f"nn_{kind}.pkl", b)
@@ -550,14 +590,32 @@ def payload_path(out: Path, model: str, kind: str) -> Path:
     return out / f"payload_{model}_{kind}.json"
 
 
+SKIP = "skip: already submitted by another run"
+
+
 def submit_one(cutoff: str, m: str, k: str, p: dict, out: Path, base: str, key: str, log: Log,
                extra: dict | None = None) -> str | None:
-    """Submit one payload to the account of model m; write the marker. Returns an error text or None."""
+    """Submit one payload to the account of model m; write the marker. Returns None (submitted), SKIP (another run
+    submitted it meanwhile) or an error text."""
     from pipeline.operational import energy_arena as ea
+    # atomic reservation: a lock-free R0 run (-FallbackOnly) and a still running main run of the same cut-off must
+    # never both submit the same model/kind (review 09.12.2026)
+    lock = out / f"submitting_{m}_{k}.lock"
+    if lock.exists() and not (out / f"submitted_{m}_{k}.json").exists() and time.time() - lock.stat().st_mtime > 600:
+        lock.unlink(missing_ok=True)  # reservation of a run that died before its submission finished
+    try:
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        os.write(fd, f"{os.getpid()} {datetime.now(BERLIN).isoformat()}".encode())
+        os.close(fd)
+    except FileExistsError:
+        return SKIP if (out / f"submitted_{m}_{k}.json").exists() else "submission in progress by another run"
+    if (out / f"submitted_{m}_{k}.json").exists():
+        return SKIP
     rec = ea.submission_record_path(LIVE, f"{cutoff}_{m}", str(p["challenge_id"]), datetime.now(BERLIN))
     try:
         resp = ea.submit_with_record(api_base=base, api_key=key, payload=p, record_path=rec)
     except Exception as exc:  # noqa: BLE001  (one account failing must not stop the others)
+        lock.unlink(missing_ok=True)
         return f"{type(exc).__name__}: {str(exc)[:200]}"
     ea.atomic_write_json(out / f"submitted_{m}_{k}.json",
                          {"submitted_at": datetime.now(BERLIN).isoformat(), "challenge_id": p["challenge_id"],
@@ -598,18 +656,31 @@ def fallback_submit(a, run: pd.Timestamp, target: pd.Timestamp, out: Path, log: 
                 failed.append(f"{m} {k}: R0 payload of {c} is for {str(p.get('target_start'))[:10]}")
                 continue
             info = {"fallback_from": c, "fallback_reason": reason, "source_file": str(f.relative_to(REPO))}
-            ea.atomic_write_json(payload_path(out, m, k), p)
-            ea.atomic_write_json(out / f"fallback_{m}_{k}.json", info)
-            used[f"{m} {k}"] = c
-            if not a.submit:
+            if not a.submit:  # test run: show what would be submitted, never replace the cut-off's own payload
+                ea.atomic_write_json(out / f"payload_{m}_{k}.r0.json", p)
+                used[f"{m} {k}"] = c
                 continue
             key = env_value(ACCOUNT_KEYS[m])
             if datetime.now(BERLIN) >= deadline:
                 failed.append(f"{m} {k}: after cut-off")
-            elif not key:
+                continue
+            if not key:
                 failed.append(f"{m} {k}: no API key {ACCOUNT_KEYS[m]}")
-            elif (err := submit_one(a.cutoff, m, k, p, out, base, key, log, info)):
-                failed.append(f"{m} {k}: {err}")
+                continue
+            if (err := submit_one(a.cutoff, m, k, p, out, base, key, log, info)):
+                if err == SKIP:
+                    log.step(f"skip {m} {k}: already submitted for this target")
+                else:
+                    failed.append(f"{m} {k}: {err}")
+                continue
+            # submitted: payload_<m>_<k>.json now holds the R0 copy (what was submitted, read by the next cut-off's
+            # R0); the cut-off's own unsent forecast, if any, is kept as .unsent.json
+            own = out / f"payload_{m}_{k}.json"
+            if own.exists():
+                own.replace(out / f"payload_{m}_{k}.unsent.json")
+            ea.atomic_write_json(own, p)
+            ea.atomic_write_json(out / f"fallback_{m}_{k}.json", info)
+            used[f"{m} {k}"] = c
     srcs = sorted(set(used.values()))
     if used:
         log.flags.append(f"R0: {reason}; {'submitted' if a.submit else 'would submit'} the payloads of "
@@ -636,12 +707,19 @@ def main(argv=None) -> None:
                          "still missing; without it a run with missing EXAA waits for the retry (decision 07.12.2026)")
     ap.add_argument("--models", default="ensemble,sqra,nn",
                     help="models to submit, each to its own account (ACCOUNT_KEYS)")
+    ap.add_argument("--prepare", action="store_true",
+                    help="preparation run (D-1_10 at 09:05): fetch, tables, SQRA history; fit only missing or outdated "
+                         "models (as --prefit, but stored models that still match are kept)")
+    ap.add_argument("--finalize", action="store_true",
+                    help="final run after a --prepare (D-1_10 at 09:53): fetch only MaxBex, then forecast and submit")
     ap.add_argument("--fallback-only", action="store_true",
                     help="rule R0 only: submit the latest predecessor payloads for every model/kind not yet submitted "
                          "(no fetch, no models; phase 1 D-1_10 track and the VM lock-timeout bypass)")
     ap.add_argument("--check-done", action="store_true",
                     help="exit 0 if all requested submissions for this target exist (retry skips), else 1")
     a = ap.parse_args(argv)
+    if a.prepare:
+        a.prefit = True
 
     lead = fb.CUTOFFS[a.cutoff].lead_days
     now = datetime.now(BERLIN)
@@ -659,9 +737,17 @@ def main(argv=None) -> None:
     log.step("start", cutoff=a.cutoff, run_date=str(run.date()), target=str(target.date()), jobs=a.jobs)
 
     if a.fallback_only:
+        if not sch.chain(a.cutoff):
+            print(f"{a.cutoff} has no predecessor chain: rule R0 impossible")
+            raise SystemExit(1)
         failed = fallback_submit(a, run, target, out, log, "fallback-only run" if a.cutoff not in sch.FALLBACK_ONLY
                                  else f"{a.cutoff} has no live model yet (phase 1)")
-        write_run_log(out, log)
+        if failed:
+            log.flags += [f"submission failed: {x}" for x in failed]
+        # the main run's run_log.json is kept; a fallback-only run of a cut-off with its own model logs separately
+        write_run_log(out, log, "run_log.json" if a.cutoff in sch.FALLBACK_ONLY or not (out / "run_log.json").exists()
+                      else "run_log_r0.json")
+        print("FLAGS:", log.flags or "none")
         raise SystemExit(1 if failed else 0)
     # night-model rule (09.12.2026): end of the time for refits; a replay of an earlier day has no time limit
     replay = a.run_date is not None and run.date() != now.date()
@@ -706,8 +792,8 @@ def main(argv=None) -> None:
         raise SystemExit(1)
 
 
-def write_run_log(out: Path, log: Log) -> None:
-    (out / "run_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1, default=str))
+def write_run_log(out: Path, log: Log, name: str = "run_log.json") -> None:
+    (out / name).write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1, default=str))
 
 
 def forecast(a, run: pd.Timestamp, target: pd.Timestamp, out: Path, lead: int, log: Log,
@@ -716,9 +802,11 @@ def forecast(a, run: pd.Timestamp, target: pd.Timestamp, out: Path, lead: int, l
     submissions (None for --prefit/--lear-days/--backfill-only); raises NeedFallback (D-1) if an input is missing."""
     d1 = icon_d1.is_d1(a.cutoff)
     wl = a.cutoff in icon_d1.WEEK_LOAD  # LEAR week-load columns (D-1_08/09), as in the backtest
-    if not a.skip_fetch:
+    if a.finalize and not a.skip_fetch:  # 09:53: everything else was fetched by the preparation run at 09:05
+        fetch_maxbex(run, log)
+    elif not a.skip_fetch:
         if d1:
-            fetch_d1(run, log, a.cutoff, a.prefit)
+            fetch_d1(run, log, a.cutoff, a.prefit and not a.prepare)
         else:
             (fetch_training if a.prefit else fetch)(run, log, a.cutoff)
     frame_live = None
@@ -783,8 +871,8 @@ def forecast(a, run: pd.Timestamp, target: pd.Timestamp, out: Path, lead: int, l
                 log.step("backfill done", days=len(missing), sklearn_convergence_warnings=LEAR_WARNINGS["n"])
         else:
             log.flags.append("no LEAR backtest for the SQRA calibration: history backfill skipped")
-        prefit_models(a.cutoff, frame, X, Y, target, lead, a.jobs, log)
-        (out / "prefit_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1,
+        prefit_models(a.cutoff, frame, X, Y, target, lead, a.jobs, log, only_missing=a.prepare)
+        (out / ("prepare_log.json" if a.prepare else "prefit_log.json")).write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1,
                                                         default=str))
         print("FLAGS:", log.flags or "none")
         return
@@ -792,7 +880,7 @@ def forecast(a, run: pd.Timestamp, target: pd.Timestamp, out: Path, lead: int, l
     selected = [x.strip() for x in a.models.split(",") if x.strip()]
     tz_target = target.tz_localize(cb.TZ)
     if exaa_fallback and a.submit and not last_chance(a.final_attempt, datetime.now(BERLIN), run, a.cutoff):
-        # decision Teja 07.12.2026: do not submit the NN without EXAA from the main run; the retry (11:15) submits
+        # decision Teja 07.12.2026: do not submit the NN without EXAA from the main run; the retry (schedule.py) submits
         # all models with EXAA, or the NN fallback if EXAA is still missing (07.12.: EXAA complete only at 11:16)
         log.flags.append("EXAA missing at the main run: nothing submitted, waiting for the retry")
         log.step("EXAA wait", final_attempt=False)
@@ -832,35 +920,49 @@ def forecast(a, run: pd.Timestamp, target: pd.Timestamp, out: Path, lead: int, l
         missing = [d.tz_localize(cb.TZ) for d in missing if d.tz_localize(cb.TZ) in X.index
                    and (X_live is None or d.tz_localize(cb.TZ) in X_live.index)]
         log.step("history", calib_days=len(calib), missing=len(missing))
-        if missing:
-            append_live(a.cutoff, run_lear_days(X, Y, missing, lead, a.jobs, X_live))
-            log.step("backfill done", days=len(missing), sklearn_convergence_warnings=LEAR_WARNINGS["n"])
-        if a.backfill_only:
-            (out / "run_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1))
-            return
+        # time rule (09.12.2026, review): the SQRA history backfill and a LEAR fit without night model are only run
+        # if they end before the fit budget (retry time / deadline - 5 min); else SQRA/ensemble are skipped here
+        # (main run: the retry tries again; last chance: rule R0 for these accounts)
+        n_fit = len(missing) * len(cb.MEMBERS) + sum(
+            pf.load(pf.model_dir(a.cutoff, target) / f"lear_d{w}.pkl") is None for w in cb.MEMBERS)
+        need_s = sch.FIT_SAFETY * sch.FIT_SECONDS["lear"] / len(cb.MEMBERS) * n_fit
+        lear_ok = not (n_fit and budget_end is not None and not a.backfill_only
+                       and datetime.now(BERLIN).timestamp() + need_s > budget_end.timestamp())
+        if not lear_ok:
+            log.flags.append(f"LEAR: {n_fit} fits ({len(missing)} history days, no night model for "
+                             f"{n_fit - len(missing) * len(cb.MEMBERS)} windows) would end after {budget_end:%H:%M}: "
+                             "SQRA/ensemble skipped")
+            selected = [m for m in selected if m == "nn"]
+        if lear_ok:
+            if missing:
+                append_live(a.cutoff, run_lear_days(X, Y, missing, lead, a.jobs, X_live))
+                log.step("backfill done", days=len(missing), sklearn_convergence_warnings=LEAR_WARNINGS["n"])
+            if a.backfill_only:
+                (out / "run_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1))
+                return
 
-        fc = lear_target(a.cutoff, X, Y, tz_target, lead, a.jobs, log, X_live, budget_end)
-        append_live(a.cutoff, fc)
-        log.step("LEAR target", windows=sorted(fc), sklearn_convergence_warnings=LEAR_WARNINGS["n"])
+            fc = lear_target(a.cutoff, X, Y, tz_target, lead, a.jobs, log, X_live, budget_end)
+            append_live(a.cutoff, fc)
+            log.step("LEAR target", windows=sorted(fc), sklearn_convergence_warnings=LEAR_WARNINGS["n"])
 
-        # Members with y_true refreshed from current prices; target y_true is NaN.
-        hist = lear_history(a.cutoff)
-        ytrue = Y.stack()
-        ytrue.index = pd.MultiIndex.from_arrays([ytrue.index.get_level_values(0).tz_localize(None),
-                                                 ytrue.index.get_level_values(1) + 1], names=["delivery_date", "mtu"])
-        members = []
-        for w in cb.MEMBERS:
-            h = hist[w]
-            h = h[h.index.get_level_values(0) >= run - pd.Timedelta(days=cb.SQRA_DAYS + lead + 5)].copy()
-            h["y_true"] = ytrue.reindex(h.index)
-            members.append(h)
-        q = cb.run_sqra(members, pd.DatetimeIndex([tz_target]), lead)
-        q = q.loc[[target]]
-        q.to_csv(out / "sqra_forecast.csv")
-        for w, m in zip(cb.MEMBERS, members):
-            m.loc[[target]].to_csv(out / f"lear_d{w}.csv")
-        log.step("SQRA", q_mean=round(float(q["q0.500"].mean()), 2),
-                 width95=round(float((q["q0.975"] - q["q0.025"]).mean()), 2))
+            # Members with y_true refreshed from current prices; target y_true is NaN.
+            hist = lear_history(a.cutoff)
+            ytrue = Y.stack()
+            ytrue.index = pd.MultiIndex.from_arrays([ytrue.index.get_level_values(0).tz_localize(None),
+                                                     ytrue.index.get_level_values(1) + 1], names=["delivery_date", "mtu"])
+            members = []
+            for w in cb.MEMBERS:
+                h = hist[w]
+                h = h[h.index.get_level_values(0) >= run - pd.Timedelta(days=cb.SQRA_DAYS + lead + 5)].copy()
+                h["y_true"] = ytrue.reindex(h.index)
+                members.append(h)
+            q = cb.run_sqra(members, pd.DatetimeIndex([tz_target]), lead)
+            q = q.loc[[target]]
+            q.to_csv(out / "sqra_forecast.csv")
+            for w, m in zip(cb.MEMBERS, members):
+                m.loc[[target]].to_csv(out / f"lear_d{w}.csv")
+            log.step("SQRA", q_mean=round(float(q["q0.500"].mean()), 2),
+                     width95=round(float((q["q0.975"] - q["q0.025"]).mean()), 2))
 
     forecasts = {"sqra": q} if q is not None else {}
     points = dict(forecasts)  # point payload reads column q0.500
@@ -950,9 +1052,10 @@ def forecast(a, run: pd.Timestamp, target: pd.Timestamp, out: Path, lead: int, l
                     failed.append(f"{m} {k}: {'no payload' if p is None else 'no API key ' + ACCOUNT_KEYS[m]}")
                     continue
                 err = submit_one(a.cutoff, m, k, p, out, base, key, log)
-                if err:
+                if err == SKIP:
+                    log.step(f"skip {m} {k}: already submitted for this target")
+                elif err:
                     failed.append(f"{m} {k}: {err}")
-        log.flags += [f"submission failed: {x}" for x in failed]
     else:
         log.step("no submission (use --submit)")
     return failed

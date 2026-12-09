@@ -235,7 +235,7 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   VM pullt `main` vor jedem Lauf und pusht nur `results/live` und `data/training` nach `main`. Claude pusht auf `main` nur nach Ansage an Teja.
 - Zeitplan ab 09.12. (Teja) für alle Cut-offs: `pipeline/operational/schedule.py` (Nacht D-3 02:00, D-2 02:30, D-1-Kette
   03:00; D-1_07 06:00/06:15, 08 07:05/07:20, 09 08:15/08:30, 10 09:53/09:58 (Phase 1 nur R0), 11 10:30/10:45, dann
-  D-1_12 11:00, D-2 11:10, D-3 11:20 und Wiederholungen 11:30/11:40/11:50), registriert mit `register_tasks.ps1 -All [-Submit]`.
+  D-1_12 11:00, D-2 11:10, D-3 11:20 und Wiederholungen 11:30/11:40/11:50), registriert mit `register_tasks.ps1 [-Submit]` (Standard `-Cutoff all`).
   Globale Sperre für alle Läufe (ersetzt die Sperrdatei je Cut-off), Mail/Push nach jedem Lauf mit Rückfall-Grund.
 - Zeitplan bis 08.12. (Teja 04.12., `scripts/live/register_tasks.ps1`): 02:00 Nachttraining (`--prefit`: LEAR 3 Fenster + Punkt-/Quantil-NN,
   Modelle in `data/models/`, nicht im Git), 11:30 Prognose + Einreichung, 11:45 Wiederholung. Prognose nutzt ein Modell nur bei
@@ -266,12 +266,12 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 - LEAR-Backtest D-2 nur für die SQRA-Kalibrierung (07.10.–03.12., `results/cutoff_backtest/D-2/v2`), kein LEAR-Test
   über 01.09.–30.11. -> Ablation mit/ohne EXAA nur für das NN (2 Vergleiche, GW + Holm).
 - Rückfall live: EXAA(D-1) fehlt -> nur NN ohne EXAA, keine SQRA/Ensemble-Einreichung, Flag im Log.
-  Neu (Teja 07.12.): fehlt EXAA im Hauptlauf 11:00, reicht er nichts ein; erst die Wiederholung 11:15
+  Neu (Teja 07.12.): fehlt EXAA im Hauptlauf 11:00, reicht er nichts ein; erst die Wiederholung (seit 09.12. 11:40, `schedule.py`)
   (`-Retry` -> `--final-attempt`) reicht alles mit EXAA oder den NN-Rückfall ein (`umsetzung_d3_d2.md` 10.3n). Ein späterer Lauf
   überschreibt nie ein eingereichtes Payload (`payload_*.unsent.json`), Marker speichern das Payload.
   09.12. (D-2): NN-Account ohne EXAA, Ensemble mit EXAA-NN -> in der Live-Auswertung kennzeichnen.
   Abrufzeit und Vollständigkeit von EXAA werden je Lauf protokolliert (ENTSO-E-Verfügbarkeit bisher ungemessen).
-- Live ab ca. 10.12. auf der VM, direkt nach D-3 im selben Task (noch nicht umgesetzt; Sperrdatei ist je Cut-off).
+- Live ab ca. 10.12. auf der VM, direkt nach D-3 im selben Task (seit 09.12. globale Sperre für alle Läufe, Zeiten in `schedule.py`).
 - NN-Varianten D-2 (04.12., Liste und Regel vorab committet `ed4dee5`, Läufe Mac, `scripts/analysis/nn_d2_variants.py`
   -> `reports/nn_tuning/D-2_variants.json`): V0 Basis, V1 ohne EXAA, V2 `level="exaa"`, V3 EXAA nur je MTU;
   Regel wie Gas (Tuning 05.06.–31.08., n = 88 / Herbst 01.09.–30.11., n = 91, gesehen).

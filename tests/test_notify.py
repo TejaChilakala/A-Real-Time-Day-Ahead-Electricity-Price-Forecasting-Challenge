@@ -106,3 +106,11 @@ def test_lock_note_is_a_problem(tmp_path, monkeypatch):
                                    NOW.replace(day=9))
     assert "HINWEIS: Sperre belegt" in body and not info["ok"]
     assert "PROBLEM" in notify.push_message(info, "t")["title"]
+
+
+def test_preparation_run(tmp_path, monkeypatch):
+    monkeypatch.setattr(notify, "LIVE", tmp_path)
+    write_log(tmp_path, "D-1_10", "2026-12-10", "prepare_log.json",
+              [{"step": "start", "t_s": 0.0}, {"step": "prefit LEAR", "t_s": 300.0, "windows": [], "kept": [56, 112, 364]}])
+    subject, _, info = notify.summary(args(cutoff="D-1_10", prepare=True), NOW.replace(day=9, hour=9, minute=10))
+    assert subject.startswith("[DayAhead D-1_10] OK: Vorbereitung") and notify.push_message(info, "t")["priority"] == 2

@@ -110,10 +110,11 @@ def test_fallback_only_resubmits_the_nearest_predecessor(tmp_path, monkeypatch):
         lc.main(["--cutoff", "D-1_10", "--run-date", "2026-12-09"])
     assert e.value.code == 0
     out = tmp_path / "D-1_10" / "2026-12-10"
-    assert json.loads((out / "payload_nn_point.json").read_text())["values"][0] == 8.0
-    assert json.loads((out / "fallback_sqra_quantile.json").read_text())["fallback_from"] == "D-1_08"
+    # test run (no --submit): the R0 copy is shown as .r0.json, never as the cut-off's payload
+    assert json.loads((out / "payload_nn_point.r0.json").read_text())["values"][0] == 8.0
+    assert not (out / "payload_nn_point.json").exists() and not (out / "fallback_nn_point.json").exists()
     log = json.loads((out / "run_log.json").read_text())
-    assert any(f.startswith("R0:") and "would submit" in f for f in log["flags"])
+    assert any(f.startswith("R0:") and "would submit" in f and "D-1_08" in f for f in log["flags"])
 
 
 def test_missing_input_waits_at_main_run_and_falls_back_at_retry(tmp_path, monkeypatch):
@@ -155,3 +156,60 @@ def test_d2_and_d3_have_no_r0(tmp_path, monkeypatch):
     with pytest.raises(SystemExit) as e:
         lc.main(["--cutoff", "D-2", "--run-date", "2026-12-09"])
     assert "no fallback" in str(e.value.code)
+
+
+def test_r0_submission_keeps_the_own_unsent_payload(tmp_path, monkeypatch):
+    """Review 09.12.: an R0 copy replaces payload_*.json only after a successful submission; the own forecast that
+    could not be submitted stays as .unsent.json, so the next cut-off's R0 finds what was really submitted."""
+    monkeypatch.setattr(lc, "LIVE", tmp_path)
+    monkeypatch.setattr(lc, "REPO", tmp_path)
+    _write_payloads(tmp_path, "D-1_08", "2026-12-10", 8.0)
+    _write_payloads(tmp_path, "D-1_09", "2026-12-10", 9.0)  # own payloads, not submitted (e.g. upload error)
+
+    def fake_submit(cutoff, m, k, p, out, base, key, log, extra=None):
+        if m == "sqra":
+            return "HTTPError: 500"
+        (out / f"submitted_{m}_{k}.json").write_text("{}")
+    monkeypatch.setattr(lc, "submit_one", fake_submit)
+    monkeypatch.setattr(lc, "env_value", lambda name: "key")
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 9, 8, 40, tzinfo=B)
+    monkeypatch.setattr(lc, "datetime", Clock)
+    a = type("A", (), {"cutoff": "D-1_09", "models": "ensemble,sqra,nn", "submit": True})()
+    out = tmp_path / "D-1_09" / "2026-12-10"
+    failed = lc.fallback_submit(a, RUN, TARGET, out, lc.Log(), "test")
+    assert failed == ["sqra point: HTTPError: 500", "sqra quantile: HTTPError: 500"]
+    assert json.loads((out / "payload_nn_point.json").read_text())["values"][0] == 8.0      # submitted R0 copy
+    assert json.loads((out / "payload_nn_point.unsent.json").read_text())["values"][0] == 9.0  # own forecast kept
+    assert json.loads((out / "payload_sqra_point.json").read_text())["values"][0] == 9.0    # not submitted: untouched
+    assert not (out / "fallback_sqra_point.json").exists()
+
+
+def test_submission_reservation(tmp_path, monkeypatch):
+    """Only one run may submit a model/kind: a second run finds the reservation (and later the marker)."""
+    from pipeline.operational import energy_arena as ea
+    calls = []
+    monkeypatch.setattr(ea, "submit_with_record", lambda **kw: calls.append(1) or {"id": 1})
+    monkeypatch.setattr(ea, "submission_record_path", lambda *a: tmp_path / "rec.json")
+    monkeypatch.setattr(lc, "LIVE", tmp_path)
+    p = _payload("2026-12-10", "2", 1.0)
+    assert lc.submit_one("D-1_09", "nn", "point", p, tmp_path, "b", "k", lc.Log()) is None
+    assert lc.submit_one("D-1_09", "nn", "point", p, tmp_path, "b", "k", lc.Log()) == lc.SKIP
+    (tmp_path / "submitting_sqra_point.lock").write_text("other run")
+    err = lc.submit_one("D-1_09", "sqra", "point", p, tmp_path, "b", "k", lc.Log())
+    assert err == "submission in progress by another run" and len(calls) == 1
+
+
+def test_missing_inputs_names_the_previous_day_for_dwind():
+    f = _frame(TARGET, {"price_lag1": 1.0, "ws_c5_00": 5.0})
+    assert lc.missing_inputs(f, TARGET) == ["previous-day weather for dwind (no row for 2026-12-09)"]
+
+
+def test_schedule_fields(capsys):
+    sch.main(["--cutoff", "D-1_12", "--field", "late_retry"])
+    sch.main(["--cutoff", "D-2", "--field", "chain"])
+    sch.main(["--field", "prefit_latest"])
+    assert capsys.readouterr().out.split("\n")[:3] == ["11:54", "", "05:50"]
