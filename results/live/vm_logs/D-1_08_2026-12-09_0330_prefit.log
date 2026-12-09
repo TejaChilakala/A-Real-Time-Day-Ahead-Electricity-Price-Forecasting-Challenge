@@ -1,0 +1,55 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261208183005
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\Documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-1_08 -Prefit
+Process ID: 9104
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-09 03:30, cutoff D-1_08, submit=False, prefit=True, jobs=2
+git : error: unable to unlink old 'results/live/vm_logs/D-1_07_2026-12-09_0300_prefit.log': Invalid argument
+At C:\Users\ukgmb\Documents\dayahead\scripts\live\run_cutoff.ps1:77 char:19
++ ... itNotes += (git pull --rebase --autostash -q origin main 2>&1 | Out-S ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (error: unable t...nvalid argument:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+fatal: could not reset --hard
+Created autostash: f027da7b
+WARNING: git pull failed; running with the current code
+code version 350e2b4a
+.................................ss                                                                              [100%]
+33 passed, 2 skipped in 39.85s
+  File "C:\Users\ukgmb\Documents\dayahead\pipeline\operational\live_cutoff.py", line 206, in fetch_d1
+    rc3 = _py("fetch_the_gas.py")
+  File "C:\Users\ukgmb\Documents\dayahead\pipeline\operational\live_cutoff.py", line 117, in _py
+    return subprocess.call([sys.executable, str(REPO / "scripts" / "data" / script), *args], cwd=REPO)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\ukgmb\AppData\Local\Python\pythoncore-3.13-64\Lib\subprocess.py", line 398, in call
+    return p.wait(timeout=timeout)
+           ~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Users\ukgmb\AppData\Local\Python\pythoncore-3.13-64\Lib\subprocess.py", line 1281, in wait
+    return self._wait(timeout=timeout)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "C:\Users\ukgmb\AppData\Local\Python\pythoncore-3.13-64\Lib\subprocess.py", line 1607, in _wait
+    result = _winapi.WaitForSingleObject(self._handle,
+                                         timeout_millis)
+KeyboardInterrupt
+PS>TerminatingError(): "The pipeline has been stopped."
+>> TerminatingError(): "The pipeline has been stopped."
+>> $global:?
+True
+**********************
+Windows PowerShell transcript end
+End time: 20261208183204
+**********************

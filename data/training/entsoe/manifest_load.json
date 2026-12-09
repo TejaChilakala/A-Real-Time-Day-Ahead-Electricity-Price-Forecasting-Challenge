@@ -89,11 +89,11 @@
     "file": "data\\training\\entsoe\\load_week_DE_LU.csv",
     "delivery_days": [
       "2025-10-01",
-      "2026-12-09"
+      "2026-12-10"
     ],
-    "fetched_at_utc": "2026-12-08T10:27:56+00:00",
-    "rows": 856,
-    "days_requested": 435,
+    "fetched_at_utc": "2026-12-09T02:31:56+00:00",
+    "rows": 858,
+    "days_requested": 436,
     "days_missing": [
       "2026-03-23",
       "2026-03-24",
@@ -107,13 +107,13 @@
     "types": {
       "A60/1440min": {
         "first": "2025-10-01 00:00:00+02:00",
-        "last": "2026-12-09 00:00:00+01:00",
-        "n": 428
+        "last": "2026-12-10 00:00:00+01:00",
+        "n": 429
       },
       "A61/1440min": {
         "first": "2025-10-01 00:00:00+02:00",
-        "last": "2026-12-09 00:00:00+01:00",
-        "n": 428
+        "last": "2026-12-10 00:00:00+01:00",
+        "n": 429
       }
     },
     "note": "Liefertag in Spalte delivery_day (Tageswerte nach der Zeitumstellung stehen um 23:00 Ortszeit des Vortags). 23.-29.03.2026 fehlt bei ENTSO-E (auch nach --refresh am 01.12.2026); Cut-offs D-3 bis D-1 09:00 lassen diese Liefertage im Training weg."

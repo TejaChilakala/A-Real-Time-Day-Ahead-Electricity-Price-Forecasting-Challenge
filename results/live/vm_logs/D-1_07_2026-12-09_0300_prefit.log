@@ -1,0 +1,52 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261208180004
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\Documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-1_07 -Prefit
+Process ID: 8308
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-09 03:00, cutoff D-1_07, submit=False, prefit=True, jobs=2
+code version 6c3dcaf2
+.................................ss                                                                              [100%]
+33 passed, 2 skipped in 38.70s
+  2026-12-09  LARS  817.1s
+[ 2041.7s] backfill done {'days': 3, 'sklearn_convergence_warnings': 219}
+[ 2917.7s] prefit LEAR {'windows': [56, 112, 364], 'seconds': 873.7}
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "C:\Users\ukgmb\Documents\dayahead\pipeline\operational\live_cutoff.py", line 725, in <module>
+    main()
+    ~~~~^^
+  File "C:\Users\ukgmb\Documents\dayahead\pipeline\operational\live_cutoff.py", line 545, in main
+    prefit_models(a.cutoff, frame, X, Y, target, lead, a.jobs, log)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\ukgmb\Documents\dayahead\pipeline\operational\live_cutoff.py", line 368, in prefit_models
+    f, cols, cfg, source, _ = nn_frame(cutoff, frame, kind)
+                              ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\ukgmb\Documents\dayahead\pipeline\operational\live_cutoff.py", line 347, in nn_frame
+    compact = compact_frame(cutoff)
+  File "C:\Users\ukgmb\Documents\dayahead\pipeline\nn\features.py", line 50, in compact_frame
+    f = icon_d1.load_cache(cutoff) if frame is None else frame
+        ~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "C:\Users\ukgmb\Documents\dayahead\pipeline\features\icon_d1.py", line 365, in load_cache
+    raise RuntimeError(f"Feature cache {cutoff}{' live' if live else ''} is stale (input data changed); "
+                       f"rebuild: python -m pipeline.features.icon_d1 --cutoff {cutoff}")
+RuntimeError: Feature cache D-1_07 is stale (input data changed); rebuild: python -m pipeline.features.icon_d1 --cutoff
+D-1_07
+live_cutoff exit code 1
+**********************
+Windows PowerShell transcript end
+End time: 20261208184926
+**********************
