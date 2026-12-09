@@ -107,6 +107,18 @@ def live_hour(cutoff: str, run_day: pd.Timestamp) -> str:
     return c.summer_hour if t.dst() != pd.Timedelta(0) else c.winter_hour
 
 
+# Runs a live table may use: the cut-off run and, if it is missing, the next older runs of the same model. 00 UTC
+# (decision Teja 09.12.2026) is fetched from DWD only as a live fallback (07/08 Uhr and every 03 UTC cut-off); the
+# training table never uses it (E1: 06 UTC history, 03 UTC where 06 is missing).
+LIVE_HOURS = ("00", "03", "06")
+
+
+def live_hours(cutoff: str, run_day: pd.Timestamp) -> tuple[str, ...]:
+    """Cut-off run first, then the older runs of the same day, newest first (e.g. 06 -> 03 -> 00)."""
+    h0 = live_hour(cutoff, run_day)
+    return (h0,) + tuple(sorted((x for x in LIVE_HOURS if int(x) < int(h0)), reverse=True))
+
+
 # ----------------------------------------------------------------------------- one run
 def run_file(run_day: pd.Timestamp, hour: str) -> Path:
     return LSDF / "det" / f"{run_day:%Y}" / f"{run_day:%Y%m%d}_{hour}.parquet"
@@ -241,7 +253,7 @@ def weather_table(cutoff: str, version: str, start=None, end=None, log=print) ->
     """Physical-slot weather of all delivery days D = run day + 1 (version 'train' or 'live')."""
     rows, used = [], {}
     c = D1[cutoff]
-    days = _run_days(c.train_hours if version == "train" else ("03", "06"))
+    days = _run_days(c.train_hours if version == "train" else LIVE_HOURS)
     for run in days:
         d = run + pd.Timedelta(days=1)
         if (start and d < pd.Timestamp(start)) or (end and d > pd.Timestamp(end)):
@@ -249,8 +261,7 @@ def weather_table(cutoff: str, version: str, start=None, end=None, log=print) ->
         if version == "train":
             hours = c.train_hours
         else:  # cut-off run; if it is missing, the next older run of the same model (CLAUDE.md fallback rule)
-            h0 = live_hour(cutoff, run)
-            hours = (h0,) + tuple(x for x in ("06", "03") if int(x) < int(h0))
+            hours = live_hours(cutoff, run)
         slots = fb.physical_slots(d)
         for h in hours:
             w = weather_slots(run, h, slots, c.wind)

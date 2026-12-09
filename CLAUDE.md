@@ -85,9 +85,13 @@ and does a nonlinear neural network exploit this information differently from th
 | D-2 12:00 | d-2, d-3, d-7 | IFS 00 UTC D-2 (+ IFS-ENS) | Wochenlast | nein | EXAA von D-1 als Lag (entschieden 03.12.) |
 | D-1 07:00 / 08:00 | d-1, d-2, d-7 | ICON-D2 03 UTC (EPS 00 UTC) | Wochenlast | nein | nein |
 | D-1 09:00 | d-1, d-2, d-7 | ICON-D2 06 UTC (EPS 03 UTC); Sommer 03 UTC | Wochenlast | nein | nein |
-| D-1 10:00 | d-1, d-2, d-7 | ICON-D2 06 UTC | Folgetag DE-LU, FR, NL, AT (falls vorhanden) | ja, mit Rückfall | nein |
-| D-1 11:00 | d-1, d-2, d-7 | ICON-D2 06 UTC | Folgetag | ja | nein |
-| D-1 12:00 | d-1, d-2, d-7 | ICON-D2 09 UTC Winter / 06 UTC Sommer | Folgetag | ja | ja (10:15-Auktion) |
+| D-1 10:00 | d-1, d-2, d-7 | ICON-D2 06 UTC (Sommer 03 UTC) | Wochenlast | ja (ab Phase 2; bis dahin R0 auf 09) | nein |
+| D-1 11:00 | d-1, d-2, d-7 | ICON-D2 06 UTC | Folgetag DE-LU, FR, NL, AT | ja | nein |
+| D-1 12:00 | d-1, d-2, d-7 | ICON-D2 06 UTC (kein 09 UTC, sauberer EXAA-Schritt) | Folgetag | ja | ja (10:15-Auktion) |
+
+- Stand 09.12. (Teja): Tausch 10 ↔ 11 (10 = MaxBex, 11 = Day-Ahead-Last) beschlossen, Umsetzung Phase 2; der Code hat
+  bis dahin D-1_10 = 09 + Last, D-1_11 = 09 + Last + MaxBex (= künftiges 11). Rückfälle, Zeitplan und globale Sperre:
+  `docs/notion/umsetzung_d1.md` Abschnitt 7, Zeiten zentral in `pipeline/operational/schedule.py`.
 
 - EXAA-Lag bei D-2 (entschieden 03.12., Teja): die EXAA-Auktion am Tag D-2 um 10:15 betrifft den Liefertag D-1 und liegt
   zum Cut-off D-2 12:00 vor (laut Teja liefert ENTSO-E rechtzeitig; nicht gemessen). Merkmal: EXAA-Preis D-1 je MTU + Tagesmittel.
@@ -229,7 +233,11 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 
 - VM `iip-vcomp125` (Windows, Python 3.13, Repo `C:\Users\ukgmb\Documents\dayahead`), geteilt: höchstens 2 Kerne (`run_cutoff.ps1 -Jobs 2`).
   VM pullt `main` vor jedem Lauf und pusht nur `results/live` und `data/training` nach `main`. Claude pusht auf `main` nur nach Ansage an Teja.
-- Zeitplan (Teja 04.12., `scripts/live/register_tasks.ps1`): 02:00 Nachttraining (`--prefit`: LEAR 3 Fenster + Punkt-/Quantil-NN,
+- Zeitplan ab 09.12. (Teja) für alle Cut-offs: `pipeline/operational/schedule.py` (Nacht D-3 02:00, D-2 02:30, D-1-Kette
+  03:00; D-1_07 06:00/06:15, 08 07:05/07:20, 09 08:15/08:30, 10 09:53/09:58 (Phase 1 nur R0), 11 10:30/10:45, dann
+  D-1_12 11:00, D-2 11:10, D-3 11:20 und Wiederholungen 11:30/11:40/11:50), registriert mit `register_tasks.ps1 -All [-Submit]`.
+  Globale Sperre für alle Läufe (ersetzt die Sperrdatei je Cut-off), Mail/Push nach jedem Lauf mit Rückfall-Grund.
+- Zeitplan bis 08.12. (Teja 04.12., `scripts/live/register_tasks.ps1`): 02:00 Nachttraining (`--prefit`: LEAR 3 Fenster + Punkt-/Quantil-NN,
   Modelle in `data/models/`, nicht im Git), 11:30 Prognose + Einreichung, 11:45 Wiederholung. Prognose nutzt ein Modell nur bei
   unverändertem Fingerprint der Trainingszeilen, sonst Training am Cut-off (Flag). Identität geprüft (`tests/test_prefit.py`, max. Diff 0,0).
 - VM-Uhr läuft in Pacific Time; `register_tasks.ps1` rechnet Berlin -> lokal um (nach Zeitumstellung in nur einer Zone neu
@@ -346,8 +354,12 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   `live_cutoff --cutoff D-1_07|08|09`: Abruf SDAC, Gas, DWD (Lauf R und R-1), Wochenlast (08/09); Trainings- und Live-Tabelle,
   Zielzeile aus der Live-Tabelle (LEAR `X_live`, NN `f_live`), Rückfall Live-Lauf 06 -> 03 UTC mit Flag, Frist 07/08/09 Uhr,
   NN-Konfigurationen `reports/nn_tuning/D-1_0x[_point].json` (E3). Replay 29.11. -> 30.11. gleich dem Backtest (max. Diff 0,0).
-  Ohne LEAR-Backtest (`meta.json`) nur NN. VM-Zeiten (`register_tasks.ps1 -Cutoff D-1_07` usw.): Training 03:00/03:30/04:00,
-  Abgabe 05:20/05:45/08:10, Wiederholung 06:15/07:00/08:35 Berlin. DWD-Verfügbarkeit (n = 1, Winter): 03 UTC 05:06, 06 UTC 08:05.
+  Ohne LEAR-Backtest (`meta.json`) nur NN. VM-Zeiten seit 09.12.: siehe Live-Betrieb oben (`schedule.py`).
+  DWD-Verfügbarkeit (n = 1, Winter): 03 UTC 05:06, 06 UTC 08:05.
+- Rückfälle D-1 (Teja 09.12., `umsetzung_d1.md` 7.2, `tests/test_live_fallbacks.py`): R0 = fehlt die eigene neue
+  Information, reicht die Wiederholung die Payloads des nächsten Vorgängers ein (D-2 → 07 → … → 12), der Hauptlauf
+  wartet; R2 = MaxBex (11/12) und Day-Ahead-Last (12) vom Vortag; Wetter 06 → 03 → 00 UTC; Nachtmodell statt Neufit,
+  wenn die Zeit bis zur Wiederholung bzw. Frist nicht reicht. Phase 3: Wochenlast fehlt → Cut-off ohne Wochenlast (R1).
 
 ## Auswertung
 

@@ -1,0 +1,157 @@
+"""D-1 fallbacks and live schedule (decisions Teja 09.12.2026, docs/notion/umsetzung_d1.md section 7)."""
+
+import json
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from pipeline.features import icon_d1
+from pipeline.operational import live_cutoff as lc
+from pipeline.operational import schedule as sch
+
+B = ZoneInfo("Europe/Berlin")
+RUN = pd.Timestamp("2026-12-09")
+TARGET = pd.Timestamp("2026-12-10")
+
+
+# ----------------------------------------------------------------------------- schedule
+def test_chain_and_times():
+    assert sch.chain("D-1_12") == ["D-1_11", "D-1_10", "D-1_09", "D-1_08", "D-1_07", "D-2"]
+    assert sch.chain("D-1_07") == ["D-2"] and sch.chain("D-2") == [] and sch.chain("D-3") == []
+    # variant B from 11:00: D-1_12, D-2, D-3 main runs first, then their retries, 10 min apart
+    order = sorted((v[0], c, "main") for c, v in sch.DAY.items() if v[0] >= (11, 0))
+    order += sorted((v[1], c, "retry") for c, v in sch.DAY.items() if v[1] >= (11, 0))
+    assert [(c, k) for _, c, k in sorted(order)] == [("D-1_12", "main"), ("D-2", "main"), ("D-3", "main"),
+                                                     ("D-1_12", "retry"), ("D-2", "retry"), ("D-3", "retry")]
+    for c, (main, retry) in sch.DAY.items():
+        assert main < retry < sch.DEADLINE[c], c
+
+
+def test_last_chance_and_fit_budget():
+    at = lambda h, m: datetime(2026, 12, 9, h, m, tzinfo=B)  # noqa: E731
+    assert not sch.is_last_chance("D-1_09", RUN, at(8, 15), False)
+    assert sch.is_last_chance("D-1_09", RUN, at(8, 15), True)
+    assert sch.is_last_chance("D-1_09", RUN, at(8, 31), False)
+    assert sch.fit_budget_end("D-1_09", RUN, at(8, 15), False) == at(8, 30)   # main run: until the retry
+    assert sch.fit_budget_end("D-1_09", RUN, at(8, 30), True) == at(8, 55)    # last chance: deadline - 5 min
+    # LEAR (900 s x 1.5) never fits between main run and retry; the NN (80 s x 1.5) does
+    assert not sch.can_refit("lear", at(8, 15), at(8, 30))
+    assert sch.can_refit("nn point", at(8, 15), at(8, 30))
+    assert lc.refit_allowed("lear", None)
+
+
+def test_task_list():
+    t = {name: (h, m, args) for name, h, m, args in sch.tasks()}
+    assert t["DayAhead D-1 train"][2] == "-Cutoff D-1_07,D-1_08,D-1_09,D-1_11,D-1_12 -Prefit"
+    assert t["DayAhead D-1_10 main"] == (9, 53, "-Cutoff D-1_10 -FallbackOnly")
+    assert t["DayAhead D-1_12 retry"] == (11, 30, "-Cutoff D-1_12 -Retry")
+    assert not any(n in t for n in sch.OBSOLETE_TASKS)
+
+
+def test_weather_fallback_hours():
+    assert icon_d1.live_hours("D-1_07", RUN) == ("03", "00")
+    assert icon_d1.live_hours("D-1_09", RUN) == ("06", "03", "00")
+    assert icon_d1.live_hours("D-1_10", pd.Timestamp("2026-07-09")) == ("03", "00")   # summer time
+    assert icon_d1.live_hours("D-1_12", pd.Timestamp("2026-07-09")) == ("06", "03", "00")
+    assert "00" not in icon_d1.TRAIN_HOURS  # 00 UTC is a live fallback only, never in the training table
+
+
+# ----------------------------------------------------------------------------- R2
+def _frame(day, vals):
+    idx = pd.MultiIndex.from_product([[day], range(1, 97)], names=["delivery_date", "mtu"])
+    return pd.DataFrame({c: np.full(96, v, float) for c, v in vals.items()}, index=idx)
+
+
+def test_r2_fills_maxbex_and_load_from_previous_day(monkeypatch):
+    prev = {"maxbex_imp": 1.0, "maxbex_exp": 2.0, "netpos_min": -3.0, "netpos_max": 4.0, "load_de": 50.0,
+            "load_nb": 60.0}
+
+    def fake(group, day, mtus):
+        assert day == RUN
+        return {c: np.full(len(mtus), prev[c]) for c in lc.FILL_COLUMNS[group]}
+    monkeypatch.setattr(lc, "previous_day_values", fake)
+    cols = {c: np.nan for c in prev} | {"price_lag1": 7.0}
+    f, f_live = _frame(TARGET, cols), _frame(TARGET, cols)
+    f_live.loc[(TARGET, 5), "load_de"] = 99.0  # an existing value is kept
+    log = lc.Log()
+    lc.fill_from_previous_day("D-1_12", [f, f_live], TARGET, log)
+    assert (f["maxbex_imp"] == 1.0).all() and (f_live["load_nb"] == 60.0).all()
+    assert f_live.loc[(TARGET, 5), "load_de"] == 99.0 and f_live.loc[(TARGET, 6), "load_de"] == 50.0
+    assert sum(x.startswith("R2:") for x in log.flags) == 2
+    # 11 Uhr: only MaxBex is filled, a missing day-ahead load (its new information) stays missing -> R0
+    g = _frame(TARGET, cols)
+    lc.fill_from_previous_day("D-1_11", [g], TARGET, lc.Log())
+    assert g["maxbex_exp"].notna().all() and g["load_de"].isna().all()
+    assert lc.missing_inputs(g, TARGET) == ["day-ahead load"]
+
+
+# ----------------------------------------------------------------------------- R0
+def _payload(day, cid, v):
+    return {"challenge_id": cid, "target_start": f"{day}T00:00:00+01:00", "values": [v] * 96}
+
+
+def _write_payloads(live, cutoff, day, v):
+    d = live / cutoff / day
+    d.mkdir(parents=True)
+    for m in lc.MODELS:
+        (d / f"payload_{m}_point.json").write_text(json.dumps(_payload(day, "2", v)))
+        (d / f"payload_{m}_quantile.json").write_text(json.dumps(_payload(day, "8", [v] * 5)))
+
+
+def test_fallback_only_resubmits_the_nearest_predecessor(tmp_path, monkeypatch):
+    monkeypatch.setattr(lc, "LIVE", tmp_path)
+    monkeypatch.setattr(lc, "REPO", tmp_path)
+    _write_payloads(tmp_path, "D-1_08", "2026-12-10", 8.0)
+    _write_payloads(tmp_path, "D-2", "2026-12-10", 2.0)
+    with pytest.raises(SystemExit) as e:  # D-1_10 is fallback-only in phase 1; 09 has nothing -> 08 is used
+        lc.main(["--cutoff", "D-1_10", "--run-date", "2026-12-09"])
+    assert e.value.code == 0
+    out = tmp_path / "D-1_10" / "2026-12-10"
+    assert json.loads((out / "payload_nn_point.json").read_text())["values"][0] == 8.0
+    assert json.loads((out / "fallback_sqra_quantile.json").read_text())["fallback_from"] == "D-1_08"
+    log = json.loads((out / "run_log.json").read_text())
+    assert any(f.startswith("R0:") and "would submit" in f for f in log["flags"])
+
+
+def test_missing_input_waits_at_main_run_and_falls_back_at_retry(tmp_path, monkeypatch):
+    monkeypatch.setattr(lc, "LIVE", tmp_path)
+    monkeypatch.setattr(lc, "REPO", tmp_path)
+    _write_payloads(tmp_path, "D-1_10", "2026-12-10", 10.0)
+
+    def no_load(*_a, **_k):
+        raise lc.NeedFallback("target 2026-12-10 has incomplete inputs: day-ahead load")
+    monkeypatch.setattr(lc, "forecast", no_load)
+    sent = []
+
+    def fake_submit(cutoff, m, k, p, out, base, key, log, extra=None):
+        sent.append((m, k, extra["fallback_from"]))
+        (out / f"submitted_{m}_{k}.json").write_text("{}")
+    monkeypatch.setattr(lc, "submit_one", fake_submit)
+    monkeypatch.setattr(lc, "env_value", lambda name: "key")
+    # main run before the retry time: nothing submitted, exit 0
+    monkeypatch.setattr(lc, "last_chance", lambda *a: False)
+    lc.main(["--cutoff", "D-1_11", "--submit"])
+    assert sent == []
+    # retry: the D-1_10 payloads go to all three accounts
+    monkeypatch.setattr(lc, "last_chance", lambda *a: True)
+    class Clock(datetime):  # 10:45 on the run day, before the 11:00 deadline
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 9, 10, 45, tzinfo=B)
+    monkeypatch.setattr(lc, "datetime", Clock)
+    lc.main(["--cutoff", "D-1_11", "--submit", "--final-attempt", "--run-date", "2026-12-09"])
+    assert len(sent) == 6 and {s[2] for s in sent} == {"D-1_10"}
+
+
+def test_d2_and_d3_have_no_r0(tmp_path, monkeypatch):
+    monkeypatch.setattr(lc, "LIVE", tmp_path)
+
+    def stop(*_a, **_k):
+        raise lc.NeedFallback("anything")
+    monkeypatch.setattr(lc, "forecast", stop)
+    with pytest.raises(SystemExit) as e:
+        lc.main(["--cutoff", "D-2", "--run-date", "2026-12-09"])
+    assert "no fallback" in str(e.value.code)

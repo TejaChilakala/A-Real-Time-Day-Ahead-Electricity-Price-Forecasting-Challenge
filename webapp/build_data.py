@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 REPO = Path(__file__).resolve().parents[1]
 LIVE = REPO / "results" / "live"
 OUT = Path(__file__).resolve().parent / "data.js"
-NAME = re.compile(r"^(D-\d(?:_\d{2})?)_(\d{4}-\d{2}-\d{2})_(\d{4})(_prefit)?\.log$")
+NAME = re.compile(r"^(D-\d(?:_\d{2})?)_(\d{4}-\d{2}-\d{2})_(\d{4})(_prefit)?(?:_r0)?\.log$")  # _r0: -FallbackOnly
 STEP = re.compile(r"^\[\s*([\d.]+)s\]\s+(.+?)(?:\s+(\{.*\}))?\s*$")
 PATH = re.compile(r"[A-Z]:(\\{1,2})Users\1[^\\]+\1[Dd]ocuments\1dayahead\1")
 USER = re.compile(r"Users(\\{1,2})[^\\\s]+")
@@ -139,7 +139,8 @@ def parse_run(f: Path) -> dict | None:
     # D-2 main run without EXAA leaves it to the retry: it carries the same "fallback" flag but submits nothing,
     # so it is "waiting", not a fallback (found 08.12.2026)
     waiting = any(s["step"] == "EXAA wait" for s in steps) or any("waiting for the retry" in x for x in flags)
-    fallback = None if waiting else next((x for x in flags if "fallback" in x), None)
+    fallback = None if waiting else next((x for x in flags if x.startswith(("R0:", "R2:")) or "fallback" in x
+                                          or "night model used" in x), None)
     partial = not prefit and 0 < len(subs) and len(subs) + len(skipped) < 6
     warn = []
     if partial:
@@ -177,6 +178,22 @@ def parse_run(f: Path) -> dict | None:
 
 
 MODELS = ("ensemble", "sqra", "nn")
+CUTOFFS = ("D-3", "D-2", "D-1_07", "D-1_08", "D-1_09", "D-1_10", "D-1_11", "D-1_12")
+
+
+def schedule_rows() -> list[list[str]]:
+    """['HH:MM', cut-off, kind] of every VM task, from pipeline/operational/schedule.py (loaded from its file, so this
+    script keeps to the standard library and does not import the pipeline package)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("schedule", REPO / "pipeline" / "operational" / "schedule.py")
+    sch = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sch)
+    rows = []
+    for name, h, m, args in sch.tasks():
+        cut = name.split()[1]
+        kind = "Training" if "-Prefit" in args else ("Wiederholung" if "-Retry" in args else "Abgabe")
+        rows.append([f"{h:02d}:{m:02d}", cut, kind + (" (R0)" if "-FallbackOnly" in args else "")])
+    return sorted(rows)
 SDAC = REPO / "data" / "training" / "entsoe" / "day_ahead_prices_DE_LU_sdac.csv"
 
 
@@ -217,12 +234,13 @@ def main() -> None:
         last = max(date.fromisoformat(r["day"]) for r in runs)
         runs = [r for r in runs if date.fromisoformat(r["day"]) > last - timedelta(days=a.days)]
     forecasts: dict[str, dict] = {}  # target -> cut-off -> payloads
-    for cut in ("D-3", "D-2", "D-1_07", "D-1_08", "D-1_09"):
+    for cut in CUTOFFS:
         for folder in sorted((LIVE / cut).glob("20*")):
             if (pl := read_payloads(folder)):
                 forecasts.setdefault(folder.name, {})[cut] = pl
     actuals = read_actuals(set(forecasts))
     data = {"generated": datetime.now(ZoneInfo("Europe/Berlin")).isoformat(timespec="minutes"), "runs": runs, "forecasts": forecasts,
+            "schedule": schedule_rows(), "cutoffs": list(CUTOFFS),
             "actuals": actuals, "quantiles": [0.025, 0.25, 0.5, 0.75, 0.975]}
     OUT.write_text("window.DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n",
                    encoding="utf-8")

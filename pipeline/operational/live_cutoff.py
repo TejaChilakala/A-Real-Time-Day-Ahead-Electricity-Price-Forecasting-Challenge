@@ -35,6 +35,19 @@ Usage:
     python -m pipeline.operational.live_cutoff --cutoff D-3 --lear-days 2026-12-05,2026-12-06  # precompute LEAR
 
 If the IFS run cannot be fetched the script stops (no-weather fallback model not built yet).
+
+D-1 fallbacks (decisions Teja 09.12.2026, docs/notion/umsetzung_d1.md section 7; times in schedule.py):
+ R0  the cut-off's own new information is missing (weather run of R incl. the 00 UTC fallback, day-ahead load at
+     11, EXAA at 12, or any other input that cannot be filled): the main run submits nothing and leaves it to the
+     retry; the last chance (retry, or a run after the retry time) submits the payloads of the latest predecessor
+     cut-off that has them for the same delivery day (schedule.PREDECESSOR: D-2 -> 07 -> 08 -> 09 -> 10 -> 11 -> 12).
+     --fallback-only does only this (phase 1: the D-1_10 track; on the VM also when the global lock stays busy).
+     A model/kind that could not be computed (e.g. an NN error) gets the predecessor payload at the last chance too.
+ R2  MaxBex at 11/12 and the day-ahead load at 12 missing for the delivery day: filled with the values of the
+     previous delivery day (R), flagged.
+ weather  cut-off run missing: next older run of the same model, 06 -> 03 -> 00 UTC (00 UTC fetched only then).
+ night model  prefit training rows changed: refit only if 1.5 x the expected fit time ends before the retry (main
+     run) or 5 min before the deadline (last chance); otherwise the night model is used and flagged.
 """
 
 from __future__ import annotations
@@ -62,6 +75,7 @@ from pipeline.features import exaa as fx  # noqa: E402
 from pipeline.features import icon_d1  # noqa: E402  (registers D-1_07/08/09)
 from pipeline.lear import cutoff_backtest as cb  # noqa: E402
 from pipeline.operational import prefit as pf  # noqa: E402
+from pipeline.operational import schedule as sch  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 LIVE = REPO / "results" / "live"
@@ -70,8 +84,14 @@ CUTOFF_TIME = (12, 0)
 
 
 def cutoff_time(cutoff: str) -> tuple[int, int]:
-    """Submission deadline (Berlin) on the run day: 12:00 for D-3/D-2, the cut-off clock for D-1 (07/08/09)."""
+    """Submission deadline (Berlin) on the run day: 12:00 for D-3/D-2, the cut-off clock for D-1 (07 ... 12)."""
+    if cutoff in sch.DEADLINE:
+        return sch.DEADLINE[cutoff]
     return (icon_d1.D1[cutoff].clock, 0) if icon_d1.is_d1(cutoff) else CUTOFF_TIME
+
+
+class NeedFallback(Exception):
+    """An input of the cut-off is missing and cannot be filled: rule R0 (predecessor payloads at the last chance)."""
 # No submission buffer (decision 04.12.2026): submit until the cut-off itself. The 10-min availability rule
 # (02.12.) concerns when input data were published, not when the forecast is uploaded.
 MODELS = ("sqra", "nn", "ensemble")
@@ -182,6 +202,14 @@ def fetch_d1(run: pd.Timestamp, log: Log, cutoff: str, prefit: bool = False) -> 
         log.flags.append("price fetch failed")
     rc = _py("fetch_icon_d2_dwd.py", "--day", r, "--hours", "03,06", "--catch-up")
     log.step("fetch ICON-D2 (DWD)", returncode=rc, fetched_at=datetime.now(BERLIN).isoformat(timespec="seconds"))
+    if not prefit:  # weather fallback (Teja 09.12.2026): the 00 UTC run of R only if the cut-off run is not there
+        icon_d1.run_status.cache_clear()
+        h0 = icon_d1.live_hour(cutoff, run)
+        if not icon_d1.run_file(run, h0).exists() or icon_d1.run_status().get(("det", f"{run:%Y%m%d}_{h0}"), "ok") != "ok":
+            rc0 = _py("fetch_icon_d2_dwd.py", "--day", r, "--hours", "00")
+            log.step("fetch ICON-D2 00 UTC (fallback)", returncode=rc0, missing_run=f"{run:%Y%m%d}_{h0}",
+                     fetched_at=datetime.now(BERLIN).isoformat(timespec="seconds"))
+        icon_d1.run_status.cache_clear()
     c1 = icon_d1.D1[cutoff]
     if c1.day_load:  # D-1_10/11/12 (08.12.2026): day-ahead load forecast of R+1 (and the days since the last fetch)
         rcs = {a: _py("fetch_entsoe_load.py", "--only", f"day_{a}") for a in icon_d1.LOAD_AREAS}
@@ -226,14 +254,68 @@ def fill_previous_day(frame_live: pd.DataFrame, frame: pd.DataFrame, target: pd.
     return pd.concat([frame_live, rows[frame_live.columns]]).sort_index()
 
 
+# Rule R2 (decision Teja 09.12.2026): inputs that are not the cut-off's own new information are filled with the
+# values of the previous delivery day if they are missing for the target. 11 Uhr: MaxBex (its new information is the
+# day-ahead load, phase 2 order 09 -> 10 MaxBex -> 11 load -> 12 EXAA); 12 Uhr: MaxBex and the day-ahead load.
+FILL_PREVIOUS_DAY = {"D-1_11": ("maxbex",), "D-1_12": ("maxbex", "day_load")}
+FILL_COLUMNS = {"maxbex": ("maxbex_imp", "maxbex_exp", "netpos_min", "netpos_max"), "day_load": ("load_de", "load_nb")}
+
+
+def previous_day_values(group: str, day: pd.Timestamp, mtus: np.ndarray) -> dict[str, np.ndarray]:
+    """Values of `day` (per MTU 1..96) from the raw canonical matrices: MaxBex aggregates or the day-ahead load."""
+    days = pd.DatetimeIndex([day] * len(mtus))
+    mtu0 = np.asarray(mtus, int) - 1
+    if group == "maxbex":
+        return {k: icon_d1._lookup(m, days, mtu0) for k, m in icon_d1.maxbex_canonical().items()}
+    dl = icon_d1.day_load_canonical()
+    return {"load_de": icon_d1._lookup(dl["DE_LU"], days, mtu0),
+            "load_nb": sum(icon_d1._lookup(dl[a], days, mtu0) for a in ("FR", "NL", "AT"))}
+
+
+def fill_from_previous_day(cutoff: str, frames: list[pd.DataFrame], target: pd.Timestamp, log: Log) -> None:
+    """Rule R2 in place on the training and the live table: NaN values of the target row in the groups of
+    FILL_PREVIOUS_DAY[cutoff] are replaced by the previous delivery day's values (flagged per group)."""
+    prev = target - pd.Timedelta(days=1)
+    for group in FILL_PREVIOUS_DAY.get(cutoff, ()):
+        cols = [c for c in FILL_COLUMNS[group] if all(c in f.columns for f in frames)]
+        filled = 0
+        for f in frames:
+            sel = pd.DatetimeIndex(f.index.get_level_values(0)) == target
+            if not sel.any() or not f.loc[sel, cols].isna().to_numpy().any():
+                continue
+            vals = previous_day_values(group, prev, f.index.get_level_values("mtu")[sel].to_numpy())
+            for c in cols:
+                cur = f.loc[sel, c].to_numpy(float)
+                new = np.where(np.isnan(cur), vals[c], cur)
+                filled += int(np.isnan(cur).sum() - np.isnan(new).sum())
+                f.loc[sel, c] = new
+        if filled:
+            log.flags.append(f"R2: {group} of {target.date()} missing, filled with {prev.date()} ({filled} values)")
+
+
+def missing_inputs(frame_live: pd.DataFrame, target: pd.Timestamp) -> list[str]:
+    """Columns of the target row (live table) that are not finite, grouped by data source for the log."""
+    rows = frame_live[pd.DatetimeIndex(frame_live.index.get_level_values(0)) == target]
+    if rows.empty:
+        return ["weather (no row)"]
+    num = rows.select_dtypes("number")
+    bad = [c for c in num.columns if c != "price" and not np.isfinite(num[c].to_numpy(float)).all()]
+    groups = {"week load": ("load_week",), "day-ahead load": ("load_de", "load_nb"),
+              "MaxBex": ("maxbex", "netpos"), "EXAA": ("exaa",), "price lags": ("price_lag",), "gas": ("gas",),
+              "weather": ("ws_", "rad_", "t2m")}
+    out = sorted({g for c in bad for g, pre in groups.items() if c.startswith(pre)})
+    return out or bad
+
+
 def check_inputs_d1(run: pd.Timestamp, cutoff: str, frame_live: pd.DataFrame, target: pd.Timestamp,
                     log: Log) -> None:
     """The live table must hold the target with weather of run day R: the cut-off's run, or (fallback) the next
-    older run, which is flagged."""
+    older run (06 -> 03 -> 00 UTC), which is flagged. No run of R at all: rule R0."""
     want = f"{run:%Y%m%d}_{icon_d1.live_hour(cutoff, run)}"
     rows = frame_live[pd.DatetimeIndex(frame_live.index.get_level_values(0)) == target]
     if rows.empty:
-        raise SystemExit(f"ICON-D2 run of {run.date()} missing or incomplete (wanted {want}); no fallback; stop.")
+        raise NeedFallback(f"ICON-D2 run of {run.date()} missing or incomplete (wanted {want}, also no older run "
+                           "of the same day)")
     used = str(rows["weather_run"].iloc[0])
     if used != want:
         log.flags.append(f"ICON-D2 run {want} missing: fallback to the older run {used}")
@@ -373,16 +455,29 @@ def prefit_models(cutoff: str, frame: pd.DataFrame, X, Y, target: pd.Timestamp, 
                  n_train_rows=b["n_train_rows"])
 
 
-def lear_target(cutoff: str, X, Y, tz_target, lead: int, jobs: int, log: Log, X_live=None) -> dict:
-    """LEAR forecasts of the target day: prefitted bundle if its training rows are unchanged, else fit now.
-    X_live (D-1): the target row comes from the cut-off's own weather run."""
+def refit_allowed(kind: str, budget_end: datetime | None) -> bool:
+    """Night-model rule (Teja 09.12.2026): refit only if 1.5 x the expected fit time ends before budget_end
+    (None = no time limit, e.g. a replay of a past day)."""
+    return budget_end is None or sch.can_refit(kind, datetime.now(BERLIN), budget_end)
+
+
+def lear_target(cutoff: str, X, Y, tz_target, lead: int, jobs: int, log: Log, X_live=None,
+                budget_end: datetime | None = None) -> dict:
+    """LEAR forecasts of the target day: prefitted bundle if its training rows are unchanged; if they changed, fit
+    now when there is time (refit_allowed), else use the night model (flagged). X_live (D-1): the target row comes
+    from the cut-off's own weather run."""
     target = tz_target.tz_localize(None)
     X_te = (X if X_live is None else X_live).loc[[tz_target]]
     fc, todo = {}, []
+    refit = refit_allowed("lear", budget_end)
     for w in cb.MEMBERS:
         b = pf.load(pf.model_dir(cutoff, target) / f"lear_d{w}.pkl")
         if b is not None and b["fingerprint"] == pf.fingerprint(*pf.lear_train_rows(X, Y, tz_target, w, lead)):
             fc[w] = pf.predict_lear(b, X_te)
+        elif b is not None and not refit and list(b["X_tr"].columns) == list(X_te.columns):
+            fc[w] = pf.predict_lear(b, X_te)
+            log.flags.append(f"LEAR {w}: prefit training rows changed; night model used (no time to refit before "
+                             f"{budget_end:%H:%M})")
         else:
             todo.append(w)
             log.flags.append(f"LEAR {w}: {'no prefit model' if b is None else 'prefit training rows changed'}; fit now")
@@ -397,20 +492,27 @@ def lear_target(cutoff: str, X, Y, tz_target, lead: int, jobs: int, log: Log, X_
 
 
 def nn_target(cutoff: str, frame: pd.DataFrame, target: pd.Timestamp, lead: int, kind: str, log: Log,
-              frame_live: pd.DataFrame | None = None):
-    """NN forecast of the target day: prefitted seeds if their training rows are unchanged, else fit now."""
+              frame_live: pd.DataFrame | None = None, budget_end: datetime | None = None):
+    """NN forecast of the target day: prefitted seeds if their training rows are unchanged; if only the training rows
+    changed (same columns and configuration), fit now when there is time, else use the night model (flagged)."""
     from pipeline.nn import live as nn_live
     b = pf.load(pf.model_dir(cutoff, target) / f"nn_{kind}.pkl")
     if b is not None:
         f, cols, cfg, source, f_live = nn_frame(cutoff, frame, kind, target, frame_live)
         X, y, _ = pf.nn_train_rows(f, cols, target, lead)
-        if b["cols"] == cols and b["cfg"] == cfg.as_dict() and b["fingerprint"] == pf.fingerprint(X.assign(_y=y)):
+        same_model = b["cols"] == cols and b["cfg"] == cfg.as_dict()
+        same_rows = same_model and b["fingerprint"] == pf.fingerprint(X.assign(_y=y))
+        stale_ok = same_model and not same_rows and not refit_allowed(f"nn {kind}", budget_end)
+        if same_rows or stale_ok:
             if (pd.DatetimeIndex(f_live.index.get_level_values(0)) == target).sum() == 0:
                 raise ValueError(f"NN: target {target.date()} has incomplete compact features")
             mean, seeds = pf.predict_nn(b, f_live, target)
             col = "y_pred" if kind == "point" else "q0.500"
-            return mean, {"source": "prefit", "config_from": source, "best_epochs": b["best_epochs"],
-                          "n_train_rows": b["n_train_rows"],
+            if stale_ok:
+                log.flags.append(f"NN {kind}: prefit training rows changed; night model used (no time to refit "
+                                 f"before {budget_end:%H:%M})")
+            return mean, {"source": "prefit" if same_rows else "prefit (stale)", "config_from": source,
+                          "best_epochs": b["best_epochs"], "n_train_rows": b["n_train_rows"],
                           "seed_sd_mean": round(float(seeds.groupby(level=["delivery_date", "mtu"])[col].std().mean()), 2)}
         if not cfg.dwind and nn_live.tuned_config(cutoff, kind)[0].dwind:
             log.flags.append(f"NN {kind}: dwind of the target day missing, model without dwind")
@@ -427,12 +529,15 @@ def submissions_missing(out: Path, models: str) -> list[str]:
             if not (out / f"submitted_{m}_{k}.json").exists()]
 
 
-LAST_CHANCE_MIN = 25  # a run this close to the cut-off has no retry after it
+LAST_CHANCE_MIN = 25  # without a schedule entry: a run this close to the cut-off has no retry after it
 
 
-def last_chance(final_attempt: bool, now: datetime, run) -> bool:
-    """True if this run must submit the EXAA fallback itself: the retry task, or no time left for a retry."""
-    deadline = datetime(run.year, run.month, run.day, *CUTOFF_TIME, tzinfo=BERLIN)
+def last_chance(final_attempt: bool, now: datetime, run, cutoff: str = "D-2") -> bool:
+    """True if this run must submit a fallback itself: the retry task, or a run at/after the retry time of the
+    schedule (schedule.py, 09.12.2026); cut-offs without a schedule entry: within LAST_CHANCE_MIN of the deadline."""
+    if cutoff in sch.DAY:
+        return sch.is_last_chance(cutoff, run, now, final_attempt)
+    deadline = datetime(run.year, run.month, run.day, *cutoff_time(cutoff), tzinfo=BERLIN)
     return final_attempt or (deadline - now).total_seconds() <= LAST_CHANCE_MIN * 60
 
 
@@ -443,6 +548,74 @@ def payload_path(out: Path, model: str, kind: str) -> Path:
     if (out / f"submitted_{model}_{kind}.json").exists():
         return out / f"payload_{model}_{kind}.unsent.json"
     return out / f"payload_{model}_{kind}.json"
+
+
+def submit_one(cutoff: str, m: str, k: str, p: dict, out: Path, base: str, key: str, log: Log,
+               extra: dict | None = None) -> str | None:
+    """Submit one payload to the account of model m; write the marker. Returns an error text or None."""
+    from pipeline.operational import energy_arena as ea
+    rec = ea.submission_record_path(LIVE, f"{cutoff}_{m}", str(p["challenge_id"]), datetime.now(BERLIN))
+    try:
+        resp = ea.submit_with_record(api_base=base, api_key=key, payload=p, record_path=rec)
+    except Exception as exc:  # noqa: BLE001  (one account failing must not stop the others)
+        return f"{type(exc).__name__}: {str(exc)[:200]}"
+    ea.atomic_write_json(out / f"submitted_{m}_{k}.json",
+                         {"submitted_at": datetime.now(BERLIN).isoformat(), "challenge_id": p["challenge_id"],
+                          "response": resp, "payload_hash": ea.payload_hash(p), "payload": p, **(extra or {})})
+    log.step(f"submitted {m} {k}", response=str(resp)[:200], **({"fallback_from": extra["fallback_from"]}
+                                                                if extra and "fallback_from" in extra else {}))
+    return None
+
+
+def predecessor_payload(cutoff: str, target: pd.Timestamp, m: str, k: str) -> tuple[str, Path] | None:
+    """Rule R0: the payload of model/kind of the nearest predecessor cut-off that has one for the same delivery day."""
+    for c in sch.chain(cutoff):
+        f = LIVE / c / str(target.date()) / f"payload_{m}_{k}.json"
+        if f.exists():
+            return c, f
+    return None
+
+
+def fallback_submit(a, run: pd.Timestamp, target: pd.Timestamp, out: Path, log: Log, reason: str) -> list[str]:
+    """Rule R0: for every requested model/kind without a submission marker, copy the predecessor payload into this
+    cut-off's folder (payload_<m>_<k>.json, fallback_<m>_<k>.json says where it came from) and submit it with
+    --submit. Returns the failures."""
+    from pipeline.operational import energy_arena as ea
+    deadline = datetime(run.year, run.month, run.day, *cutoff_time(a.cutoff), tzinfo=BERLIN)
+    base = env_value("ENERGY_ARENA_API_BASE_URL") or "https://api.energy-arena.org"
+    failed, used = [], {}
+    for m in [x.strip() for x in a.models.split(",") if x.strip()]:
+        for k in ("point", "quantile"):
+            if (out / f"submitted_{m}_{k}.json").exists():
+                continue
+            src = predecessor_payload(a.cutoff, target, m, k)
+            if src is None:
+                failed.append(f"{m} {k}: R0 found no predecessor payload ({', '.join(sch.chain(a.cutoff))})")
+                continue
+            c, f = src
+            p = json.loads(f.read_text(encoding="utf-8"))
+            if str(p.get("target_start", ""))[:10] != str(target.date()):
+                failed.append(f"{m} {k}: R0 payload of {c} is for {str(p.get('target_start'))[:10]}")
+                continue
+            info = {"fallback_from": c, "fallback_reason": reason, "source_file": str(f.relative_to(REPO))}
+            ea.atomic_write_json(payload_path(out, m, k), p)
+            ea.atomic_write_json(out / f"fallback_{m}_{k}.json", info)
+            used[f"{m} {k}"] = c
+            if not a.submit:
+                continue
+            key = env_value(ACCOUNT_KEYS[m])
+            if datetime.now(BERLIN) >= deadline:
+                failed.append(f"{m} {k}: after cut-off")
+            elif not key:
+                failed.append(f"{m} {k}: no API key {ACCOUNT_KEYS[m]}")
+            elif (err := submit_one(a.cutoff, m, k, p, out, base, key, log, info)):
+                failed.append(f"{m} {k}: {err}")
+    srcs = sorted(set(used.values()))
+    if used:
+        log.flags.append(f"R0: {reason}; {'submitted' if a.submit else 'would submit'} the payloads of "
+                         f"{', '.join(srcs)} ({', '.join(sorted(used))})")
+    log.step("R0 fallback", reason=reason, used=used, failed=failed)
+    return failed
 
 
 def main(argv=None) -> None:
@@ -463,6 +636,9 @@ def main(argv=None) -> None:
                          "still missing; without it a run with missing EXAA waits for the retry (decision 07.12.2026)")
     ap.add_argument("--models", default="ensemble,sqra,nn",
                     help="models to submit, each to its own account (ACCOUNT_KEYS)")
+    ap.add_argument("--fallback-only", action="store_true",
+                    help="rule R0 only: submit the latest predecessor payloads for every model/kind not yet submitted "
+                         "(no fetch, no models; phase 1 D-1_10 track and the VM lock-timeout bypass)")
     ap.add_argument("--check-done", action="store_true",
                     help="exit 0 if all requested submissions for this target exist (retry skips), else 1")
     a = ap.parse_args(argv)
@@ -476,10 +652,68 @@ def main(argv=None) -> None:
         missing = submissions_missing(out, a.models)
         print(f"{a.cutoff} target {target.date()}: " + (f"missing {missing}" if missing else "all submitted"))
         raise SystemExit(1 if missing else 0)
+    if a.cutoff in sch.FALLBACK_ONLY and not (a.prefit or a.lear_days or a.backfill_only):
+        a.fallback_only = True  # phase 1 (09.12.2026): no live model of its own yet, only rule R0
     out.mkdir(parents=True, exist_ok=True)
     log = Log()
     log.step("start", cutoff=a.cutoff, run_date=str(run.date()), target=str(target.date()), jobs=a.jobs)
 
+    if a.fallback_only:
+        failed = fallback_submit(a, run, target, out, log, "fallback-only run" if a.cutoff not in sch.FALLBACK_ONLY
+                                 else f"{a.cutoff} has no live model yet (phase 1)")
+        write_run_log(out, log)
+        raise SystemExit(1 if failed else 0)
+    # night-model rule (09.12.2026): end of the time for refits; a replay of an earlier day has no time limit
+    replay = a.run_date is not None and run.date() != now.date()
+    budget_end = None if (replay or a.cutoff not in sch.DAY) else sch.fit_budget_end(a.cutoff, run, now, a.final_attempt)
+    chained = bool(sch.chain(a.cutoff)) and not (a.prefit or a.lear_days or a.backfill_only)
+    try:
+        failed = forecast(a, run, target, out, lead, log, budget_end)
+    except NeedFallback as exc:
+        log.step("input missing", reason=str(exc))
+        if not chained:
+            write_run_log(out, log)
+            raise SystemExit(f"{exc}; no fallback; stop.") from None
+        if a.submit and not last_chance(a.final_attempt, datetime.now(BERLIN), run, a.cutoff):
+            # as the EXAA rule of 07.12.2026: the main run submits nothing, the retry submits with or without the input
+            log.flags.append(f"{exc}: nothing submitted, waiting for the retry")
+            log.step("R0 wait", final_attempt=False)
+            write_run_log(out, log)
+            print("FLAGS:", log.flags)
+            return
+        failed = fallback_submit(a, run, target, out, log, str(exc))
+    except Exception as exc:  # noqa: BLE001
+        if not (chained and a.submit and last_chance(a.final_attempt, datetime.now(BERLIN), run, a.cutoff)):
+            raise
+        log.flags.append(f"run error: {type(exc).__name__}: {str(exc)[:300]}")
+        log.step("run error", error=str(exc)[:300])
+        failed = fallback_submit(a, run, target, out, log, f"run error {type(exc).__name__}")
+    else:
+        if failed is None:  # --prefit / --lear-days / --backfill-only wrote their own log
+            return
+        if chained and a.submit and last_chance(a.final_attempt, datetime.now(BERLIN), run, a.cutoff) and \
+                submissions_missing(out, a.models):
+            missing = submissions_missing(out, a.models)
+            failed = [x for x in failed if any(x.startswith(mk + ":") for mk in missing)]
+            r0 = fallback_submit(a, run, target, out, log, f"not submitted by this run: {', '.join(missing)}")
+            failed = [x for x in failed if any(x.startswith(mk + ":") for mk in submissions_missing(out, a.models))]
+            failed += [x for x in r0 if x not in failed]
+    if failed:
+        log.flags += [f"submission failed: {x}" for x in failed if f"submission failed: {x}" not in log.flags]
+    write_run_log(out, log)
+    print("FLAGS:", log.flags or "none")
+    if failed:
+        raise SystemExit(1)
+
+
+def write_run_log(out: Path, log: Log) -> None:
+    (out / "run_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1, default=str))
+
+
+def forecast(a, run: pd.Timestamp, target: pd.Timestamp, out: Path, lead: int, log: Log,
+             budget_end: datetime | None) -> list[str] | None:
+    """The forecast part of a run (fetch, features, LEAR/SQRA, NN, payloads, submission). Returns the failed
+    submissions (None for --prefit/--lear-days/--backfill-only); raises NeedFallback (D-1) if an input is missing."""
     d1 = icon_d1.is_d1(a.cutoff)
     wl = a.cutoff in icon_d1.WEEK_LOAD  # LEAR week-load columns (D-1_08/09), as in the backtest
     if not a.skip_fetch:
@@ -493,6 +727,9 @@ def main(argv=None) -> None:
         icon_d1.write_cache(a.cutoff, frame, live=False)
         frame_live = icon_d1.build(a.cutoff, "live", log=lambda *_: None)
         frame_live = fill_previous_day(frame_live, frame, target, log)
+        if not (a.prefit or a.lear_days or a.backfill_only):
+            fill_from_previous_day(a.cutoff, [frame, frame_live], target, log)  # rule R2
+            icon_d1.write_cache(a.cutoff, frame, live=False)
         icon_d1.write_cache(a.cutoff, frame_live, live=True)
         if not (a.prefit or a.lear_days or a.backfill_only):
             check_inputs_d1(run, a.cutoff, frame_live, target, log)
@@ -506,7 +743,11 @@ def main(argv=None) -> None:
     exaa_cols = [c for c in frame.columns if c.startswith("exaa_lag")]
     exaa_fallback = False
     if exaa_cols and not (a.prefit or a.lear_days or a.backfill_only):
-        tgt = frame.loc[pd.DatetimeIndex(frame.index.get_level_values(0)) == target, exaa_cols]
+        src = frame_live if d1 else frame
+        tgt = src.loc[pd.DatetimeIndex(src.index.get_level_values(0)) == target, exaa_cols]
+        if d1 and (tgt.empty or not np.isfinite(tgt.to_numpy(float)).all()):
+            log.step("EXAA check", target_complete=False)
+            raise NeedFallback(f"EXAA of {target.date()} missing")  # D-1_12 (09.12.2026): R0 instead of NN only
         if tgt.empty or not np.isfinite(tgt.to_numpy(float)).all():
             exaa_fallback = True
             frame = frame.drop(columns=exaa_cols)
@@ -550,7 +791,7 @@ def main(argv=None) -> None:
 
     selected = [x.strip() for x in a.models.split(",") if x.strip()]
     tz_target = target.tz_localize(cb.TZ)
-    if exaa_fallback and a.submit and not last_chance(a.final_attempt, datetime.now(BERLIN), run):
+    if exaa_fallback and a.submit and not last_chance(a.final_attempt, datetime.now(BERLIN), run, a.cutoff):
         # decision Teja 07.12.2026: do not submit the NN without EXAA from the main run; the retry (11:15) submits
         # all models with EXAA, or the NN fallback if EXAA is still missing (07.12.: EXAA complete only at 11:16)
         log.flags.append("EXAA missing at the main run: nothing submitted, waiting for the retry")
@@ -565,9 +806,12 @@ def main(argv=None) -> None:
         X, Y = cb.daily_matrix(a.cutoff, wl, keep_days=[target])
         X_live = cb.daily_matrix(a.cutoff, wl, keep_days=[target], live=True)[0] if d1 else None
         X_te = X if X_live is None else X_live
-        if tz_target not in X_te.index:
-            raise SystemExit(f"Target {target.date()} has incomplete features (price lags or weather); stop.")
-        if not np.isfinite(X_te.loc[tz_target].to_numpy(float)).all():
+        if tz_target not in X_te.index or not np.isfinite(X_te.loc[tz_target].to_numpy(float)).all():
+            if d1:
+                raise NeedFallback(f"target {target.date()} has incomplete inputs: "
+                                   f"{', '.join(missing_inputs(frame_live, target))}")
+            if tz_target not in X_te.index:
+                raise SystemExit(f"Target {target.date()} has incomplete features (price lags or weather); stop.")
             raise SystemExit("Target feature row contains NaN; stop.")
 
     # LEAR/SQRA is only needed for the sqra and ensemble accounts; NN-only runs skip it (minutes vs. ~1 h).
@@ -595,7 +839,7 @@ def main(argv=None) -> None:
             (out / "run_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1))
             return
 
-        fc = lear_target(a.cutoff, X, Y, tz_target, lead, a.jobs, log, X_live)
+        fc = lear_target(a.cutoff, X, Y, tz_target, lead, a.jobs, log, X_live, budget_end)
         append_live(a.cutoff, fc)
         log.step("LEAR target", windows=sorted(fc), sklearn_convergence_warnings=LEAR_WARNINGS["n"])
 
@@ -621,7 +865,7 @@ def main(argv=None) -> None:
     forecasts = {"sqra": q} if q is not None else {}
     points = dict(forecasts)  # point payload reads column q0.500
     try:
-        pn, info = nn_target(a.cutoff, frame, target, lead, "point", log, frame_live)
+        pn, info = nn_target(a.cutoff, frame, target, lead, "point", log, frame_live, budget_end)
         pn = pn.loc[[target]]
         pn.to_csv(out / "nn_point_forecast.csv")
         points["nn"] = pn.rename(columns={"y_pred": "q0.500"})
@@ -630,7 +874,7 @@ def main(argv=None) -> None:
         log.flags.append(f"NN point: {type(exc).__name__}: {exc}")
         log.step("NN point failed", error=str(exc)[:300])
     try:
-        qn, info = nn_target(a.cutoff, frame, target, lead, "quantile", log, frame_live)
+        qn, info = nn_target(a.cutoff, frame, target, lead, "quantile", log, frame_live, budget_end)
         qn = qn.loc[[target]]
         qn.to_csv(out / "nn_forecast.csv")
         forecasts["nn"] = qn
@@ -670,6 +914,8 @@ def main(argv=None) -> None:
             if missing:
                 log.flags.append(f"model {m}: no {'/'.join(sorted(missing))} payload")
             for k, p in pm.items():
+                if not (out / f"submitted_{m}_{k}.json").exists():  # own payload replaces a test-run R0 copy
+                    (out / f"fallback_{m}_{k}.json").unlink(missing_ok=True)
                 ea.atomic_write_json(payload_path(out, m, k), p)
             payloads[m] = pm
         log.step("payloads", deadline_point=str(targets.point.deadline),
@@ -703,22 +949,13 @@ def main(argv=None) -> None:
                 if p is None or not key:
                     failed.append(f"{m} {k}: {'no payload' if p is None else 'no API key ' + ACCOUNT_KEYS[m]}")
                     continue
-                rec = ea.submission_record_path(LIVE, f"{a.cutoff}_{m}", str(p["challenge_id"]), datetime.now(BERLIN))
-                try:
-                    resp = ea.submit_with_record(api_base=base, api_key=key, payload=p, record_path=rec)
-                    ea.atomic_write_json(marker, {"submitted_at": datetime.now(BERLIN).isoformat(),
-                                                  "challenge_id": p["challenge_id"], "response": resp,
-                                                  "payload_hash": ea.payload_hash(p), "payload": p})
-                    log.step(f"submitted {m} {k}", response=str(resp)[:200])
-                except Exception as exc:  # noqa: BLE001  (one account failing must not stop the others)
-                    failed.append(f"{m} {k}: {type(exc).__name__}: {str(exc)[:200]}")
+                err = submit_one(a.cutoff, m, k, p, out, base, key, log)
+                if err:
+                    failed.append(f"{m} {k}: {err}")
         log.flags += [f"submission failed: {x}" for x in failed]
     else:
         log.step("no submission (use --submit)")
-    (out / "run_log.json").write_text(json.dumps({"steps": log.steps, "flags": log.flags}, indent=1, default=str))
-    print("FLAGS:", log.flags or "none")
-    if failed:
-        raise SystemExit(1)
+    return failed
 
 
 if __name__ == "__main__":

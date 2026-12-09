@@ -86,3 +86,23 @@ def test_explicit_target(tmp_path, monkeypatch):
     write_log(tmp_path, "D-2", "2026-12-08", "run_log.json", forecast_steps())
     _, _, info = notify.summary(args(cutoff="D-2", target="2026-12-08"), NOW.replace(day=9))
     assert info["ok"] and notify.push_message(info, "t")["title"] == "D-2 Abgabe fertig · Zieltag 08.12."
+
+
+def test_fallback_run_is_pushed_as_rueckfall(tmp_path, monkeypatch):
+    monkeypatch.setattr(notify, "LIVE", tmp_path)
+    flags = ["R0: EXAA of 2026-12-10 missing; submitted the payloads of D-1_11 (ensemble point, nn point)"]
+    write_log(tmp_path, "D-1_12", "2026-12-10", "run_log.json", forecast_steps(), flags)
+    subject, body, info = notify.summary(args(cutoff="D-1_12", waited=120), NOW.replace(day=9))
+    msg = notify.push_message(info, "t")
+    assert subject.startswith("[DayAhead D-1_12] RÜCKFALL") and "Rückfall: R0: EXAA" in body
+    assert "Wartezeit auf die globale Sperre: 120 s" in body
+    assert msg["title"] == "D-1_12 Abgabe mit Rückfall · Zieltag 10.12." and msg["priority"] == 4
+    assert msg["message"].startswith("6/6 eingereicht · R0: EXAA") and msg["message"].endswith("Sperre 2 min")
+
+
+def test_lock_note_is_a_problem(tmp_path, monkeypatch):
+    monkeypatch.setattr(notify, "LIVE", tmp_path)
+    _, body, info = notify.summary(args(cutoff="D-1_11", exit_code=3, note="Sperre belegt bis 10:44; Lauf übersprungen"),
+                                   NOW.replace(day=9))
+    assert "HINWEIS: Sperre belegt" in body and not info["ok"]
+    assert "PROBLEM" in notify.push_message(info, "t")["title"]
