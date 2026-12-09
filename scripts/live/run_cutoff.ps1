@@ -270,7 +270,8 @@ $RunCode = $LASTEXITCODE
 Write-Host "live_cutoff exit code $RunCode"
 
 if ($Fallback) { git checkout HEAD -- pipeline scripts }   # back to the pulled code
-if ($RunCode -eq 0 -and $script:Healthy) { git tag -f live-ok HEAD | Out-Null }
+# the tag is shared by all worktrees of the repository: a -NoGit probe in a worktree must never move it (09.12.2026)
+if ($RunCode -eq 0 -and $script:Healthy -and -not $NoGit) { git tag -f live-ok HEAD | Out-Null }
 
 # 4. publish outputs
 Stop-Transcript | Out-Null
