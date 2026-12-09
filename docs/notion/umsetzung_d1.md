@@ -563,6 +563,13 @@ wird in der Arbeit so berichtet. Das heutige D-1_10 (09 + Last) bleibt nur als b
   - GitHub Pages: Build und Deploy in getrennten Jobs plus zweiter Deploy-Versuch nach 30 s. Grund: 7 von 47
     Deploys (06.–09.12.) scheiterten mit „No artifacts named github-pages“, die Abfrage kam 0,3–0,5 s nach dem Upload.
     Ein Neustart eines solchen Laufs scheitert ebenfalls („Multiple artifacts“), daher Aufteilung statt Rerun.
+  - Aktualität (10.12.2026): Die offene App fragt alle 2 min und beim Zurückkehren `version.json` ab (nur die
+    Build-Zeit, von `build_data.py` geschrieben) und lädt neu, sobald ein neuerer Build online ist (höchstens ein Reload
+    je 2 min). Vorher lud sie nur beim Zurückkehren nach mehr als 5 min. Kopfzeile: „Stand HH:MM · vor X min“, dazu
+    „veraltet: <Cut-off> HH:MM fehlt“, wenn ein geplanter Lauf laut `schedule.py` seit 60 min (Training) bzw. 20 min
+    (Abgabe) online sein sollte, der Build aber älter ist (längste Läufe 08./09.12.: Training 49 min, Abgabe 9 min).
+    Wiederholungen und R0-Läufe zählen nicht: sie pushen nicht, wenn nichts fehlt, R0 nie (bleibt ohne git, Teja 10.12.).
+    R0-Abgaben erscheinen daher erst mit dem nächsten regulären Lauf (D-1_10 09:53 etwa mit D-1_11 gegen 10:40).
 
 ### 7.6 Absicherungen aus der Code-Prüfung (09.12.2026)
 

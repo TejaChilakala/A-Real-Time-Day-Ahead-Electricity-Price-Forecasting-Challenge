@@ -35,7 +35,7 @@ jobs:
       - name: Collect site
         run: |
           mkdir -p _site
-          cp webapp/index.html webapp/data.js webapp/manifest.webmanifest webapp/icon-*.png _site/
+          cp webapp/index.html webapp/data.js webapp/version.json webapp/manifest.webmanifest webapp/icon-*.png _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

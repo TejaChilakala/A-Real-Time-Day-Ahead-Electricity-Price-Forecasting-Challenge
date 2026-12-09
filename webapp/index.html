@@ -94,7 +94,8 @@ html,body{height:100%;overflow:hidden}
 main{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:12px}
 header{flex:none;position:relative;z-index:5;background:var(--hd-bg,color-mix(in srgb,var(--bg) 92%,transparent));color:var(--hd-ink,inherit);backdrop-filter:blur(10px);
 padding:calc(env(safe-area-inset-top) + 10px) var(--pad) 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
-header b{font:800 17px var(--font-d)}header small{color:var(--hd-mute,var(--mute));font-size:13px;white-space:nowrap;margin-left:auto}
+header b{font:800 17px var(--font-d)}header small{color:var(--hd-mute,var(--mute));font-size:13px;white-space:nowrap;margin-left:auto;margin-right:6px;text-align:right;line-height:1.3}
+header small .late{display:table;margin:2px 0 0 auto;padding:0 6px;border-radius:4px;background:var(--warn);color:#fff;font-weight:600}
 .icon{width:44px;height:44px;display:grid;place-items:center;border-radius:12px}
 svg.i{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 section{padding:18px var(--pad) 4px}
@@ -325,7 +326,7 @@ function dash(){
    lines:['ensemble','sqra','nn'].filter(m=>P[m+'_point']).map(m=>({n:MOD[m][0]+' Punkt',c:MOD[m][1],v:P[m+'_point'].values,w:m==='ensemble'?2.4:1.5}))},
    i?document.createElement('div'):$('#mini-k'),null);
   box.onclick=()=>{fcP='day';fcPick.day=x.t;fcC=x.c;fcAuto=false;fcView();go('fc');};});
- $('#stamp').textContent='Stand '+dm(D.generated?.slice(0,10))+' '+(D.generated?.slice(11,16)||'');
+ freshness();
  $('#src').textContent=`Daten aus results/live (VM-Logs und eingereichte Payloads), ${runs.length} Läufe der letzten Tage. Wird nach jedem VM-Lauf automatisch neu gebaut (GitHub Action).`;
 }
 
@@ -598,7 +599,38 @@ document.addEventListener('click',e=>{
  const r=e.target.closest('[data-run]');if(r&&r.dataset.run&&!e.target.closest('.sheet'))openRun(r.dataset.run);
  if(e.target.id==='closeSheet'||e.target.id==='sheet')$('#sheet').classList.remove('on');});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#sheet').classList.remove('on');});
-const opened=Date.now();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-opened>5*60e3)location.reload();});
+// ---- freshness: reload on a newer build, flag a build older than a run that should be live by now
+// Berlin wall clock as a local Date (as for "Nächster Lauf")
+function berlin(d){return new Date(d.toLocaleString('en-US',{timeZone:'Europe/Berlin'}));}
+// minutes from the start of a scheduled run to its push being live (longest runs 08./09.12.: training 49 min,
+// submission 9 min; plus about 1 min for the Pages build). Retries and R0 runs are left out: a retry that finds
+// everything submitted and every R0 run push nothing.
+// (function declarations: dash() calls freshness() during init, before this part of the script has run)
+function liveAfter(kind){return {Training:60,Abgabe:20}[kind];}
+function overdue(){
+ if(!D.generated)return null;const g=berlin(new Date(D.generated)),now=berlin(new Date());let late=null;
+ for(const k of [-1,0])for(const [t,c,kind] of SCHED){const tol=liveAfter(kind);if(!tol)continue;
+  const [h,m]=t.split(':').map(Number),s=new Date(now.getFullYear(),now.getMonth(),now.getDate()+k,h,m);
+  if(s>g&&+s+tol*6e4<+now&&(!late||s>late.s))late={s,t,c,kind};}
+ return late;}
+function freshness(){
+ if(!D.generated)return;const g=berlin(new Date(D.generated)),mins=Math.max(0,Math.round((berlin(new Date())-g)/6e4));
+ const ago=mins<1?'gerade eben':mins<60?`vor ${mins} min`:mins<1440?`vor ${Math.floor(mins/60)}:${String(mins%60).padStart(2,'0')} h`:`vor ${Math.floor(mins/1440)} Tag(en)`;
+ const late=overdue(),el=$('#stamp');
+ const sameDay=g.toDateString()===berlin(new Date()).toDateString();
+ el.innerHTML=`Stand ${sameDay?'':dm(D.generated.slice(0,10))+' '}${D.generated.slice(11,16)} · ${ago}`+(late?`<span class="late">veraltet: ${esc(late.c)} ${late.t} fehlt</span>`:'');
+ el.title=late?`Der letzte Build ist älter als der Lauf ${late.c} ${late.kind} ${late.t}, der seit ${liveAfter(late.kind)} min online sein sollte. Ursache: Lauf noch nicht fertig, Push oder Deploy fehlgeschlagen (Actions prüfen).`:'';}
+// poll the tiny version.json every 2 min while visible and on return to the app; reload when a newer build is live
+async function checkBuild(){
+ if(document.visibilityState!=='visible')return;
+ try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+  const v=await r.json();if(v.generated&&D.generated&&v.generated!==D.generated){
+   // at most one reload per 2 min, in case a stale data.js keeps coming back (no reload loop)
+   let last=0;try{last=+sessionStorage.getItem('reloadAt')||0;}catch{}
+   if(Date.now()-last>120e3){try{sessionStorage.setItem('reloadAt',Date.now());}catch{}location.reload();}}}catch{}
+ freshness();}
+setInterval(checkBuild,120e3);setInterval(freshness,60e3);
+document.addEventListener('visibilitychange',checkBuild);
 }
 </script>
 </body>

@@ -1,5 +1,7 @@
 """Build webapp/data.js for the monitor web app from the VM outputs in results/live.
 
+Also writes webapp/version.json (build time only), which the open app polls to reload when a newer build is live.
+
 Reads the PowerShell transcripts in results/live/vm_logs (one per run: <cutoff>_<date>_<HHMM>[_prefit].log)
 and the forecast CSVs in results/live/<cutoff>/<target>/. Writes one JS file `window.DATA = {...}`.
 Local Windows paths are shortened so no user directory ends up in the page.
@@ -22,6 +24,7 @@ from zoneinfo import ZoneInfo
 REPO = Path(__file__).resolve().parents[1]
 LIVE = REPO / "results" / "live"
 OUT = Path(__file__).resolve().parent / "data.js"
+VERSION = OUT.with_name("version.json")  # build time only; the open app polls it to reload on a newer build
 NAME = re.compile(r"^(D-\d(?:_\d{2}L?)?)_(\d{4}-\d{2}-\d{2})_(\d{4})(_prefit|_prep)?(_r0)?\.log$")  # _prep: -Prepare, _r0: -FallbackOnly
 # flags that mean "handled by a fallback rule"; same list as scripts/live/notify.py FALLBACK_MARKS
 FALLBACK_MARKS = ("R0:", "R2:", "night model used", "fallback to the older run", "waiting for the retry",
@@ -304,6 +307,7 @@ def main() -> None:
             "actuals": actuals, "quantiles": [0.025, 0.25, 0.5, 0.75, 0.975]}
     OUT.write_text("window.DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n",
                    encoding="utf-8")
+    VERSION.write_text(json.dumps({"generated": data["generated"]}) + "\n", encoding="utf-8")
     print(f"wrote {OUT.relative_to(REPO)}: {len(runs)} runs, {len(forecasts)} target days, {len(actuals)} with actuals, "
           f"{OUT.stat().st_size / 1024:.0f} KB")
 

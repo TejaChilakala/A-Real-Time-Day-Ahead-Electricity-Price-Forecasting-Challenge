@@ -53,3 +53,4 @@ Thumbs.db
 
 # Monitor web app: data.js is built by .github/workflows/pages.yml from results/live
 webapp/data.js
+webapp/version.json
