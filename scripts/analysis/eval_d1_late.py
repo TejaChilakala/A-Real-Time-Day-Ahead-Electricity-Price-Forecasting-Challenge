@@ -1,6 +1,10 @@
-"""D-1_10/11/12 backtest (08.12.2026): one new information per step, compared with the previous cut-off.
+"""D-1_10/11/12 backtest: one new information per step, compared with the previous cut-off.
 
-Steps (Hypothesis A ablation): 09 -> 10 day-ahead load of D, 10 -> 11 JAO MaxBex, 11 -> 12 EXAA of D.
+Steps (Hypothesis A ablation), order fixed by Teja on 09.12.2026 before the new D-1_10 was computed:
+09 -> 10 JAO MaxBex, 10 -> 11 day-ahead load of D, 11 -> 12 EXAA of D. Reason for the order: availability
+(MaxBex 09:50-09:52, the day-ahead load is due only by 10:00). The order of 08.12. (09 -> 10 load -> 11 MaxBex, its
+results in reports/d1_backtest/late_cutoffs_order0812.json) was known when the new order was chosen; its steps are
+repeated here as a descriptive reference with D-1_10L (= the D-1_10 of 08.12.), without Holm.
 Weather: 09/10/11/12 all use ICON-D2 06 UTC in winter time; in summer time 09 and 10 use 03 UTC, 11 and 12 06 UTC,
 so 10 -> 11 also changes the weather run before 25.10.2026 -> reported in addition on winter days only.
 
@@ -32,8 +36,9 @@ from pipeline.operational.live_cutoff import ensemble  # noqa: E402
 
 CB, NB = REPO / "results" / "cutoff_backtest", REPO / "results" / "nn_backtest"
 OUT = REPO / "reports" / "d1_backtest" / "late_cutoffs.json"
-CUTOFFS = ["D-1_09", "D-1_10", "D-1_11", "D-1_12"]
-STEPS = [("D-1_09", "D-1_10", "day-ahead load"), ("D-1_10", "D-1_11", "MaxBex"), ("D-1_11", "D-1_12", "EXAA")]
+CUTOFFS = ["D-1_09", "D-1_10", "D-1_11", "D-1_12", "D-1_10L"]
+STEPS = [("D-1_09", "D-1_10", "MaxBex"), ("D-1_10", "D-1_11", "day-ahead load"), ("D-1_11", "D-1_12", "EXAA")]
+REF_STEPS = [("D-1_09", "D-1_10L", "day-ahead load (order of 08.12.)"), ("D-1_10L", "D-1_11", "MaxBex (order of 08.12.)")]
 START, END, WINTER = pd.Timestamp("2026-09-01"), pd.Timestamp("2026-11-30"), pd.Timestamp("2026-10-25")
 
 
@@ -119,7 +124,8 @@ def variant_level_exaa() -> dict:
 def main() -> None:
     res = {"source": "scripts/analysis/eval_d1_late.py",
            "note": "descriptive + pre-specified neighbour tests; in-sample character (E3); live test counts",
-           "steps": {f"{a}->{b}": what for a, b, what in STEPS}}
+           "steps": {f"{a}->{b}": what for a, b, what in STEPS},
+           "reference_steps": {f"{a}->{b}": what for a, b, what in REF_STEPS}}
     m = {c: models(c) for c in CUTOFFS}
     names = sorted({k for v in m.values() for k in v})
     for name in names:
@@ -140,6 +146,8 @@ def main() -> None:
         ps = {k: v["gw_p"] for k, v in block["steps"].items()}
         for k, p in _holm(ps).items():
             block["steps"][k]["gw_p_holm"] = p
+        block["reference_steps"] = {f"{a}->{b}": {"new": what, **_cmp(daily[a], daily[b], kind)}
+                                    for a, b, what in REF_STEPS if a in daily and b in daily}
         if "D-1_10" in daily and "D-1_11" in daily:  # identical weather run only in winter time
             w = daily["D-1_10"].index >= WINTER
             if w.sum() >= 10:

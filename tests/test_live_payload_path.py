@@ -33,7 +33,8 @@ def load(name):
             or (isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") in ("CUTOFF_TIME", "LAST_CHANCE_MIN"))]
     from datetime import datetime
     from zoneinfo import ZoneInfo
-    ns = {"datetime": datetime, "BERLIN": ZoneInfo("Europe/Berlin")}
+    from pipeline.operational import schedule as sch
+    ns = {"datetime": datetime, "BERLIN": ZoneInfo("Europe/Berlin"), "sch": sch}
     exec(compile(ast.Module(body=body, type_ignores=[]), "live_cutoff.py", "exec"), ns)
     return ns[name], ns["BERLIN"], datetime
 

@@ -1,21 +1,23 @@
 # CLAUDE.md
 
-Kontext für Claude Code in diesem Repo. Stand: 02.12.2026.
+Kontext für Claude Code in diesem Repo. Stand: 08.12.2026 (Doku-Ablage; Inhalte der Abschnitte mit eigenem Datum).
 
 Wissenschaftliche Entscheidungen fallen im claude.ai-Projekt "Seminar Day Ahead Forecasting" (Folien, Paper,
-`claude/Projektstand.md`) oder hier in Claude Code und werden in **Notion** dokumentiert. Notion ist der gemeinsame
-Stand für Chat und Code; vor einer Aufgabe die passende Seite lesen, neue Entscheidungen dort eintragen.
+`claude/Projektstand.md`) oder hier in Claude Code. **Dokumentiert wird ab 08.12.2026 nur noch im Repo unter
+`docs/notion/`** (Notion wird nicht mehr gepflegt; der Ordner ist ein Export der Notion-Seiten vom 08.12. und
+behält deshalb den Namen). `docs/notion/` ist der gemeinsame Stand für Chat und Code: vor einer Aufgabe die passende
+Datei lesen, neue Entscheidungen und Ergebnisse dort eintragen.
 Diese Datei ist die Kurzfassung für die Code-Arbeit. Designentscheidungen (Hypothesen, Modelle, Merkmale,
 Fairness-Regeln) nie stillschweigend ändern, sondern vorher mit Teja klären.
 
-**Ohne Notion-Zugang (ab 08.12., neuer Rechner/Account):** Export aller Seiten unter `docs/notion/` (Index `docs/notion/README.md`, Papers unter `docs/notion/papers/`). Dann gilt `docs/notion/` als gemeinsamer Stand: vor einer Aufgabe die passende Datei lesen, Entscheidungen und Ergebnisse dort thematisch eintragen (im selben Commit wie der Code), Abbildungen unter `reports/` verlinken. Teja überträgt bei Bedarf zurück nach Notion.
-
-Notion (Seminar Energiewirtschaft):
-- Input-Variablen je Cut-off (Übersicht): https://app.notion.com/p/42579174e0aa813bb310dce874c5b759
-- Datenquellen (Inhalte, Pakete, Taktung, Vorlauf): https://app.notion.com/p/42579174e0aa81f2a3e1e351abfabbf6
-- Regionen (Land-Cluster und Offshore): https://app.notion.com/p/42879174e0aa8182ba61f4e8fcc7f001
-- Umsetzung D-3/D-2: Übersicht: https://app.notion.com/p/42a79174e0aa81d1b4a3f6d13ae8a0d0
-- Notizen (Entscheidungen, u. a. MLP/LSTM 02.12.): https://app.notion.com/p/42879174e0aa80a5beeeecdfdbba15a4
+Doku (`docs/notion/`, Index `docs/notion/README.md`):
+- `input_variablen_je_cutoff.md`: Input-Variablen je Cut-off (Übersicht)
+- `datenquellen.md`: Datenquellen (Inhalte, Pakete, Taktung, Vorlauf)
+- `regionen.md`: Regionen (Land-Cluster und Offshore)
+- `umsetzung_d3_d2.md`: Umsetzung D-3/D-2 (Übersicht)
+- `umsetzung_d1.md`: Umsetzung D-1 (Cut-offs 07 bis 12 Uhr)
+- `notizen.md`: Notizen (Entscheidungen, u. a. MLP/LSTM 02.12., D-1 06./07.12.)
+- `papers/`: Paper-Zusammenfassungen (10)
 
 ## Rahmen
 
@@ -34,12 +36,12 @@ Notion (Seminar Energiewirtschaft):
 - **Begründungsstil:** statistisch, logisch, wissenschaftlich. Jede Aussage mit Kennzahl, Test, Stichprobe (n) und
   Quelle bzw. Skript belegen; Annahmen und Einschränkungen explizit nennen. Keine schwammigen Formulierungen
   ("eher", "wahrscheinlich hilfreich") ohne Quantifizierung. Teja versteht Fachbegriffe, nicht vereinfachen.
-- **Notion-Doku:** Jede Entscheidung und Umsetzung sofort in Notion "Umsetzung D-3/D-2: Übersicht" einarbeiten.
+- **Doku im Repo:** Jede Entscheidung und Umsetzung sofort in die passende Datei unter `docs/notion/` einarbeiten
+  (D-3/D-2: `umsetzung_d3_d2.md`, D-1: `umsetzung_d1.md`), im selben Commit wie der Code, den sie beschreibt.
   Keine chronologische Liste, sondern thematische Übersicht (Stand, Merkmale, Befunde, Entscheidungen mit Begründung,
   Limitationen, offene Punkte, Referenzen) mit Abbildungen und Tabellen; bei Bedarf umstrukturieren. Dient Teja als
-  Grundlage für die Seminararbeit. Zahlen in Notion nur aus Skripten im Repo (reproduzierbar).
-- Abbildungen für Notion: als SVG über das Notion-Tool hochladen (direkter API-Upload ist hier blockiert);
-  PNG/SVG-Originale und Kennzahlen unter `reports/`.
+  Grundlage für die Seminararbeit. Zahlen in der Doku nur aus Skripten im Repo (reproduzierbar).
+- Abbildungen: PNG/SVG unter `reports/` ablegen und in der Doku per Pfad verlinken (kein Upload); Kennzahlen als JSON daneben.
 - Seit 02.12.: D-3 und D-2 werden hier in Claude Code komplett gebaut (Merkmale, LEAR/SQRA, NN, Live-Ablauf),
   Schritt für Schritt. Arbeitsbranch `data_processing`.
 - Erst den Plan erklären, dann nach Tejas OK ausführen. Teja schreibt keinen Code selbst, prüft aber und muss alles
@@ -56,7 +58,7 @@ Notion (Seminar Energiewirtschaft):
 - `.env` nie lesen, ausgeben, kopieren oder committen. Keys nur über Umgebungsvariablen (`ENTSOE_API_KEY`,
   `ENERGY_ARENA_API_KEY`). `.env.example` bleibt Vorlage ohne echte Werte.
 - Beim Testen immer `--no-submit`. Echte Einreichungen bei der Energy Arena nur nach ausdrücklichem OK von Teja.
-- Folien und Paper-Originale nicht ins Repo (Urheberrecht); Zusammenfassungen in Notion.
+- Folien und Paper-Originale nicht ins Repo (Urheberrecht); Zusammenfassungen unter `docs/notion/papers/`.
 
 ## Forschungsfrage und Hypothesen
 
@@ -75,7 +77,7 @@ and does a nonlinear neural network exploit this information differently from th
 - B: Beim EXAA-Schritt (11 -> 12 Uhr) verbessert sich LEAR stärker als das NN. Test: pro Tag
   (Verbesserung LEAR) minus (Verbesserung NN), Mittelwert > 0. B setzt nicht voraus, dass das NN insgesamt besser ist.
 
-## Cut-offs und Informationsstand (Stand 02.12., Details und Begründungen in Notion "Input-Variablen je Cut-off")
+## Cut-offs und Informationsstand (Stand 02.12., Details und Begründungen in `docs/notion/input_variablen_je_cutoff.md`)
 
 | Cut-off | Preis-Lags | Wetter | Last (ENTSO-E) | MaxBex (JAO) | EXAA |
 |---|---|---|---|---|---|
@@ -83,9 +85,13 @@ and does a nonlinear neural network exploit this information differently from th
 | D-2 12:00 | d-2, d-3, d-7 | IFS 00 UTC D-2 (+ IFS-ENS) | Wochenlast | nein | EXAA von D-1 als Lag (entschieden 03.12.) |
 | D-1 07:00 / 08:00 | d-1, d-2, d-7 | ICON-D2 03 UTC (EPS 00 UTC) | Wochenlast | nein | nein |
 | D-1 09:00 | d-1, d-2, d-7 | ICON-D2 06 UTC (EPS 03 UTC); Sommer 03 UTC | Wochenlast | nein | nein |
-| D-1 10:00 | d-1, d-2, d-7 | ICON-D2 06 UTC | Folgetag DE-LU, FR, NL, AT (falls vorhanden) | ja, mit Rückfall | nein |
-| D-1 11:00 | d-1, d-2, d-7 | ICON-D2 06 UTC | Folgetag | ja | nein |
-| D-1 12:00 | d-1, d-2, d-7 | ICON-D2 09 UTC Winter / 06 UTC Sommer | Folgetag | ja | ja (10:15-Auktion) |
+| D-1 10:00 | d-1, d-2, d-7 | ICON-D2 06 UTC (Sommer 03 UTC) | Wochenlast | ja (ab Phase 2; bis dahin R0 auf 09) | nein |
+| D-1 11:00 | d-1, d-2, d-7 | ICON-D2 06 UTC | Folgetag DE-LU, FR, NL, AT | ja | nein |
+| D-1 12:00 | d-1, d-2, d-7 | ICON-D2 06 UTC (kein 09 UTC, sauberer EXAA-Schritt) | Folgetag | ja | ja (10:15-Auktion) |
+
+- Stand 09.12. (Teja): Tausch 10 ↔ 11 (10 = MaxBex, 11 = Day-Ahead-Last) beschlossen, Umsetzung Phase 2; der Code hat
+  bis dahin D-1_10 = 09 + Last, D-1_11 = 09 + Last + MaxBex (= künftiges 11). Rückfälle, Zeitplan und globale Sperre:
+  `docs/notion/umsetzung_d1.md` Abschnitt 7, Zeiten zentral in `pipeline/operational/schedule.py`.
 
 - EXAA-Lag bei D-2 (entschieden 03.12., Teja): die EXAA-Auktion am Tag D-2 um 10:15 betrifft den Liefertag D-1 und liegt
   zum Cut-off D-2 12:00 vor (laut Teja liefert ENTSO-E rechtzeitig; nicht gemessen). Merkmal: EXAA-Preis D-1 je MTU + Tagesmittel.
@@ -102,7 +108,7 @@ and does a nonlinear neural network exploit this information differently from th
 Merkmale D-3/D-2 aus IFS (entschieden 02.12.): Wind 100 m (c5 + Offshore), Strahlung (c5), Temperatur (bevölkerungsgewichtet),
 IFS-ENS-Streuung als 3 Aggregate (Wind Land c1, Wind Offshore leistungsgewichtet, Strahlung relativ = Std/Mittel).
 Strahlung über Klarheitsindex auf 15 min. Rückfall live: gleicher IFS-Lauf von anderer Quelle (Google -> AWS -> ECMWF),
-sonst Modell ohne Wetter. Merkmale als Parquet-Cache in data/features/ (nicht im Git, aus Code + data/training/ reproduzierbar). Gestrichen: Schnee (16) und Böen (16d); Begründung in Notion "Umsetzung D-3/D-2".
+sonst Modell ohne Wetter. Merkmale als Parquet-Cache in data/features/ (nicht im Git, aus Code + data/training/ reproduzierbar). Gestrichen: Schnee (16) und Böen (16d); Begründung in `docs/notion/umsetzung_d3_d2.md` (Abschnitt 4).
 Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtung: Preisniveau Nov 2026 = 2,3 x Nov 2025.
 
 ## Trainingsdaten (`data/training/`, Übersicht und Lücken in `data/training/README.md`)
@@ -196,7 +202,7 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   (`experiment_manifest.py`, `runner.py`); das dauerte > 25 min je Prognosetag (1 Kern) statt ca. 7,5 min. Gleiches
   LASSO-Ziel, nur anderer CV-Pfad. Abweichung mit Laufzeitbegründung berichten. An LEAR sonst nichts ändern, optimiert wird das NN.
 
-## Gas (Variable 18, Nachtlauf 04.12., Details Notion "Umsetzung D-3/D-2" Abschnitt 8)
+## Gas (Variable 18, Nachtlauf 04.12., Details `docs/notion/umsetzung_d3_d2.md` Abschnitt 8)
 
 - Gastag = Run-Tag − 1 (Variante ii; endet 06:00, 6 h vor Cut-off). Vorläufig vs. final noch nicht prüfbar
   (API liefert nur den laufenden Gastag); Logger sammelt, später ggf. Umstellung auf (i).
@@ -227,7 +233,11 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 
 - VM `iip-vcomp125` (Windows, Python 3.13, Repo `C:\Users\ukgmb\Documents\dayahead`), geteilt: höchstens 2 Kerne (`run_cutoff.ps1 -Jobs 2`).
   VM pullt `main` vor jedem Lauf und pusht nur `results/live` und `data/training` nach `main`. Claude pusht auf `main` nur nach Ansage an Teja.
-- Zeitplan (Teja 04.12., `scripts/live/register_tasks.ps1`): 02:00 Nachttraining (`--prefit`: LEAR 3 Fenster + Punkt-/Quantil-NN,
+- Zeitplan ab 09.12. (Teja) für alle Cut-offs: `pipeline/operational/schedule.py` (Nacht D-3 02:00, D-2 02:30, D-1-Kette
+  03:00; D-1_07 06:00/06:15, 08 07:05/07:20, 09 08:15/08:30, 10 09:53/09:58 (Phase 1 nur R0), 11 10:30/10:45, dann
+  D-1_12 11:00, D-2 11:10, D-3 11:20 und Wiederholungen 11:30/11:40/11:50), registriert mit `register_tasks.ps1 [-Submit]` (Standard `-Cutoff all`).
+  Globale Sperre für alle Läufe (ersetzt die Sperrdatei je Cut-off), Mail/Push nach jedem Lauf mit Rückfall-Grund.
+- Zeitplan bis 08.12. (Teja 04.12., `scripts/live/register_tasks.ps1`): 02:00 Nachttraining (`--prefit`: LEAR 3 Fenster + Punkt-/Quantil-NN,
   Modelle in `data/models/`, nicht im Git), 11:30 Prognose + Einreichung, 11:45 Wiederholung. Prognose nutzt ein Modell nur bei
   unverändertem Fingerprint der Trainingszeilen, sonst Training am Cut-off (Flag). Identität geprüft (`tests/test_prefit.py`, max. Diff 0,0).
 - VM-Uhr läuft in Pacific Time; `register_tasks.ps1` rechnet Berlin -> lokal um (nach Zeitumstellung in nur einer Zone neu
@@ -256,12 +266,12 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 - LEAR-Backtest D-2 nur für die SQRA-Kalibrierung (07.10.–03.12., `results/cutoff_backtest/D-2/v2`), kein LEAR-Test
   über 01.09.–30.11. -> Ablation mit/ohne EXAA nur für das NN (2 Vergleiche, GW + Holm).
 - Rückfall live: EXAA(D-1) fehlt -> nur NN ohne EXAA, keine SQRA/Ensemble-Einreichung, Flag im Log.
-  Neu (Teja 07.12.): fehlt EXAA im Hauptlauf 11:00, reicht er nichts ein; erst die Wiederholung 11:15
-  (`-Retry` -> `--final-attempt`) reicht alles mit EXAA oder den NN-Rückfall ein (Notion 10.3n). Ein späterer Lauf
+  Neu (Teja 07.12.): fehlt EXAA im Hauptlauf 11:00, reicht er nichts ein; erst die Wiederholung (seit 09.12. 11:40, `schedule.py`)
+  (`-Retry` -> `--final-attempt`) reicht alles mit EXAA oder den NN-Rückfall ein (`umsetzung_d3_d2.md` 10.3n). Ein späterer Lauf
   überschreibt nie ein eingereichtes Payload (`payload_*.unsent.json`), Marker speichern das Payload.
   09.12. (D-2): NN-Account ohne EXAA, Ensemble mit EXAA-NN -> in der Live-Auswertung kennzeichnen.
   Abrufzeit und Vollständigkeit von EXAA werden je Lauf protokolliert (ENTSO-E-Verfügbarkeit bisher ungemessen).
-- Live ab ca. 10.12. auf der VM, direkt nach D-3 im selben Task (noch nicht umgesetzt; Sperrdatei ist je Cut-off).
+- Live ab ca. 10.12. auf der VM, direkt nach D-3 im selben Task (seit 09.12. globale Sperre für alle Läufe, Zeiten in `schedule.py`).
 - NN-Varianten D-2 (04.12., Liste und Regel vorab committet `ed4dee5`, Läufe Mac, `scripts/analysis/nn_d2_variants.py`
   -> `reports/nn_tuning/D-2_variants.json`): V0 Basis, V1 ohne EXAA, V2 `level="exaa"`, V3 EXAA nur je MTU;
   Regel wie Gas (Tuning 05.06.–31.08., n = 88 / Herbst 01.09.–30.11., n = 91, gesehen).
@@ -290,7 +300,7 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 - Runde 4 D-2 (05.12., Liste/Regel vorab `771df67`, `scripts/analysis/nn_d2_round4.py` -> `reports/nn_tuning/D-2_round4.json`):
   4 Pakete gegen die Schwächen (`reports/d2_live_nn/`): Spitzengewicht, Abendwind/Tagesmaxima, Punkt-Nachkalibrierung
   (Amplitude, Niveau, Werktags-Anker), CQR je Stundenblock. Regel Tuning >= +2 %, November und Sommer >= −2 %, Quantil cov95 >= 0,90:
-  keine Variante zulässig -> beide D-2-NNs unverändert; Optionen im Code, Standard aus (Notion 10.3l).
+  keine Variante zulässig -> beide D-2-NNs unverändert; Optionen im Code, Standard aus (`umsetzung_d3_d2.md` 10.3l).
 - Wochenlast-Logger (05.12., `scripts/data/log_week_load.py`, VM alle 30 min über `scripts/live/register_logger.ps1`):
   misst Erstveröffentlichung und Revisionen der Wochenlast (VO 543/2013 Art. 6.1.c: freitags, Revision bei wesentlicher Änderung).
   Erst nach >= 1 Woche Log entscheiden, ob die Wochenlast in die Modelle darf.
@@ -344,8 +354,12 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   `live_cutoff --cutoff D-1_07|08|09`: Abruf SDAC, Gas, DWD (Lauf R und R-1), Wochenlast (08/09); Trainings- und Live-Tabelle,
   Zielzeile aus der Live-Tabelle (LEAR `X_live`, NN `f_live`), Rückfall Live-Lauf 06 -> 03 UTC mit Flag, Frist 07/08/09 Uhr,
   NN-Konfigurationen `reports/nn_tuning/D-1_0x[_point].json` (E3). Replay 29.11. -> 30.11. gleich dem Backtest (max. Diff 0,0).
-  Ohne LEAR-Backtest (`meta.json`) nur NN. VM-Zeiten (`register_tasks.ps1 -Cutoff D-1_07` usw.): Training 03:00/03:30/04:00,
-  Abgabe 05:20/05:45/08:10, Wiederholung 06:15/07:00/08:35 Berlin. DWD-Verfügbarkeit (n = 1, Winter): 03 UTC 05:06, 06 UTC 08:05.
+  Ohne LEAR-Backtest (`meta.json`) nur NN. VM-Zeiten seit 09.12.: siehe Live-Betrieb oben (`schedule.py`).
+  DWD-Verfügbarkeit (n = 1, Winter): 03 UTC 05:06, 06 UTC 08:05.
+- Rückfälle D-1 (Teja 09.12., `umsetzung_d1.md` 7.2, `tests/test_live_fallbacks.py`): R0 = fehlt die eigene neue
+  Information, reicht die Wiederholung die Payloads des nächsten Vorgängers ein (D-2 → 07 → … → 12), der Hauptlauf
+  wartet; R2 = MaxBex (11/12) und Day-Ahead-Last (12) vom Vortag; Wetter 06 → 03 → 00 UTC; Nachtmodell statt Neufit,
+  wenn die Zeit bis zur Wiederholung bzw. Frist nicht reicht. Phase 3: Wochenlast fehlt → Cut-off ohne Wochenlast (R1).
 
 ## Auswertung
 
