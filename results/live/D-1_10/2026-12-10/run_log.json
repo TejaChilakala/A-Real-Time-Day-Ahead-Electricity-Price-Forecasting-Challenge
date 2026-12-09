@@ -1,0 +1,65 @@
+{
+ "steps": [
+  {
+   "step": "start",
+   "t_s": 0.0,
+   "cutoff": "D-1_10",
+   "run_date": "2026-12-09",
+   "target": "2026-12-10",
+   "jobs": 7
+  },
+  {
+   "step": "submitted ensemble point",
+   "t_s": 0.1,
+   "response": "{'submission_id': 244836, 'submission_ids': [244836], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-09T08:53:0",
+   "fallback_from": "D-1_09"
+  },
+  {
+   "step": "submitted ensemble quantile",
+   "t_s": 0.2,
+   "response": "{'submission_id': 244837, 'submission_ids': [244837], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-09T08:53:0",
+   "fallback_from": "D-1_09"
+  },
+  {
+   "step": "submitted sqra point",
+   "t_s": 0.4,
+   "response": "{'submission_id': 244838, 'submission_ids': [244838], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-09T08:53:0",
+   "fallback_from": "D-1_09"
+  },
+  {
+   "step": "submitted sqra quantile",
+   "t_s": 0.5,
+   "response": "{'submission_id': 244839, 'submission_ids': [244839], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-09T08:53:0",
+   "fallback_from": "D-1_09"
+  },
+  {
+   "step": "submitted nn point",
+   "t_s": 0.6,
+   "response": "{'submission_id': 244840, 'submission_ids': [244840], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-09T08:53:0",
+   "fallback_from": "D-1_09"
+  },
+  {
+   "step": "submitted nn quantile",
+   "t_s": 0.7,
+   "response": "{'submission_id': 244841, 'submission_ids': [244841], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-09T08:53:0",
+   "fallback_from": "D-1_09"
+  },
+  {
+   "step": "R0 fallback",
+   "t_s": 0.7,
+   "reason": "D-1_10 has no live model yet (phase 1)",
+   "used": {
+    "ensemble point": "D-1_09",
+    "ensemble quantile": "D-1_09",
+    "sqra point": "D-1_09",
+    "sqra quantile": "D-1_09",
+    "nn point": "D-1_09",
+    "nn quantile": "D-1_09"
+   },
+   "failed": []
+  }
+ ],
+ "flags": [
+  "R0: D-1_10 has no live model yet (phase 1); submitted the payloads of D-1_09 (ensemble point, ensemble quantile, nn point, nn quantile, sqra point, sqra quantile)"
+ ]
+}

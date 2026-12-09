@@ -1,0 +1,5 @@
+{
+  "fallback_from": "D-1_09",
+  "fallback_reason": "D-1_10 has no live model yet (phase 1)",
+  "source_file": "results\\live\\D-1_09\\2026-12-10\\payload_ensemble_quantile.json"
+}
