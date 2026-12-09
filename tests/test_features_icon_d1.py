@@ -88,9 +88,10 @@ def test_power_curve():
 
 
 def test_late_cutoffs_add_one_information_each():
-    """D-1_10/11/12 (08.12.2026): load, then MaxBex, then EXAA of D; same weather runs as 09 in winter."""
-    for c, flags in (("D-1_10", (True, False, False)), ("D-1_11", (True, True, False)),
-                     ("D-1_12", (True, True, True))):
+    """D-1_10/11/12: MaxBex, then the day-ahead load (order swapped 09.12.2026), then EXAA of D; same weather runs
+    as 09 in winter. D-1_10L (reference) = the D-1_10 of 08.12.: 09 plus the load."""
+    for c, flags in (("D-1_10", (False, True, False)), ("D-1_11", (True, True, False)),
+                     ("D-1_12", (True, True, True)), ("D-1_10L", (True, False, False))):
         v = I.D1[c]
         assert (v.day_load, v.maxbex, v.exaa_d, v.week_load, v.wind) == (*flags, True, "10m")
         assert fb.CUTOFFS[c].lead_days == 1 and fb.CUTOFFS[c].price_lags == (1, 2, 7)
@@ -98,7 +99,7 @@ def test_late_cutoffs_add_one_information_each():
     assert I.live_hour("D-1_10", winter) == I.live_hour("D-1_11", winter) == I.live_hour("D-1_12", winter) == "06"
     assert I.live_hour("D-1_10", summer) == "03"   # 06 UTC complete only at ~10:05 CEST
     assert I.live_hour("D-1_11", summer) == I.live_hour("D-1_12", summer) == "06"
-    assert not any(c.startswith("D-1_1") and len(c) > 6 for c in I.D1)   # no wind variants of the late cut-offs
+    assert not any(c.startswith("D-1_1") and len(c) > 6 and c != "D-1_10L" for c in I.D1)  # no late wind variants
 
 
 def test_late_feature_columns_nested():
@@ -106,8 +107,8 @@ def test_late_feature_columns_nested():
     if not all((fb.OUT_DIR / f"features_{c}_live.parquet").exists() for c in ("D-1_09", *I.LATE)):
         pytest.skip("feature caches of D-1_09..12 not built on this machine (e.g. the VM health check)")
     t = {c: I.load_cache(c, check_inputs=False, live=True) for c in ("D-1_09", "D-1_10", "D-1_11", "D-1_12")}
-    new = {"D-1_10": {"load_de", "load_nb"},
-           "D-1_11": {"maxbex_imp", "maxbex_exp", "netpos_min", "netpos_max"}, "D-1_12": {"exaa_lag0"}}
+    new = {"D-1_10": {"maxbex_imp", "maxbex_exp", "netpos_min", "netpos_max"},
+           "D-1_11": {"load_de", "load_nb"}, "D-1_12": {"exaa_lag0"}}
     winter = pd.Timestamp("2026-11-01")
     for prev, cur in (("D-1_09", "D-1_10"), ("D-1_10", "D-1_11"), ("D-1_11", "D-1_12")):
         a, b = t[prev], t[cur]

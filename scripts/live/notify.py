@@ -15,6 +15,9 @@ If a setting is missing or sending fails, the script prints a note and exits 0: 
 
 Push priorities (ntfy 1-5): problem 4 (sound), submission ok 3, training ok 2 (silent on Android).
 A retry run that finds every payload already submitted sends no push (mail as before).
+Fallbacks (09.12.2026): mail and push name the rule used (R0 predecessor payloads, R2 previous-day values, older
+weather run, night model instead of a refit) and the time the run waited for the global lock; a submission that
+used a fallback is pushed as "mit Rückfall" (priority 4). --note adds a message of run_cutoff.ps1 (lock busy).
 
 Usage (from run_cutoff.ps1):
     python scripts/live/notify.py --cutoff D-3 --exit-code 0 --log <transcript> --code <sha> --pushed True [--prefit]
@@ -70,19 +73,37 @@ def _eur(v) -> str:
     return "-" if v is None else f"{float(v):.1f}".replace(".", ",")
 
 
+# shared with webapp/build_data.py (FALLBACK_MARKS there): flags that mean "handled by a fallback rule"
+FALLBACK_MARKS = ("R0:", "R2:", "night model used", "fallback to the older run", "waiting for the retry",
+                  "previous-day weather for dwind", "fallback NN without EXAA", "SQRA/ensemble skipped")
+
+
+def fallback_flags(flags: list[str]) -> list[str]:
+    return [x for x in flags if any(m in x for m in FALLBACK_MARKS)]
+
+
 def summary(a, now: datetime | None = None) -> tuple[str, str, dict]:
     """Mail subject and body plus a compact dict for the push message."""
     now = now or datetime.now(BERLIN)
     target = (datetime.strptime(a.target, "%Y-%m-%d").date() if getattr(a, "target", "")
               else (now + timedelta(days=LEAD.get(a.cutoff, 1))).date())
     out = LIVE / a.cutoff / str(target)
-    f = out / ("prefit_log.json" if a.prefit else "run_log.json")
+    prep = getattr(a, "prepare", False)
+    if prep:
+        a.prefit = True  # preparation run (D-1_10 09:05) = a training with its own log
+    f = out / ("prepare_log.json" if prep else "prefit_log.json" if a.prefit else "run_log.json")
     log = json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
-    kind = "Training" if a.prefit else "Prognose"
+    kind = "Vorbereitung" if prep else "Training" if a.prefit else "Prognose"
     info = {"cutoff": a.cutoff, "kind": kind, "target": target, "time": now.strftime("%H:%M"),
             "exit_code": a.exit_code, "submitted": 0, "skipped": 0, "problems": []}
     lines = [f"{kind} {a.cutoff}, Zieltag {target}, Lauf {now:%d.%m.%Y %H:%M} Berlin",
              f"Exit-Code {a.exit_code}, Code {a.code}, Push nach main: {a.pushed}"]
+    if getattr(a, "waited", 0):
+        lines.append(f"Wartezeit auf die globale Sperre: {a.waited} s")
+        info["waited"] = int(a.waited)
+    if getattr(a, "note", ""):
+        lines.append("HINWEIS: " + a.note)
+        info["problems"].append(a.note)
     if a.tests_failed:
         lines.append("WARNUNG: Gesundheitscheck (pytest) fehlgeschlagen")
         info["problems"].append("Gesundheitscheck fehlgeschlagen")
@@ -121,6 +142,11 @@ def summary(a, now: datetime | None = None) -> tuple[str, str, dict]:
     info["seconds"] = total
     if total is not None:
         lines.append(f"Laufzeit Python: {total} s")
+    fb = fallback_flags(flags)
+    info["fallback"] = fb
+    if fb:
+        lines.append("")
+        lines.append("Rückfall: " + "; ".join(fb))
     lines.append("")
     lines.append("Flags: " + ("; ".join(flags) if flags else "keine"))
     bad_flags = [x for x in flags if x != "after cut-off" or a.prefit]
@@ -135,20 +161,30 @@ def summary(a, now: datetime | None = None) -> tuple[str, str, dict]:
                      and "transcript" not in t and not t.startswith(("End time", "live_cutoff exit"))), "")
         info["problems"].append(last or f"Exit-Code {a.exit_code}")
     info["ok"] = ok
-    subject = f"[DayAhead {a.cutoff}] {'OK' if ok else 'PROBLEM'}: {kind} Zieltag {target}"
+    state = "OK" if ok else ("RÜCKFALL" if fb and a.exit_code == 0 and all(p in fb for p in info["problems"])
+                             else "PROBLEM")
+    subject = f"[DayAhead {a.cutoff}] {state}: {kind} Zieltag {target}"
     return subject, "\n".join(lines), info
 
 
 def push_message(info: dict, topic: str, click: str = "") -> dict | None:
     """ntfy JSON message for one run, or None if nothing should be pushed (retry that only skipped)."""
     target = info["target"].strftime("%d.%m.")
-    if info["kind"] == "Training":
-        label = "Training"
+    if info["kind"] in ("Training", "Vorbereitung"):
+        label = info["kind"]
     else:
         label = "Abgabe"
         if info["ok"] and info["submitted"] == 0 and info["skipped"] > 0:
             return None  # retry after a successful run: nothing new
-    if info["ok"]:
+    fb_only = (not info["ok"] and info.get("fallback") and info.get("exit_code") == 0
+               and all(p in info["fallback"] for p in info["problems"]))
+    if fb_only:  # everything that went wrong was handled by a fallback rule
+        title = f"{info['cutoff']} {label} mit Rückfall · Zieltag {target}"
+        body = "; ".join(info["fallback"])[:300]
+        if label == "Abgabe":
+            body = f"{info['submitted']}/6 eingereicht · " + body
+        priority, tags = 4, ["warning"]
+    elif info["ok"]:
         title = f"{info['cutoff']} {label} fertig · Zieltag {target}"
         if label == "Abgabe":
             body = f"{info['submitted']}/6 eingereicht · SQRA {_eur(info.get('sqra'))} · NN {_eur(info.get('nn_point'))} €/MWh"
@@ -165,6 +201,8 @@ def push_message(info: dict, topic: str, click: str = "") -> dict | None:
         priority, tags = 4, ["rotating_light"]
     if info.get("seconds") is not None:
         body += f"\nLauf {info['time']} · {round(info['seconds'])} s"
+    if info.get("waited"):
+        body += f" · Sperre {round(info['waited'] / 60)} min"
     msg = {"topic": topic, "title": title, "message": body, "priority": priority, "tags": tags}
     if click:
         msg["click"] = click
@@ -209,14 +247,17 @@ def main() -> None:
     ap.add_argument("--exit-code", type=int, default=0)
     ap.add_argument("--log", default="")
     ap.add_argument("--code", default="?")
-    ap.add_argument("--pushed", default="?")
+    ap.add_argument("--pushed", default="?", help="True/False, or none (run without git push)")
     ap.add_argument("--prefit", action="store_true")
+    ap.add_argument("--prepare", action="store_true", help="preparation run (phase 2, D-1_10 09:05): prepare_log.json")
     ap.add_argument("--tests-failed", action="store_true")
     ap.add_argument("--test", action="store_true", help="send a test mail and a test push")
     ap.add_argument("--test-push", action="store_true", help="send a test push only")
     ap.add_argument("--dry-run", action="store_true", help="print mail and push instead of sending them")
     ap.add_argument("--target", default="", help="target day YYYY-MM-DD (default: today + lead); to resend an earlier run")
     ap.add_argument("--push-only", action="store_true", help="send no mail")
+    ap.add_argument("--waited", type=int, default=0, help="seconds the run waited for the global lock")
+    ap.add_argument("--note", default="", help="message of run_cutoff.ps1 (e.g. lock busy, run skipped)")
     a = ap.parse_args()
     topic, click = env_value("NTFY_TOPIC"), env_value("NTFY_CLICK")
     try:

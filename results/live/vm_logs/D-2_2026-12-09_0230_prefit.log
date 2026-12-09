@@ -1,0 +1,46 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261208173003
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-2 -Prefit
+Process ID: 13636
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-09 02:30, cutoff D-2, submit=False, prefit=True, jobs=2
+code version 8d0eeb67
+.................................ss                                                                              [100%]
+33 passed, 2 skipped in 37.78s
+[    0.0s] start {'cutoff': 'D-2', 'run_date': '2026-12-09', 'target': '2026-12-11', 'jobs': 2}
+[sdac] lade 2026-11-29_2026-11-30
+[sdac] lade 2026-12-01_2026-12-09
+[sdac] 42028 Werte → data\training\entsoe\day_ahead_prices_DE_LU_sdac.csv; fehlende Tage 0, unvollständige Tage 0
+Manifest: data\training\entsoe\manifest_prices.json
+[exaa] lade 2026-11-29_2026-11-30
+[exaa] lade 2026-12-01_2026-12-09
+[exaa] 42820 Werte → data\training\entsoe\day_ahead_prices_DE_LU_exaa.csv; fehlende Tage 0, unvollständige Tage 0
+Manifest: data\training\entsoe\manifest_prices.json
+wrote C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\the_gas_day_index.csv: 433 gas days 2025-10-01..2026-12-08
+, missing 1
+appended 22 preliminary rows to C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\preliminary_log.csv
+[   52.5s] fetch (prefit) {'prices': 0, 'gas_final': 0, 'gas_preliminary': 0}
+[   54.8s] features {'n_days': 429}
+[   55.2s] history {'calib_days': 60, 'missing': 0}
+[ 1004.2s] prefit LEAR {'windows': [56, 112, 364], 'seconds': 946.8}
+[ 1059.9s] prefit NN point {'seconds': 55.7, 'best_epochs': [9, 22, 17, 10, 37], 'n_train_rows': 34944}
+[ 1076.6s] prefit NN quantile {'seconds': 16.7, 'best_epochs': [4, 8, 6, 11, 5], 'n_train_rows': 34944}
+FLAGS: none
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261208174843
+**********************

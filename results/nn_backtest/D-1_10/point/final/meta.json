@@ -32,10 +32,10 @@
   "ws_off_daymean",
   "load_week_min",
   "load_week_max",
-  "load_de",
-  "load_de_daymean",
-  "load_nb",
-  "load_nb_daymean",
+  "maxbex_imp",
+  "maxbex_exp",
+  "netpos_min",
+  "netpos_max",
   "dow_0",
   "dow_1",
   "dow_2",
@@ -59,9 +59,9 @@
   4
  ],
  "window": 364,
- "wall_s": 470.7,
- "fit_s_median": 3.02,
- "best_epoch_median": 6.0,
+ "wall_s": 729.0,
+ "fit_s_median": 5.5,
+ "best_epoch_median": 12.0,
  "config": {
   "hidden": [
    128,
@@ -90,5 +90,5 @@
   "peak_weight": 0.0
  },
  "exaa": "full",
- "feature_commit": "03c7fd211a8850dbe568481a434ec7e5240f7f28"
+ "feature_commit": "6da5c207e5c07b605307349b507a44dcb0c069e7"
 }

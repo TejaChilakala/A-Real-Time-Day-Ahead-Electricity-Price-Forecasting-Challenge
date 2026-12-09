@@ -28,6 +28,13 @@
     "MAE": 21.824,
     "bias_true_minus_pred": -3.105
    },
+   "D-1_11": {
+    "n_days": 31,
+    "RMSE_daily_mean": 26.442,
+    "RMSE_pooled": 30.332,
+    "MAE": 21.763,
+    "bias_true_minus_pred": -3.163
+   },
    "D-1_12": {
     "n_days": 31,
     "RMSE_daily_mean": 19.079,
@@ -48,8 +55,45 @@
     "gw_p": 0.3549,
     "t_p": 0.7936,
     "share_days_better": 0.516,
-    "gw_p_holm": 0.3549
+    "gw_p_holm": 0.7098
+   },
+   "D-1_10->D-1_11": {
+    "new": "MaxBex",
+    "n_days": 31,
+    "mean_daily_loss": [
+     26.629,
+     26.442
+    ],
+    "gain_pct": 0.7,
+    "gw_p": 1.0,
+    "t_p": 0.9307,
+    "share_days_better": 0.677,
+    "gw_p_holm": 1.0
+   },
+   "D-1_11->D-1_12": {
+    "new": "EXAA",
+    "n_days": 31,
+    "mean_daily_loss": [
+     26.442,
+     19.079
+    ],
+    "gain_pct": 27.85,
+    "gw_p": 0.0578,
+    "t_p": 0.0143,
+    "share_days_better": 0.774,
+    "gw_p_holm": 0.1734
    }
+  },
+  "D-1_10->D-1_11_winter_only": {
+   "n_days": 31,
+   "mean_daily_loss": [
+    26.629,
+    26.442
+   ],
+   "gain_pct": 0.7,
+   "gw_p": 1.0,
+   "t_p": 0.9307,
+   "share_days_better": 0.677
   },
   "D-1_09->D-1_12_total": {
    "n_days": 31,
@@ -89,6 +133,15 @@
     "width_50": 38.28,
     "width_95": 143.06
    },
+   "D-1_11": {
+    "n_days": 31,
+    "pinball_mean": 6.501,
+    "MAE_median": 21.28,
+    "coverage_50": 0.624,
+    "coverage_95": 0.98,
+    "width_50": 40.95,
+    "width_95": 145.36
+   },
    "D-1_12": {
     "n_days": 31,
     "pinball_mean": 4.596,
@@ -111,8 +164,45 @@
     "gw_p": 0.4872,
     "t_p": 0.0632,
     "share_days_better": 0.677,
-    "gw_p_holm": 0.4872
+    "gw_p_holm": 0.9744
+   },
+   "D-1_10->D-1_11": {
+    "new": "MaxBex",
+    "n_days": 31,
+    "mean_daily_loss": [
+     6.435,
+     6.501
+    ],
+    "gain_pct": -1.03,
+    "gw_p": 1.0,
+    "t_p": 0.3059,
+    "share_days_better": 0.355,
+    "gw_p_holm": 1.0
+   },
+   "D-1_11->D-1_12": {
+    "new": "EXAA",
+    "n_days": 31,
+    "mean_daily_loss": [
+     6.501,
+     4.596
+    ],
+    "gain_pct": 29.31,
+    "gw_p": 0.0396,
+    "t_p": 0.0035,
+    "share_days_better": 0.935,
+    "gw_p_holm": 0.1188
    }
+  },
+  "D-1_10->D-1_11_winter_only": {
+   "n_days": 31,
+   "mean_daily_loss": [
+    6.435,
+    6.501
+   ],
+   "gain_pct": -1.03,
+   "gw_p": 1.0,
+   "t_p": 0.3059,
+   "share_days_better": 0.355
   },
   "D-1_09->D-1_12_total": {
    "n_days": 31,
@@ -148,6 +238,13 @@
     "MAE": 24.569,
     "bias_true_minus_pred": 1.497
    },
+   "D-1_11": {
+    "n_days": 91,
+    "RMSE_daily_mean": 31.381,
+    "RMSE_pooled": 34.479,
+    "MAE": 24.579,
+    "bias_true_minus_pred": 1.458
+   },
    "D-1_12": {
     "n_days": 91,
     "RMSE_daily_mean": 17.841,
@@ -168,8 +265,45 @@
     "gw_p": 0.546,
     "t_p": 0.1342,
     "share_days_better": 0.571,
-    "gw_p_holm": 0.546
+    "gw_p_holm": 0.662
+   },
+   "D-1_10->D-1_11": {
+    "new": "MaxBex",
+    "n_days": 91,
+    "mean_daily_loss": [
+     31.3,
+     31.381
+    ],
+    "gain_pct": -0.26,
+    "gw_p": 0.331,
+    "t_p": 0.5408,
+    "share_days_better": 0.56,
+    "gw_p_holm": 0.662
+   },
+   "D-1_11->D-1_12": {
+    "new": "EXAA",
+    "n_days": 91,
+    "mean_daily_loss": [
+     31.381,
+     17.841
+    ],
+    "gain_pct": 43.15,
+    "gw_p": 0.0,
+    "t_p": 0.0,
+    "share_days_better": 0.934,
+    "gw_p_holm": 0.0
    }
+  },
+  "D-1_10->D-1_11_winter_only": {
+   "n_days": 37,
+   "mean_daily_loss": [
+    29.067,
+    29.191
+   ],
+   "gain_pct": -0.43,
+   "gw_p": 1.0,
+   "t_p": 0.5609,
+   "share_days_better": 0.649
   },
   "D-1_09->D-1_12_total": {
    "n_days": 91,
@@ -419,6 +553,15 @@
     "width_50": 39.22,
     "width_95": 142.31
    },
+   "D-1_11": {
+    "n_days": 31,
+    "pinball_mean": 6.708,
+    "MAE_median": 22.05,
+    "coverage_50": 0.562,
+    "coverage_95": 0.967,
+    "width_50": 38.74,
+    "width_95": 144.72
+   },
    "D-1_12": {
     "n_days": 31,
     "pinball_mean": 4.742,
@@ -441,8 +584,45 @@
     "gw_p": 0.7858,
     "t_p": 0.117,
     "share_days_better": 0.613,
-    "gw_p_holm": 0.7858
+    "gw_p_holm": 0.8334
+   },
+   "D-1_10->D-1_11": {
+    "new": "MaxBex",
+    "n_days": 31,
+    "mean_daily_loss": [
+     6.706,
+     6.708
+    ],
+    "gain_pct": -0.03,
+    "gw_p": 0.4167,
+    "t_p": 0.9625,
+    "share_days_better": 0.581,
+    "gw_p_holm": 0.8334
+   },
+   "D-1_11->D-1_12": {
+    "new": "EXAA",
+    "n_days": 31,
+    "mean_daily_loss": [
+     6.708,
+     4.742
+    ],
+    "gain_pct": 29.31,
+    "gw_p": 0.0055,
+    "t_p": 0.0036,
+    "share_days_better": 0.871,
+    "gw_p_holm": 0.0165
    }
+  },
+  "D-1_10->D-1_11_winter_only": {
+   "n_days": 31,
+   "mean_daily_loss": [
+    6.706,
+    6.708
+   ],
+   "gain_pct": -0.03,
+   "gw_p": 0.4167,
+   "t_p": 0.9625,
+   "share_days_better": 0.581
   },
   "D-1_09->D-1_12_total": {
    "n_days": 31,
@@ -478,6 +658,13 @@
     "MAE": 22.054,
     "bias_true_minus_pred": -2.063
    },
+   "D-1_11": {
+    "n_days": 31,
+    "RMSE_daily_mean": 27.523,
+    "RMSE_pooled": 30.564,
+    "MAE": 22.051,
+    "bias_true_minus_pred": -2.246
+   },
    "D-1_12": {
     "n_days": 31,
     "RMSE_daily_mean": 18.263,
@@ -499,7 +686,44 @@
     "t_p": 0.2568,
     "share_days_better": 0.613,
     "gw_p_holm": 1.0
+   },
+   "D-1_10->D-1_11": {
+    "new": "MaxBex",
+    "n_days": 31,
+    "mean_daily_loss": [
+     27.511,
+     27.523
+    ],
+    "gain_pct": -0.04,
+    "gw_p": 1.0,
+    "t_p": 0.7973,
+    "share_days_better": 0.516,
+    "gw_p_holm": 1.0
+   },
+   "D-1_11->D-1_12": {
+    "new": "EXAA",
+    "n_days": 31,
+    "mean_daily_loss": [
+     27.523,
+     18.263
+    ],
+    "gain_pct": 33.64,
+    "gw_p": 0.0401,
+    "t_p": 0.0043,
+    "share_days_better": 0.839,
+    "gw_p_holm": 0.1203
    }
+  },
+  "D-1_10->D-1_11_winter_only": {
+   "n_days": 31,
+   "mean_daily_loss": [
+    27.511,
+    27.523
+   ],
+   "gain_pct": -0.04,
+   "gw_p": 1.0,
+   "t_p": 0.7973,
+   "share_days_better": 0.516
   },
   "D-1_09->D-1_12_total": {
    "n_days": 31,
