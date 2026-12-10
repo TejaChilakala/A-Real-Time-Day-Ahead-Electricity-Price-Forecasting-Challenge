@@ -171,7 +171,9 @@ def summary(a, now: datetime | None = None) -> tuple[str, str, dict]:
     if a.exit_code == 3 and "bersprungen" in getattr(a, "note", ""):
         # run_cutoff.ps1 skipped the run (lock busy or too late): the retry or the fit at the cut-off follows,
         # unless this was the retry itself
-        st = {"level": "bad" if final else "warn", "reasons": notes, "infos": []}
+        # (review 10.12.2026) a skipped run of a cut-off that already has all payloads is nothing to report
+        complete = not a.prefit and info["submitted"] + info["skipped"] >= expected
+        st = {"level": "skip" if complete else "bad" if final else "warn", "reasons": notes, "infos": []}
     else:
         st = run_status.classify(training=a.prefit, exit_code=a.exit_code, has_log=log is not None,
                                  flags=flags if log else [],  # without a log: the transcript names the cause

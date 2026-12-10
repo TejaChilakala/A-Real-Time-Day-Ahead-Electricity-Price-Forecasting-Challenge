@@ -567,7 +567,7 @@ wird in der Arbeit so berichtet. Das heutige D-1_10 (09 + Last) bleibt nur als b
   |---|---|---|---|
   | Grün | Abgabe vollständig ohne Warnung; Training fertig; Info-Flags: „prefit training rows changed; fit now“, „prefit model does not match“ (Neufit am Cut-off ist Normalbetrieb), R0 planmäßig (Cut-off ohne eigenes Modell) | OK | Abgabe 3, Training 2 (still) |
   | Gelb | jede andere Rückfallregel (R0 ungeplant, R2, älterer Wetterlauf, Nachtmodell statt Neufit, EXAA), „no prefit model; fit now“ (Nachttraining ausgefallen), Hauptlauf wartet auf Wiederholung, Teilabgabe mit folgender Wiederholung, Gesundheitscheck oder git pull/push fehlgeschlagen, Hauptlauf wegen Sperre übersprungen | WARNUNG | 4 |
-  | Rot | Exit-Code ≠ 0, kein Log, Lauf abgebrochen, letzter Versuch (Wiederholung, R0) mit weniger Payloads als erwartet (z. B. D-2 2/6), Wiederholung wegen Sperre übersprungen | FEHLER | 5 |
+  | Rot | Exit-Code ≠ 0, kein Log, Lauf abgebrochen, letzter Versuch (Wiederholung, R0) mit weniger Payloads als erwartet (z. B. D-2 2/6), Wiederholung wegen Sperre übersprungen, solange der Cut-off noch nicht vollständig ist (sonst kein Push) | FEHLER | 5 |
 
   Vorher meldete jede Abweichung „PROBLEM“ mit Priorität 4, auch ein vollständiger Lauf mit Neufit (am 09.12. 3 von 9
   Abgaben mit 6/6). Rot enthält in der Mail jetzt die Ursache (letzte Fehlerzeile) und die letzten 25 Zeilen des

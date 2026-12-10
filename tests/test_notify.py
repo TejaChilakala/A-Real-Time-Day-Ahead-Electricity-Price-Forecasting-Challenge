@@ -180,3 +180,14 @@ def test_retry_with_rest_counts_all_payloads(tmp_path, monkeypatch):
     _, _, info = notify.summary(args(cutoff="D-2", retry=True), NOW.replace(day=7))
     assert info["level"] == "ok"
     assert notify.push_message(info, "t")["message"].startswith("6/6 eingereicht (4 neu, 2 bereits)")
+
+
+def test_skipped_retry_of_complete_cutoff_is_silent(tmp_path, monkeypatch):
+    """A retry skipped for the lock after the main run submitted 6/6: no push, mail says green."""
+    target = "2026-12-12"
+    monkeypatch.setattr(notify, "LIVE", tmp_path)
+    write_log(tmp_path, "D-3", target, "run_log.json", forecast_steps())  # the main run's log: 6/6
+    a = args(exit_code=3, note="Sperre belegt (x); Lauf uebersprungen", retry=True, target=target)
+    subject, _, info = notify.summary(a, NOW)
+    assert info["level"] == "skip" and subject.split("] ")[1].startswith("OK")
+    assert notify.push_message(info, "t", "") is None
