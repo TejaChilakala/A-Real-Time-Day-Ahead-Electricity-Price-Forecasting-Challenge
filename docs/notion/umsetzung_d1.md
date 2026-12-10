@@ -557,8 +557,31 @@ wird in der Arbeit so berichtet. Das heutige D-1_10 (09 + Last) bleibt nur als b
   committet der nächste reguläre Lauf. Log `results/live/vm_logs/<cut-off>_<zeit>_r0.log`.
 - **Mail und Push nach jedem Lauf** wie bisher (`scripts/live/notify.py`), neu mit Rückfall-Zeile (R0/R2, älterer
   Wetterlauf, Nachtmodell statt Neufit, „wartet auf Wiederholung“), Wartezeit auf die Sperre und Hinweisen von
-  `run_cutoff.ps1`. Betreff „RÜCKFALL“ und Push „mit Rückfall“ (Priorität 4), wenn alle Probleme durch eine Regel
-  abgefangen wurden.
+  `run_cutoff.ps1`. Einstufung seit 10.12. als Ampel, siehe nächster Punkt.
+- **Ampel für Mail, Push und Monitor-App** (10.12.2026, nach unabhängiger Prüfung durch 2 Agenten; Entscheidungen Teja
+  10.12.). Eine gemeinsame Einstufung `pipeline/operational/run_status.py` (`classify`, nur Standardbibliothek), die
+  `notify.py` und `webapp/build_data.py` beide nutzen; vorher hatten Mail und App eigene, voneinander abweichende Regeln.
+  Grün = lief normal, Gelb = Warnung, Auftrag trotzdem erfüllt, Rot = fehlgeschlagen.
+
+  | Stufe | Fälle | Mail-Betreff | Push (ntfy) |
+  |---|---|---|---|
+  | Grün | Abgabe vollständig ohne Warnung; Training fertig; Info-Flags: „prefit training rows changed; fit now“, „prefit model does not match“ (Neufit am Cut-off ist Normalbetrieb), R0 planmäßig (Cut-off ohne eigenes Modell) | OK | Abgabe 3, Training 2 (still) |
+  | Gelb | jede andere Rückfallregel (R0 ungeplant, R2, älterer Wetterlauf, Nachtmodell statt Neufit, EXAA), „no prefit model; fit now“ (Nachttraining ausgefallen), Hauptlauf wartet auf Wiederholung, Teilabgabe mit folgender Wiederholung, Gesundheitscheck oder git pull/push fehlgeschlagen, Hauptlauf wegen Sperre übersprungen | WARNUNG | 4 |
+  | Rot | Exit-Code ≠ 0, kein Log, Lauf abgebrochen, letzter Versuch (Wiederholung, R0) mit weniger Payloads als erwartet (z. B. D-2 2/6), Wiederholung wegen Sperre übersprungen | FEHLER | 5 |
+
+  Vorher meldete jede Abweichung „PROBLEM“ mit Priorität 4, auch ein vollständiger Lauf mit Neufit (am 09.12. 3 von 9
+  Abgaben mit 6/6). Rot enthält in der Mail jetzt die Ursache (letzte Fehlerzeile) und die letzten 25 Zeilen des
+  Transcripts. `run_cutoff.ps1` übergibt `--retry` bzw. `--r0`, damit `notify.py` den letzten Versuch erkennt.
+  Abgleich mit 32 echten VM-Läufen 07.–09.12. (`--dry-run`, nichts versendet): Stufen wie in der Tabelle.
+  Bewusst nicht gebaut (Teja 10.12.): ein eigener Fristwächter-Task auf der VM. Ein Lauf, der abbricht oder nie startet,
+  pusht daher nichts; die Monitor-App zeigt dann rot „Frist verpasst“.
+  Monitor-App: „heute“ nach Berliner Uhr (vorher letzter Tag mit Daten); Cut-off nach seiner Frist (`schedule.DEADLINE`,
+  in `data.js`) unvollständig → rot „Frist verpasst“; laufender Lauf blau, ohne Exit-Code länger als 60 min (Training)
+  bzw. 20 min (Abgabe) → rot „hängt“; Tagesbilanz gelb, wenn alles eingereicht ist, es aber gelbe oder rote Läufe gab;
+  Überschrift nennt nur offene Cut-offs plus „k von n komplett“; Hinweisliste rot zuerst; Kachelkopf mit Symbol
+  (zweites Signal neben der Farbe); Info-Flags grau in der Detailansicht; Gelb in Hell/Zeitung/KIT dunkler
+  (Kontrast zur Kartenfarbe vorher 2,7–3,3:1, jetzt 5,0–5,1:1), in Hell auch Grün und Rot (vorher 3,5 bzw. 3,9:1, jetzt je 5,0:1).
+  Nebenbei behoben: der Windows-Benutzername stand in `data.js`, wenn Pfade mit `/` geschrieben waren.
 - **Monitor-App** (`webapp/`): alle acht Cut-offs, Zeitplan aus `schedule.py` (in `data.js`), Rückfall-Grund je Kachel.
   Korrekturen nach unabhängiger Prüfung der D-1-Anzeige (09.12.2026, Daten 08./09.12., 26 D-1-Logs):
   - `build_data.py` liest das JSON-Log (`run_log.json`, `prefit_log.json`, `prepare_log.json`, `run_log_r0.json`)
@@ -591,7 +614,7 @@ wird in der Arbeit so berichtet. Das heutige D-1_10 (09 + Last) bleibt nur als b
     Knopf „Neu laden“ in der Kopfzeile: lädt Seite und Daten sofort mit neuer Adresse (umgeht auch eine bis zu 10 min
     zwischengespeicherte `index.html`), der Zusatz in der Adresse wird danach wieder entfernt.
     Glocke = reine Info-Seite (10.12.2026): Die Schalter des ersten Entwurfs waren nie angebunden (nicht gespeichert,
-    zwei Optionen gab es in `notify.py` gar nicht). Jetzt zeigt sie, was die VM tatsächlich je Lauf pusht (Priorität 2/3/4,
+    zwei Optionen gab es in `notify.py` gar nicht). Jetzt zeigt sie, was die VM tatsächlich je Lauf pusht (seit der Ampel Priorität 2/3 grün, 4 gelb, 5 rot,
     kein Push bei einer Wiederholung ohne Neues), wo man es ändert (`.env`: `NTFY_LEVEL`, `NOTIFY_MAIL`; ntfy-App) und
     die Läufe des Tages aus `schedule.py` mit ihrem Stand. Die App selbst kann nichts einstellen (statische Seite).
 

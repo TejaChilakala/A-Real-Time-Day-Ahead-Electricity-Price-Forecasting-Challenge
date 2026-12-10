@@ -89,6 +89,8 @@ function Send-Notify([int]$Code, [string]$LogFile, [string]$Head, $Pushed, [stri
     if ($LogFile) { $n += @("--log", $LogFile) }
     if ($Prefit) { $n += "--prefit" }
     if ($Prepare) { $n += "--prepare" }
+    if ($Retry) { $n += "--retry" }        # last attempt: fewer payloads than expected is red (Teja 10.12.2026)
+    if ($FallbackOnly) { $n += "--r0" }   # rule R0: its own run_log_r0.json
     if ($script:Healthy -eq $false) { $n += "--tests-failed" }
     if ($Note) { $n += @("--note", $Note) }
     & $Py @n

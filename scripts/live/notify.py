@@ -10,17 +10,20 @@ Settings come from the environment or the repository's .env (never logged, never
     NTFY_SERVER      optional, default https://ntfy.sh
     NTFY_TOKEN       optional access token (protected topics or a self-hosted server)
     NTFY_CLICK       optional URL opened when the notification is tapped (the monitor web app)
-    NTFY_LEVEL       optional: "all" (default) or "problems" (push only problems)
+    NTFY_LEVEL       optional: "all" (default) or "problems" (push only yellow and red runs)
 If a setting is missing or sending fails, the script prints a note and exits 0: notifications must never break a run.
 
-Push priorities (ntfy 1-5): problem 4 (sound), submission ok 3, training ok 2 (silent on Android).
-A retry run that finds every payload already submitted sends no push (mail as before).
+Status (pipeline/operational/run_status.py, shared with the monitor web app; Teja 10.12.2026):
+    green = everything normal, yellow = a warning but the run did its job, red = failed.
+Mail subject OK / WARNUNG / FEHLER. Push priorities (ntfy 1-5): red 5, yellow 4, submission ok 3,
+training ok 2 (silent on Android). A retry run that finds every payload already submitted sends no push.
 Fallbacks (09.12.2026): mail and push name the rule used (R0 predecessor payloads, R2 previous-day values, older
 weather run, night model instead of a refit) and the time the run waited for the global lock; a submission that
 used a fallback is pushed as "mit Rückfall" (priority 4). --note adds a message of run_cutoff.ps1 (lock busy).
 
 Usage (from run_cutoff.ps1):
     python scripts/live/notify.py --cutoff D-3 --exit-code 0 --log <transcript> --code <sha> --pushed True [--prefit]
+        [--retry] [--r0]   # retry task / -FallbackOnly run: last attempt, fewer payloads than expected is red
     python scripts/live/notify.py --cutoff D-3 --test        # test mail and test push
     python scripts/live/notify.py --cutoff D-3 --test-push   # test push only
     python scripts/live/notify.py --cutoff D-3 --dry-run     # print mail and push instead of sending
@@ -32,8 +35,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import smtplib
 import ssl
+import sys
 import urllib.request
 from datetime import datetime, timedelta
 from email.message import EmailMessage
@@ -41,6 +46,10 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO))
+from pipeline.operational import run_status  # noqa: E402  (standard library only)
+from pipeline.operational import schedule  # noqa: E402  (standard library only)
+
 LIVE = REPO / "results" / "live"
 LEAD = {"D-3": 3, "D-2": 2}
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -92,6 +101,8 @@ def summary(a, now: datetime | None = None) -> tuple[str, str, dict]:
     if prep:
         a.prefit = True  # preparation run (D-1_10 09:05) = a training with its own log
     f = out / ("prepare_log.json" if prep else "prefit_log.json" if a.prefit else "run_log.json")
+    if getattr(a, "r0", False) and (out / "run_log_r0.json").exists():
+        f = out / "run_log_r0.json"  # an R0 run of a cut-off with a main-run log writes its own log
     log = json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
     kind = "Vorbereitung" if prep else "Training" if a.prefit else "Prognose"
     info = {"cutoff": a.cutoff, "kind": kind, "target": target, "time": now.strftime("%H:%M"),
@@ -108,7 +119,6 @@ def summary(a, now: datetime | None = None) -> tuple[str, str, dict]:
         lines.append("WARNUNG: Gesundheitscheck (pytest) fehlgeschlagen")
         info["problems"].append("Gesundheitscheck fehlgeschlagen")
     flags = log.get("flags", []) if log else ["kein Log gefunden: " + (str(f.relative_to(REPO)) if f.is_relative_to(REPO) else str(f))]
-    ok = a.exit_code == 0 and log is not None
     if log and not a.prefit:
         st = _steps(log)
         subs = [s for s in log["steps"] if s["step"].startswith("submitted ")]
@@ -130,7 +140,6 @@ def summary(a, now: datetime | None = None) -> tuple[str, str, dict]:
         lines.append("  NN Punkt: " + _fmt(st.get("NN point"), "mean", "source"))
         lines.append("  NN Quant: " + _fmt(st.get("NN"), "q_mean", "width95", "source"))
         lines.append("  LEAR:     " + _fmt(st.get("LEAR source"), "prefit", "fitted_now"))
-        ok = ok and not fails
     elif log:
         st = _steps(log)
         lines.append("")
@@ -149,56 +158,74 @@ def summary(a, now: datetime | None = None) -> tuple[str, str, dict]:
         lines.append("Rückfall: " + "; ".join(fb))
     lines.append("")
     lines.append("Flags: " + ("; ".join(flags) if flags else "keine"))
-    bad_flags = [x for x in flags if x != "after cut-off" or a.prefit]
-    info["problems"] += [x for x in bad_flags if x not in info["problems"]]
-    ok = ok and not bad_flags
-    tail: list[str] = []
-    if not ok and a.log and Path(a.log).exists():
-        tail = Path(a.log).read_text(encoding="utf-8", errors="replace").splitlines()[-25:]
-        lines += ["", "Letzte Log-Zeilen:"] + ["  " + t for t in tail]
-    if not ok and not info["problems"]:
-        last = next((t.strip() for t in reversed(tail) if t.strip() and not t.startswith("*")
-                     and "transcript" not in t and not t.startswith(("End time", "live_cutoff exit"))), "")
-        info["problems"].append(last or f"Exit-Code {a.exit_code}")
-    info["ok"] = ok
-    state = "OK" if ok else ("RÜCKFALL" if fb and a.exit_code == 0 and all(p in fb for p in info["problems"])
-                             else "PROBLEM")
+    # warnings from outside the JSON log
+    notes = [x for x in info["problems"] if x not in flags]  # "submission failed" is a flag already
+    if a.pushed == "False":
+        notes.append("Push der Ergebnisse nach main fehlgeschlagen")
+    transcript = Path(a.log).read_text(encoding="utf-8", errors="replace").splitlines() if a.log and Path(a.log).exists() else []
+    if any("git pull failed" in t for t in transcript):
+        notes.append("git pull fehlgeschlagen: Lauf mit dem bisherigen Code")
+    waiting = any("waiting for the retry" in x for x in flags) or bool(log and "EXAA wait" in _steps(log))
+    expected = 2 if any(x.endswith(": NN only") for x in flags) else 6
+    final = bool(getattr(a, "retry", False) or getattr(a, "r0", False))
+    if a.exit_code == 3 and "bersprungen" in getattr(a, "note", ""):
+        # run_cutoff.ps1 skipped the run (lock busy or too late): the retry or the fit at the cut-off follows,
+        # unless this was the retry itself
+        st = {"level": "bad" if final else "warn", "reasons": notes, "infos": []}
+    else:
+        st = run_status.classify(training=a.prefit, exit_code=a.exit_code, has_log=log is not None,
+                                 flags=flags if log else [],  # without a log: the transcript names the cause
+                                 submitted=info["submitted"], skipped=info["skipped"],
+                                 expected=expected, waiting=waiting, final=final, no_submit=bool(info.get("no_submit")),
+                                 planned_r0=a.cutoff in schedule.FALLBACK_ONLY, notes=notes)
+    if st["level"] == "bad" and transcript:  # name the last error line of the transcript, too
+        lines += ["", "Letzte Log-Zeilen:"] + ["  " + t for t in transcript[-25:]]
+        err = re.compile(r"Error|Traceback|Exception|stop\.$|failed|incomplete|missing|not found|abgebrochen", re.I)
+        last = next((t.strip() for t in reversed(transcript[-40:]) if err.search(t) and not t.startswith(("PS>", ">>"))
+                     and "live_cutoff exit" not in t and "passed" not in t), "")
+        if last and last not in st["reasons"]:  # the cause before the bare exit code
+            ex = [i for i, r in enumerate(st["reasons"]) if str(r).startswith("Exit-Code")]
+            st["reasons"].insert(ex[0] if ex else len(st["reasons"]), last)
+    info.update(level=st["level"], reasons=st["reasons"], infos=st["infos"], expected=expected,
+                ok=st["level"] in ("ok", "skip"))
+    lines.insert(2, "Status: " + {"ok": "GRÜN, alles normal", "skip": "GRÜN, nichts zu tun",
+                                  "warn": "GELB, Warnung, Lauf hat seinen Zweck erfüllt", "bad": "ROT, fehlgeschlagen",
+                                  "run": "unbekannt (kein Exit-Code)"}[st["level"]]
+                 + ("".join("\n  - " + r for r in st["reasons"]) if st["reasons"] else ""))
+    state = {"ok": "OK", "skip": "OK", "warn": "WARNUNG"}.get(st["level"], "FEHLER")
     subject = f"[DayAhead {a.cutoff}] {state}: {kind} Zieltag {target}"
     return subject, "\n".join(lines), info
 
 
 def push_message(info: dict, topic: str, click: str = "") -> dict | None:
-    """ntfy JSON message for one run, or None if nothing should be pushed (retry that only skipped)."""
+    """ntfy JSON message for one run, or None if nothing should be pushed (retry that only skipped).
+
+    green: priority 3 (submission) or 2 (training, silent), yellow 4, red 5; emoji tags ✅ / ⚠️ / 🚨."""
     target = info["target"].strftime("%d.%m.")
-    if info["kind"] in ("Training", "Vorbereitung"):
-        label = info["kind"]
-    else:
-        label = "Abgabe"
-        if info["ok"] and info["submitted"] == 0 and info["skipped"] > 0:
-            return None  # retry after a successful run: nothing new
-    fb_only = (not info["ok"] and info.get("fallback") and info.get("exit_code") == 0
-               and all(p in info["fallback"] for p in info["problems"]))
-    if fb_only:  # everything that went wrong was handled by a fallback rule
-        title = f"{info['cutoff']} {label} mit Rückfall · Zieltag {target}"
-        body = "; ".join(info["fallback"])[:300]
-        if label == "Abgabe":
-            body = f"{info['submitted']}/6 eingereicht · " + body
-        priority, tags = 4, ["warning"]
-    elif info["ok"]:
+    level = info.get("level", "ok" if info.get("ok") else "bad")
+    label = info["kind"] if info["kind"] in ("Training", "Vorbereitung") else "Abgabe"
+    if level == "skip":
+        return None  # retry after a successful run: nothing new
+    count = ""
+    if label == "Abgabe":
+        done, exp = info["submitted"] + info["skipped"], info.get("expected", 6)
+        count = f"{done}/{exp} eingereicht" + (f" ({info['submitted']} neu, {info['skipped']} bereits)"
+                                                if info["submitted"] and info["skipped"] else "")
+    # the payload count is in front already
+    reasons = "; ".join(str(r) for r in info.get("reasons", []) if not str(r).startswith("nur "))[:300]
+    if level == "ok":
         title = f"{info['cutoff']} {label} fertig · Zieltag {target}"
-        if label == "Abgabe":
-            body = f"{info['submitted']}/6 eingereicht · SQRA {_eur(info.get('sqra'))} · NN {_eur(info.get('nn_point'))} €/MWh"
-            if info.get("no_submit"):
-                body = "Probelauf ohne Einreichung · " + body
-        else:
-            body = "Modelle für die Abgabe vortrainiert"
-        priority, tags = (3, ["white_check_mark"]) if label == "Abgabe" else (2, ["white_check_mark"])
+        body = (f"{count} · SQRA {_eur(info.get('sqra'))} · NN {_eur(info.get('nn_point'))} €/MWh"
+                if label == "Abgabe" else "Modelle für die Abgabe vortrainiert")
+        priority, tags = (3 if label == "Abgabe" else 2), ["white_check_mark"]
+    elif level == "warn":
+        title = f"{info['cutoff']} {label} mit Warnung · Zieltag {target}"
+        body = " · ".join(x for x in (count, reasons) if x)
+        priority, tags = 4, ["warning"]
     else:
-        title = f"{info['cutoff']} {label} PROBLEM · Zieltag {target}"
-        body = "; ".join(str(p) for p in info["problems"])[:300] or f"Exit-Code {info['exit_code']}"
-        if label == "Abgabe":
-            body = f"{info['submitted']}/6 eingereicht · " + body
-        priority, tags = 4, ["rotating_light"]
+        title = f"{info['cutoff']} {label} FEHLER · Zieltag {target}"
+        body = " · ".join(x for x in (count, reasons or f"Exit-Code {info['exit_code']}") if x)
+        priority, tags = 5, ["rotating_light"]
     if info.get("seconds") is not None:
         body += f"\nLauf {info['time']} · {round(info['seconds'])} s"
     if info.get("waited"):
@@ -258,6 +285,8 @@ def main() -> None:
     ap.add_argument("--push-only", action="store_true", help="send no mail")
     ap.add_argument("--waited", type=int, default=0, help="seconds the run waited for the global lock")
     ap.add_argument("--note", default="", help="message of run_cutoff.ps1 (e.g. lock busy, run skipped)")
+    ap.add_argument("--retry", action="store_true", help="retry task: last attempt of the day")
+    ap.add_argument("--r0", action="store_true", help="-FallbackOnly run (rule R0): reads run_log_r0.json if present")
     a = ap.parse_args()
     topic, click = env_value("NTFY_TOPIC"), env_value("NTFY_CLICK")
     try:

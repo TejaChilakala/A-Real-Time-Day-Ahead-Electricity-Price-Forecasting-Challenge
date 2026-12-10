@@ -30,8 +30,8 @@ NAME = re.compile(r"^(D-\d(?:_\d{2}L?)?)_(\d{4}-\d{2}-\d{2})_(\d{4})(_prefit|_pr
 FALLBACK_MARKS = ("R0:", "R2:", "night model used", "fallback to the older run", "waiting for the retry",
                   "previous-day weather for dwind", "fallback NN without EXAA", "SQRA/ensemble skipped")
 STEP = re.compile(r"^\[\s*([\d.]+)s\]\s+(.+?)(?:\s+(\{.*\}))?\s*$")
-PATH = re.compile(r"[A-Z]:(\\{1,2})Users\1[^\\]+\1[Dd]ocuments\1dayahead\1")
-USER = re.compile(r"Users(\\{1,2})[^\\\s]+")
+PATH = re.compile(r"[A-Z]:(\\{1,2}|/)Users\1[^\\/]+\1[Dd]ocuments\1dayahead\1")
+USER = re.compile(r"Users(\\{1,2}|/)[^\\/\s]+")
 STEP_START = re.compile(r"^\[\s*[\d.]+s\]")
 WRAP = 120  # PowerShell transcript line width (default; the console width of a task can differ, see wrap_width)
 STAMP = re.compile(r"^(Start|End) time: (\d{14})$")
@@ -192,6 +192,24 @@ def parse_run(f: Path) -> dict | None:
     fallback = None if waiting else (next((x for x in flags if x.startswith("R0:")), None)
                                      or next((x for x in flags if any(m in x for m in FALLBACK_MARKS)), None))
     partial = not prefit and 0 < len(subs) and len(subs) + len(skipped) < expected
+    role = ("prep" if prefit == "_prep" else "prefit" if prefit else "r0" if r0 else "retry" if hd["retry"] else "main")
+    errors = [x for x in lines if re.search(r"Traceback|Error|incomplete|stop\.$|failed", x.replace("'failed': []", ""))
+              and "passed" not in x and "git pull failed" not in x and "tests failed" not in x]
+    aborted = exit_code is None and hd["ended"]  # transcript closed without an exit code: run stopped
+    if aborted:
+        errors.append("Lauf abgebrochen (Transcript ohne Exit-Code beendet)")
+    # warnings from outside the JSON log: health check, git (same as scripts/live/notify.py)
+    notes = [x for x in lines if "git pull failed" in x or x.startswith("WARNING: tests failed")]
+    if tests and tests["failed"]:
+        notes.append(f"Gesundheitscheck: {tests['failed']} Tests fehlgeschlagen")
+    # green / yellow / red from the classifier shared with notify.py (Teja 10.12.2026)
+    st = RUN_STATUS.classify(training=bool(prefit), exit_code=exit_code, aborted=aborted, flags=flags,
+                             submitted=len(subs), skipped=len(skipped), expected=expected, waiting=waiting,
+                             final=role in ("retry", "r0"), no_submit=no_submit,
+                             planned_r0=cutoff in SCHEDULE.FALLBACK_ONLY, notes=notes)
+    status = st["level"]
+    if no_submit and status == "warn" and st["reasons"] == ["Probelauf ohne Einreichung"]:
+        status = "skip"  # a test run without errors: grey, labelled "Probelauf"
     warn = []
     if partial:
         warn.append(f"nur {len(subs)}/{expected} eingereicht" + (f": {fallback}" if fallback else ""))
@@ -200,42 +218,39 @@ def parse_run(f: Path) -> dict | None:
         why_wait = why_wait.split(": nothing submitted")[0] if "nothing submitted" in why_wait else ""
         warn.append(("EXAA fehlte im Hauptlauf" if ("EXAA" in why_wait or not why_wait) else why_wait)
                     + ": nichts eingereicht, Wiederholung abgewartet")
-    warn += [x for x in flags if (x != fallback or not partial) and not (waiting and ("fallback" in x or "waiting" in x))]
-    warn += [f"history: {s['missing']} Tag(e) fehlen" for s in steps if s["step"] == "history" and s.get("missing")]
-    warn += [x for x in lines if "git pull failed" in x]
-    warn += [f"{s['step']}: {s.get('sklearn_convergence_warnings')} Konvergenzwarnungen"
-             for s in steps if s.get("sklearn_convergence_warnings")]
-    errors = [x for x in lines if re.search(r"Traceback|Error|incomplete|stop\.$|failed", x.replace("'failed': []", ""))
-              and "passed" not in x and "git pull failed" not in x]
-    aborted = exit_code is None and hd["ended"]  # transcript closed without an exit code: run stopped
-    if aborted:
-        errors.append("Lauf abgebrochen (Transcript ohne Exit-Code beendet)")
-    if waiting and exit_code == 0:
-        status = "warn"
-    elif not prefit and exit_code == 0 and not subs and (skipped or no_submit):
-        status = "skip"  # retry after a successful run, or a test run without --submit
-    elif aborted or exit_code not in (None, 0) or (not prefit and exit_code == 0 and not subs):
-        status = "bad"
-    elif exit_code is None:
-        status = "run"
-    elif warn or (tests and tests["failed"]):
-        status = "warn"
-    else:
-        status = "ok"
+    warn += [x for x in st["reasons"] if not x.startswith(("nur ", "nichts eingereicht", "Exit-Code", "Lauf abgebrochen"))
+             and x not in warn and not (partial and x == fallback) and not (waiting and ("fallback" in x or "waiting" in x))]
+    # routine notes: shown in the detail sheet, they do not colour the run
+    infos = list(st["infos"])
+    infos += [f"history: {s['missing']} Tag(e) fehlen (nachgefüllt)" for s in steps if s["step"] == "history" and s.get("missing")]
+    infos += [f"{s['step']}: {s.get('sklearn_convergence_warnings')} Konvergenzwarnungen"
+              for s in steps if s.get("sklearn_convergence_warnings")]
+    if status == "bad" and not errors:
+        errors = [x for x in st["reasons"] if x not in warn] or [f"Exit-Code {exit_code}"]
     get = {s["step"]: s for s in steps}
     fc = None
     if "SQRA" in get or "NN" in get:
         fc = {"sqra": get.get("SQRA", {}).get("q_mean"), "sqra_w95": get.get("SQRA", {}).get("width95"),
               "nn_point": get.get("NN point", {}).get("mean"), "nn_q": get.get("NN", {}).get("q_mean"),
               "nn_w95": get.get("NN", {}).get("width95")}
-    role = ("prep" if prefit == "_prep" else "prefit" if prefit else "r0" if r0 else "retry" if hd["retry"] else "main")
     return {"id": f.stem, "cutoff": cutoff, "kind": "train" if prefit else ("test" if no_submit else "forecast"), "role": role,
             "expected": expected, "aborted": aborted, "day": day,
             "time": f"{hhmm[:2]}:{hhmm[2:]}", "target": target, "status": status, "exit_code": exit_code,
             "tests": tests, "duration_s": steps[-1]["t_s"] if steps else None, "steps": steps,
-            "submitted": subs, "skipped": len(skipped), "flags": flags, "fallback": fallback, "partial": partial, "waiting": waiting, "warnings": warn, "errors": errors[-5:], "forecast": fc, "log": lines}
+            "submitted": subs, "skipped": len(skipped), "flags": flags, "fallback": fallback, "partial": partial, "waiting": waiting, "warnings": warn, "infos": infos, "errors": errors[-5:], "forecast": fc, "log": lines}
 
 
+def load_module(name: str, rel: str):
+    """A standard-library module of the pipeline, loaded from its file (no import of the pipeline package)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(name, REPO / rel)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+RUN_STATUS = load_module("run_status", "pipeline/operational/run_status.py")
+SCHEDULE = load_module("schedule", "pipeline/operational/schedule.py")
 MODELS = ("ensemble", "sqra", "nn")
 CUTOFFS = ("D-3", "D-2", "D-1_07", "D-1_08", "D-1_09", "D-1_10", "D-1_11", "D-1_12")
 
@@ -243,10 +258,7 @@ CUTOFFS = ("D-3", "D-2", "D-1_07", "D-1_08", "D-1_09", "D-1_10", "D-1_11", "D-1_
 def schedule_rows() -> list[list[str]]:
     """['HH:MM', cut-off, kind] of every VM task, from pipeline/operational/schedule.py (loaded from its file, so this
     script keeps to the standard library and does not import the pipeline package)."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("schedule", REPO / "pipeline" / "operational" / "schedule.py")
-    sch = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(sch)
+    sch = SCHEDULE
     rows = []
     for name, h, m, args in sch.tasks():
         cut = name.split()[1]
@@ -304,6 +316,7 @@ def main() -> None:
     actuals = read_actuals(set(forecasts))
     data = {"generated": datetime.now(ZoneInfo("Europe/Berlin")).isoformat(timespec="minutes"), "runs": runs, "forecasts": forecasts,
             "schedule": schedule_rows(), "cutoffs": list(CUTOFFS),
+            "deadlines": {c: f"{h:02d}:{m:02d}" for c, (h, m) in SCHEDULE.DEADLINE.items()},
             "actuals": actuals, "quantiles": [0.025, 0.25, 0.5, 0.75, 0.975]}
     OUT.write_text("window.DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n",
                    encoding="utf-8")
