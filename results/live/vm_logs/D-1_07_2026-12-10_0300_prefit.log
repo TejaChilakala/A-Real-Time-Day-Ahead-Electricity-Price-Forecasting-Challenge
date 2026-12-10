@@ -1,0 +1,51 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261209180004
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-1_07 -Jobs 2 -Prefit
+Process ID: 1792
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-10 03:00, cutoff D-1_07, submit=False, prefit=True, prepare=False, finalize=False, jobs=2, waited for the lock 0 s
+code version eeb10ac7
+.................................ss............                                                                  [100%]
+45 passed, 2 skipped in 38.38s
+[sdac] lade 2026-12-01_2026-12-10
+  Versuch 1/5 fehlgeschlagen (HTTP 599: {"uuAppErrorMap":{"uu-gateway-router/connectTimeout":{"id":"25daafe6b1c46f5d765e
+295171aff2f1","timestamp":"2026-12-10T02:01:08.613Z","type":"error","message":"Unable to access service within time limi
+); warte 10s
+[sdac] 42124 Werte → data\training\entsoe\day_ahead_prices_DE_LU_sdac.csv; fehlende Tage 0, unvollständige Tage 0
+Manifest: data\training\entsoe\manifest_prices.json
+[   64.1s] fetch prices {'returncode': 0}
+20261209_03: exists leads=0 0.0 s
+20261209_06: exists leads=0 0.0 s
+20261210_03: not-yet leads=0 0.0 s files missing on server: {'u_10m': 27, 'v_10m': 27, 'aswdir_s': 105, 'aswdifd_s': 105
+, 'vmax_10m': 27, 't_2m': 27}
+20261210_06: not-yet leads=0 0.0 s files missing on server: {'u_10m': 27, 'v_10m': 27, 'aswdir_s': 105, 'aswdifd_s': 105
+, 'vmax_10m': 27, 't_2m': 27}
+[   69.3s] fetch ICON-D2 (DWD) {'returncode': 1, 'fetched_at': '2026-12-10T03:01:56+01:00'}
+wrote C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\the_gas_day_index.csv: 434 gas days 2025-10-01..2026-12-09
+, missing 1
+appended 23 preliminary rows to C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\preliminary_log.csv
+[   80.3s] fetch gas {'rc_final': 0, 'rc_preliminary': 0}
+[  112.5s] features {'n_days': 409}
+[  112.9s] history {'calib_days': 60, 'missing': 0}
+[ 1004.3s] prefit LEAR {'windows': [56, 112, 364], 'kept': [], 'seconds': 889.2}
+[ 1113.7s] prefit NN point {'seconds': 109.3, 'best_epochs': [86, 32, 40, 19, 43], 'n_train_rows': 34560}
+[ 1127.9s] prefit NN quantile {'seconds': 14.2, 'best_epochs': [4, 5, 8, 5, 5], 'n_train_rows': 34560}
+FLAGS: none
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261209181936
+**********************
