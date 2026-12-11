@@ -1,0 +1,30 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261210191430
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-1_11 -Jobs 2 -Prefit
+Process ID: 9080
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-11 04:14, cutoff D-1_11, submit=False, prefit=True, prepare=False, finalize=False, jobs=2, waited for the lock 0 s
+code version 68433bf6
+
+WARNING: tests failed on 68433bf6; using pipeline/ and scripts/ of tag live-ok
+
+
+live_cutoff exit code 0
+
+**********************
+Windows PowerShell transcript end
+End time: 20261210193651
+**********************
