@@ -137,7 +137,7 @@ h2{font-size:20px;font-weight:800;margin:0 0 10px}
 .tip{display:none;position:absolute;z-index:5;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:8px 10px;font-size:12px;max-width:min(320px,80vw)}
 .tip .tt{font-weight:600;margin-bottom:4px}.tip table{margin:0;width:auto}.tip td{padding:1px 6px 1px 0;border:0;vertical-align:top;white-space:nowrap}.tip small{color:var(--mute)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
-#fccut,#fcmod{flex-wrap:wrap;overflow:visible}
+#fccut,#fcmod,#fcbench,#evmod{flex-wrap:wrap;overflow:visible}
 .cl{flex:none;align-self:center;font-size:12px;color:var(--mute);min-width:62px}
 .fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .fig text{fill:var(--mute);font:12px var(--font-t)}
@@ -236,10 +236,27 @@ nav .badge{position:absolute;top:3px;left:calc(50% + 8px);background:var(--bad);
 <div class="chips" id="fcper" style="margin-bottom:8px"></div>
 <div class="bar"><select id="fcsel" aria-label="Zieltag"></select></div>
 <div class="chips" id="fccut" style="margin-bottom:8px"></div>
-<div class="chips" id="fcmod" style="margin-bottom:12px"></div>
+<div class="chips" id="fcmod" style="margin-bottom:8px"></div>
+<div class="chips" id="fcbench" style="margin-bottom:12px"></div>
 <div class="card fccard"><h2 id="fc-t"></h2><div class="key" id="fc-k"></div><div class="fig tall" id="fc"></div><div class="zoom" id="fczoom" title="Ausschnitt verschieben oder an den Rändern ziehen; Doppelklick: alles"></div><div class="tip" id="fc-tip"></div></div>
 <h2 style="margin-top:18px" id="fctab-t"></h2><div style="overflow-x:auto"><table id="fctab"></table></div>
 <p class="note" id="fc-n"></p>
+</section></div>
+
+<div class="view" id="v-ev"><section>
+<h2>Informationsgewinn über die Cut-offs</h2>
+<div class="chips" id="evkind" style="margin:8px 0"></div>
+<div class="chips" id="evmod" style="margin-bottom:12px"></div>
+<div class="card"><div class="key" id="ev-k"></div><div class="fig" id="evc"></div><p class="sm mute" id="ev-r" style="margin:6px 0 0"></p></div>
+<div style="overflow-x:auto;margin-top:10px"><table id="evtab"></table></div>
+<p class="note" id="ev-n1"></p>
+<h2 style="margin-top:22px">Hypothese A: neue Information innerhalb von D-1</h2>
+<div class="chips" id="evvar" style="margin:8px 0"></div>
+<div style="overflow-x:auto"><table id="evA"></table></div>
+<p class="note" id="ev-nA"></p>
+<h2 style="margin-top:22px">Hypothese B: EXAA-Schritt 11 → 12, LEAR gegen NN</h2>
+<div style="overflow-x:auto"><table id="evB"></table></div>
+<p class="note" id="ev-nB"></p>
 </section></div>
 </main>
 <nav>
@@ -247,6 +264,7 @@ nav .badge{position:absolute;top:3px;left:calc(50% + 8px);background:var(--bad);
 <button data-v="runs"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Läufe</button>
 <button data-v="logs"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16M4 10h10M4 15h16M4 20h8"/></svg>Logs</button>
 <button data-v="fc"><svg class="i" viewBox="0 0 24 24"><path d="M3 17l5-6 4 3 6-8 3 4"/></svg>Prognosen</button>
+<button data-v="ev"><svg class="i" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Auswertung</button>
 </nav>
 </div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="in" id="sheetIn"></div></div>
@@ -366,6 +384,7 @@ function applyLook(){MOD.ensemble[1]=cv('--m-ens');MOD.sqra[1]=cv('--m-sqra');MO
  Object.assign(CUTC,{'D-3':'#e8590c','D-2':'#2f9e44','D-1_07':'#1971c2','D-1_08':'#7048e8','D-1_09':'#0c8599','D-1_10':'#868e96','D-1_11':'#a0522d','D-1_12':'#c2255c'});
  Object.assign(COL,{band:cv('--band'),grid:cv('--grid'),mute:cv('--mute'),act:cv('--act'),warn:cv('--warn')});
  document.querySelector('meta[name=theme-color]').content=cv('--bg');}
+const MODELS=['ensemble','sqra','nn'];
 const CUTS=['D-3','D-2','D-1_07','D-1_08','D-1_09','D-1_10','D-1_11','D-1_12'];
 const SUBK=['ensemble_point','ensemble_quantile','sqra_point','sqra_quantile','nn_point','nn_quantile'];
 const QL=D.quantiles||[0.025,0.25,0.5,0.75,0.975];
@@ -425,6 +444,11 @@ const perDays=(p,k)=>{if(p==='day')return [k];if(p==='week')return [...Array(7)]
 const isQ=k=>k.endsWith('_quantile'),modOf=k=>k.split('_')[0];
 const DASH={ensemble:'',sqra:'7 4',nn:'2 3'};
 // state of the forecast tab: period, chosen period per kind, cut-offs and models (multi-select), zoom window in days
+// point benchmarks (scripts/analysis/live_eval.py, data.js bench): naive D-7, naive D-1 (D-7 on Mondays/holidays), EXAA of D
+const BENCH=[['naive_d7','Naiv d-7','#adb5bd','6 3'],['naive_d1','Naiv d-1','#495057','6 3'],['exaa','EXAA','#f08c00','3 2']];
+const benchOf=c=>c==='D-3'||c==='D-2'?'naive_d7':c==='D-1_12'?'exaa':'naive_d1'; // public at the cut-off
+const rmse=(v,y)=>y&&v&&y.length===v.length?Math.sqrt(mean(v.map((x,i)=>(y[i]-x)**2))):null;
+let fcBench=new Set();
 let fcP='day',fcCuts=null,fcMods=new Set(['ensemble_point','ensemble_quantile']),fcZoom=null,fcZoomKey='';const fcPick={};
 
 function fcView(){
@@ -434,7 +458,7 @@ function fcView(){
  if(!keys.includes(fcPick[fcP]))fcPick[fcP]=keys[0];
  $('#fcsel').innerHTML=keys.map(k=>`<option value="${k}"${k===fcPick[fcP]?' selected':''}>${perLabel(fcP,k)}</option>`).join('');
  $('#fcsel').setAttribute('aria-label',fcP==='day'?'Zieltag':'Zeitraum');
- if(!keys.length){$('#fccut').innerHTML=$('#fcmod').innerHTML='';$('#fc-t').textContent='Noch keine eingereichten Prognosen';return;}
+ if(!keys.length){$('#fccut').innerHTML=$('#fcmod').innerHTML=$('#fcbench').innerHTML='';$('#fc-t').textContent='Noch keine eingereichten Prognosen';return;}
  const key=fcPick[fcP],cal=perDays(fcP,key),F=t=>D.forecasts[t]||{};
  // cut-offs and models with at least one forecast in the period; keep the choice where it still applies
  const cuts=CUTS.filter(c=>cal.some(t=>F(t)[c]));
@@ -453,6 +477,10 @@ function fcView(){
   if(isQ(k)){S.push({type:'band',n:nm,c:k.startsWith('ensemble')&&!byCut?COL.band:col,q:ps.map(p=>p?.values||null),op:byCut?.07:.1});
    S.push({type:'line',n:nm+' Median',c:col,v:ps.map(p=>p?p.values.map(r=>r[2]):null),w:1.3,dash:'1.5 3'});}
   else S.push({type:'line',n:nm,c:col,v:ps.map(p=>p?.values||null),w:2,dash:byCut?DASH[modOf(k)]:''});}
+ const BV=D.bench||{};
+ $('#fcbench').innerHTML=`<span class="cl">Benchmarks</span>`+BENCH.map(([k,n,c])=>{const has=cal.some(t=>BV[t]?.[k]);
+  return `<button class="chip" aria-pressed="${fcBench.has(k)}" data-fb="${k}" ${has?'':'disabled style="opacity:.4"'}><i class="dot" style="background:${c}"></i>${n}</button>`;}).join('');
+ for(const [k,n,c,d] of BENCH)if(fcBench.has(k)){const v=cal.map(t=>BV[t]?.[k]||null);if(v.some(Boolean))S.push({type:'line',n,c,v,w:1.6,dash:d});}
  const ya=cal.map(t=>D.actuals?.[t]||null);
  if(ya.some(Boolean))S.push({type:'line',n:'Ist (SDAC)',c:COL.act,v:ya,w:2.4,act:true});
  $('#fc-t').textContent=`${perLabel(fcP,key)} · ${selC.join(', ')}`;
@@ -551,19 +579,99 @@ function fcMetrics(cal,selC,selM){
   const err=t=>score(k,F(t)[c][k],Y(t)),wid=(t,a,b)=>mean(F(t)[c][k].values.map(r=>r[b]-r[a]));
   rows.push({k,c,ds,dy,err,wid});}
  const hasY=rows.some(r=>r.dy.length);
+ // skill = 1 - RMSE_model / RMSE_benchmark (means of the daily RMSE, same days) against the benchmark public at the cut-off
+ const skill=r=>{const bk=benchOf(r.c),com=r.dy.filter(t=>rmse(D.bench?.[t]?.[bk],Y(t))!=null);if(!com.length)return '–';
+  const s=1-mean(com.map(r.err))/mean(com.map(t=>rmse(D.bench[t][bk],Y(t))));
+  return `<span style="color:${s>0?'var(--ok)':'var(--bad)'}">${eur(s,2)}</span> <small class="mute">${BENCH.find(b=>b[0]===bk)[1]}, n=${com.length}</small>`;};
  $('#fctab-t').textContent=hasY?'Kennzahlen im Zeitraum':'Kennzahlen im Zeitraum (noch ohne Ist-Preise)';
  const base={};for(const r of rows)if(!base[r.k])base[r.k]=r; // earliest chosen cut-off per model (rows are in cut-off order)
  const delta=(r,f,days)=>{const b=base[r.k];if(b===r)return '<small class="mute">Referenz</small>';const com=days(r).filter(t=>days(b).includes(t));if(!com.length)return '–';
   const va=mean(com.map(t=>f(b,t))),vb=mean(com.map(t=>f(r,t)));if(!va)return '–';const p=(vb-va)/va*100;
   return `<span style="color:${p<0?'var(--ok)':'var(--bad)'}">${p>0?'+':''}${eur(p)} %</span> <small class="mute">n=${com.length}</small>`;};
- $('#fctab').innerHTML=`<tr><th>Modell</th><th>Cut-off</th><th>Tage<br><small>mit Ist</small></th><th>RMSE / Tag<br><small>Punkt</small></th><th>Pinball / Tag<br><small>Quantil</small></th><th>Δ Fehler<br><small>ggü. ${selC[0]}</small></th><th>Abd. 50 / 95 %</th><th>Breite 50 / 95 %</th><th>Δ Breite 95 %<br><small>ggü. ${selC[0]}</small></th></tr>`+
+ $('#fctab').innerHTML=`<tr><th>Modell</th><th>Cut-off</th><th>Tage<br><small>mit Ist</small></th><th>RMSE / Tag<br><small>Punkt</small></th><th>Pinball / Tag<br><small>Quantil</small></th><th>Δ Fehler<br><small>ggü. ${selC[0]}</small></th><th>Abd. 50 / 95 %</th><th>Breite 50 / 95 %</th><th>Δ Breite 95 %<br><small>ggü. ${selC[0]}</small></th><th>Skill<br><small>ggü. Benchmark</small></th></tr>`+
   rows.map(r=>{const q=isQ(r.k),e=mean(r.dy.map(r.err));
    const c50=q?mean(r.dy.map(t=>cover(F(t)[r.c][r.k],Y(t),1,3))):null,c95=q?mean(r.dy.map(t=>cover(F(t)[r.c][r.k],Y(t),0,4))):null;
    return `<tr><td><i class="dot" style="background:${MOD[modOf(r.k)][1]}${q?';opacity:.45':''}"></i>${lab(r.k)}</td><td><i class="dot" style="background:${CUTC[r.c]}"></i>${r.c}</td><td>${r.dy.length} / ${r.ds.length}</td>`+
     `<td>${q?'–':eur(e)}</td><td>${q?eur(e,2):'–'}</td><td>${r.dy.length?delta(r,(x,t)=>x.err(t),x=>x.dy):'–'}</td>`+
     `<td>${q&&r.dy.length?`${eur(c50,2)} / ${eur(c95,2)}`:'–'}</td><td>${q?`${eur(mean(r.ds.map(t=>r.wid(t,1,3))),0)} / ${eur(mean(r.ds.map(t=>r.wid(t,0,4))),0)}`:'–'}</td>`+
-    `<td>${q?delta(r,(x,t)=>x.wid(t,0,4),x=>x.ds):'–'}</td></tr>`;}).join('');
- $('#fc-n').textContent=`Über den ganzen Zeitraum, nicht nur den Zoom-Ausschnitt. Einheit ist der Tag: RMSE bzw. Pinball je Tag, dann gemittelt; Überdeckung = Anteil der Viertelstunden im Intervall (Soll 0,50 / 0,95), Breite in €/MWh. Δ gepaart gegen den frühesten gewählten Cut-off desselben Modells, nur über gemeinsame Tage (n); negativ heißt kleiner. Fehler und Überdeckung nur für Tage mit Ist-Preis (SDAC, vom VM-Lauf nach ca. 13 Uhr geholt). Bei n < 20 Tagen nur beschreibend, kein Test.`;
+    `<td>${q?delta(r,(x,t)=>x.wid(t,0,4),x=>x.ds):'–'}</td><td>${q?'–':skill(r)}</td></tr>`;}).join('')+
+  BENCH.filter(([k])=>fcBench.has(k)).map(([k,n,c])=>{const dy=cal.filter(t=>rmse(D.bench?.[t]?.[k],Y(t))!=null);
+   return `<tr><td><i class="dot" style="background:${c}"></i>${n}</td><td><small class="mute">Benchmark</small></td><td>${dy.length} / ${cal.filter(t=>D.bench?.[t]?.[k]).length}</td><td>${dy.length?eur(mean(dy.map(t=>rmse(D.bench[t][k],Y(t))))):'–'}</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>`;}).join('');
+ $('#fc-n').textContent=`Über den ganzen Zeitraum, nicht nur den Zoom-Ausschnitt. Einheit ist der Tag: RMSE bzw. Pinball je Tag, dann gemittelt; Überdeckung = Anteil der Viertelstunden im Intervall (Soll 0,50 / 0,95), Breite in €/MWh. Δ gepaart gegen den frühesten gewählten Cut-off desselben Modells, nur über gemeinsame Tage (n); negativ heißt kleiner. Fehler und Überdeckung nur für Tage mit Ist-Preis (SDAC, vom VM-Lauf nach ca. 13 Uhr geholt). Skill = 1 − RMSE/Tag des Modells ÷ RMSE/Tag des Benchmarks, der zum Cut-off öffentlich ist (D-3, D-2: naiv d-7; D-1_07–11: naiv d-1, montags und an Feiertagen d-7; D-1_12: EXAA), gleiche Tage; > 0 heißt besser als der Benchmark. Bei n < 20 Tagen nur beschreibend, kein Test.`;
+}
+
+// ---- evaluation tab: numbers from scripts/analysis/live_eval.py (data.js eval), only displayed here
+let evKind='point',evMods=new Set(['ensemble','sqra','nn']),evVar='as_submitted';
+const pfmt=p=>p==null?'–':p<0.001?'< 0,001':eur(p,3);
+const CL=c=>c;
+function evView(){
+ const E=D.eval;if(!E){$('#evtab').innerHTML='<tr><td>Keine Auswertung in data.js.</td></tr>';return;}
+ $('#evkind').innerHTML=[['point','Punkt (RMSE / Tag)'],['quantile','Quantil (Pinball / Tag)']].map(([k,l])=>`<button class="chip" aria-pressed="${k===evKind}" data-ek="${k}">${l}</button>`).join('');
+ $('#evmod').innerHTML=`<span class="cl">Modelle</span>`+MODELS.map(m=>`<button class="chip" aria-pressed="${evMods.has(m)}" data-em="${m}"><i class="dot" style="background:${MOD[m][1]}"></i>${MOD[m][0]}</button>`).join('');
+ const sel=MODELS.filter(m=>evMods.has(m)),C=E.curve,first=C[`${sel[0]}_${evKind}`]||{};
+ const ser=sel.map(m=>({n:MOD[m][0],c:MOD[m][1],v:(C[`${m}_${evKind}`]?.points||[]).map(p=>p.loss),dash:DASH[m]}));
+ const segs=[];
+ if(evKind==='point'){const b=first.bench||{};
+  for(const [k,n,c,d] of BENCH){const r=k==='naive_d7'?[0,1]:k==='naive_d1'?[2,6]:[7,7];if(b[k]!=null)segs.push({n,c,v:b[k],from:r[0],to:r[1],dash:d});}}
+ catChart($('#evc'),$('#ev-k'),$('#ev-r'),CUTS,ser,segs);
+ const n=first.n||0,unit=evKind==='point'?'RMSE / Tag':'Pinball / Tag';
+ const pts=m=>C[`${m}_${evKind}`]?.points||[];
+ $('#evtab').innerHTML=`<tr><th>Cut-off</th>${sel.map(m=>`<th>${MOD[m][0]}<br><small>${unit}</small></th>`+(evKind==='quantile'?`<th>Abd. 95 %</th><th>Breite 95 %</th>`:`<th>Skill<br><small>alle Tage</small></th>`)).join('')}</tr>`+
+  CUTS.map((c,i)=>`<tr><td><i class="dot" style="background:${CUTC[c]}"></i>${c}</td>`+sel.map(m=>{const p=pts(m)[i]||{};
+   if(evKind==='quantile')return `<td>${eur(p.loss,2)}</td><td>${eur(p.cov95,2)}</td><td>${eur(p.w95,0)}</td>`;
+   const t=(E.table||[]).find(x=>x.cutoff===c&&x.model===`${m}_point`);
+   return `<td>${eur(p.loss)}</td><td>${t&&t.skill!=null?`<span style="color:${t.skill>0?'var(--ok)':'var(--bad)'}">${eur(t.skill,2)}</span> <small class="mute">${BENCH.find(b=>b[0]===t.bench)[1]}, n=${t.n_skill}</small>`:'–'}</td>`;}).join('')+'</tr>').join('');
+ $('#ev-n1').textContent=`Kurve und Fehlerspalten: Mittel über die ${n} Liefertage, an denen alle acht Cut-offs eingereicht haben (${(first.days||[]).map(dm).join(', ')||'–'}), also gepaart. `+
+  `Ein Tag, an dem ein Cut-off per R0 die Payloads seines Vorgängers eingereicht hat, zählt wie eingereicht (Gewinn 0). `+
+  (evKind==='point'?`Gestrichelt: Benchmarks auf denselben Tagen, nur über den Cut-offs, zu denen sie öffentlich sind (naiv d-7 bei D-3/D-2, naiv d-1 bei D-1_07–11, EXAA bei D-1_12). Skill = 1 − RMSE / Benchmark-RMSE über alle Tage mit Ist-Preis dieses Cut-offs (n). `:'Überdeckung Soll 0,95; schmaler ist nur bei passender Überdeckung besser. ')+
+  `Bei n < ${E.min_n} nur beschreibend.`;
+ // Hypothesis A
+ $('#evvar').innerHTML=[['as_submitted','Wie eingereicht (primär)'],['without_r0','Ohne R0-Tage (Sensitivität)']].map(([k,l])=>`<button class="chip" aria-pressed="${k===evVar}" data-ev="${k}">${l}</button>`).join('');
+ const A=E.hyp_a||{};
+ $('#evA').innerHTML=`<tr><th>Modell</th><th>Schritt</th><th>neue Information</th><th>n</th><th>Fehler vorher → nachher</th><th>Gewinn</th><th>Tage besser</th><th>GW p<br><small>zweiseitig</small></th><th>Holm p</th></tr>`+
+  ['nn_point','nn_quantile','sqra_point','sqra_quantile','ensemble_point','ensemble_quantile'].map(mk=>Object.entries(A[mk]?.[evVar]||{}).map(([st,r],i)=>
+   `<tr${mk.startsWith('nn')?' style="font-weight:600"':''}><td>${i?'':lab(mk)}</td><td>${st.split('->').map(CL).join(' → ')}</td><td>${esc(r.info)}</td><td>${r.n}</td>`+
+   `<td>${r.n?`${eur(r.loss_a,2)} → ${eur(r.loss_b,2)}`:'–'}</td><td>${r.gain_pct==null?'–':`<span style="color:${r.gain_pct>0?'var(--ok)':'var(--bad)'}">${r.gain_pct>0?'+':''}${eur(r.gain_pct,1)} %</span>`}</td>`+
+   `<td>${r.share_better==null?'–':eur(100*r.share_better,0)+' %'}</td><td>${pfmt(r.gw_p)}</td><td>${pfmt(r.holm_p)}${r.n&&r.descriptive?' <small class="mute">beschr.</small>':''}</td></tr>`).join('')).join('');
+ $('#ev-nA').textContent=`Vorab festgelegte Nachbarvergleiche (Reihenfolge 09.12.): 09 → 10 MaxBex, 10 → 11 Day-Ahead-Last, 11 → 12 EXAA. Hypothese A betrifft das NN (fett), die anderen Modelle zum Vergleich. `+
+  `Nur Liefertage ab ${dm(E.phase2_from)} (Phase 2: D-1_10 = 09 + MaxBex). Gewinn = 1 − Fehler nachher ÷ vorher (Mittel der Tagesfehler, gleiche Tage); Tage besser = Anteil der Tage mit kleinerem Fehler nachher. `+
+  `Giacomini-White (evaluation_core.GW_loss, Punkt auf Tages-MSE) zweiseitig, Holm über die drei Schritte je Modell; GW braucht mindestens 4 Tage. „Ohne R0-Tage“ lässt Tage weg, an denen einer der beiden Cut-offs Vorgänger-Payloads eingereicht hat. Bei n < ${E.min_n} nur beschreibend.`;
+ // Hypothesis B
+ const B=E.hyp_b||{};
+ $('#evB').innerHTML=`<tr><th></th><th>n</th><th>Verbesserung LEAR/SQRA</th><th>Verbesserung NN</th><th>Ø Differenz d</th><th>Tage d &gt; 0</th><th>GW p<br><small>einseitig, d &gt; 0</small></th></tr>`+
+  [['point','Punkt (RMSE / Tag)'],['quantile','Quantil (Pinball / Tag)']].map(([k,l])=>{const r=B[k]||{};
+   return `<tr><td>${l}</td><td>${r.n??0}</td><td>${r.n?eur(r.improvement_lear,2):'–'}</td><td>${r.n?eur(r.improvement_nn,2):'–'}</td>`+
+    `<td>${r.n?`<span style="color:${r.mean_d>0?'var(--ok)':'var(--bad)'}">${r.mean_d>0?'+':''}${eur(r.mean_d,2)}</span>`:'–'}</td><td>${r.share_d_pos==null?'–':eur(100*r.share_d_pos,0)+' %'}</td><td>${pfmt(r.gw_p_one_sided)}${r.n&&r.descriptive?' <small class="mute">beschr.</small>':''}</td></tr>`;}).join('');
+ $('#ev-nB').textContent=`Je Tag d = (Fehler 11 − Fehler 12) bei LEAR/SQRA minus dasselbe beim NN; Hypothese B: Ø d > 0 (LEAR profitiert stärker von EXAA). `+
+  `LEAR-Seite sind die eingereichten SQRA-Payloads (Punkt: SQRA-Median; der Backtest in umsetzung_d1.md 5.5 nahm für Punkt LEAR Ø3 Fenster). Punkt: d in RMSE / Tag, getestet auf Tages-MSE. Gleiche Tage wie A ab ${dm(E.phase2_from)}. Bei n < ${E.min_n} nur beschreibend.`;
+}
+
+// category chart (x = cut-offs), lines per series, horizontal benchmark segments; hover/tap shows the values
+function catChart(box,keyEl,readEl,cats,S,segs){
+ keyEl.innerHTML=S.map(s=>`<span style="--c:${s.c}">${esc(s.n)}</span>`).join('')+segs.map(s=>`<span style="--c:${s.c}">${esc(s.n)}</span>`).join('');
+ box.innerHTML='<svg></svg>';const svg=box.firstChild;readEl.textContent='Tippe auf einen Cut-off für die Werte';
+ const draw=()=>{const W=box.clientWidth,H=box.clientHeight,L=44,R=12,T=10,B=26;if(W<=L+R||H<=T+B)return;
+  // y range from the model lines; a benchmark far above them (naive d-7 after a price drop) is drawn at the top with its value
+  const sv=S.flatMap(s=>s.v).filter(v=>v!=null),smax=sv.length?Math.max(...sv):0;
+  const all=sv.concat(segs.map(s=>s.v).filter(v=>v!=null&&(!sv.length||v<=1.6*smax)));
+  if(!all.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Noch keine gemeinsamen Tage mit Ist-Preis</text>`;return;}
+  let lo=0,hi=Math.max(...all)*1.08;const st=hi>400?100:hi>200?50:hi>80?20:hi>40?10:hi>10?2:.5;hi=Math.ceil(hi/st)*st;
+  const n=cats.length,x=i=>L+(W-L-R)*(i+.5)/n,y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
+  let g='';for(let v=lo;v<=hi+1e-9;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${COL.grid}"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${+v.toFixed(1)}</text>`;
+  g+=cats.map((c,i)=>`<text x="${x(i)}" y="${H-6}" text-anchor="middle">${W<520?c.replace('D-1_',''):c}</text>`).join('');
+  const hw=(W-L-R)/n*.42;
+  g+=segs.map(s=>{const off=s.v>hi,yy=off?T+2:y(s.v);
+   return `<line x1="${x(s.from)-hw}" x2="${x(s.to)+hw}" y1="${yy}" y2="${yy}" stroke="${s.c}" stroke-width="2" stroke-dasharray="${s.dash}"/>`+
+    (off?`<text x="${(x(s.from)+x(s.to))/2}" y="${T+16}" text-anchor="middle" fill="${s.c}">↑ ${esc(s.n)} ${eur(s.v,0)}</text>`:'');}).join('');
+  for(const s of S){const d=s.v.map((v,i)=>v==null?'':`${i&&s.v[i-1]!=null?'L':'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+   g+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2.2" ${s.dash?`stroke-dasharray="${s.dash}"`:''}/>`+s.v.map((v,i)=>v==null?'':`<circle cx="${x(i)}" cy="${y(v)}" r="3.2" fill="${s.c}"/>`).join('');}
+  svg.innerHTML=g+`<line id="cur" y1="${T}" y2="${H-B}" stroke="${COL.mute}" opacity="0"/>`;
+  const mv=e=>{const r=svg.getBoundingClientRect(),cx=(e.touches?e.touches[0].clientX:e.clientX)-r.left;
+   const i=Math.max(0,Math.min(n-1,Math.floor((cx-L)/(W-L-R)*n)));const c=svg.querySelector('#cur');c.setAttribute('x1',x(i));c.setAttribute('x2',x(i));c.setAttribute('opacity',1);
+   const bs=segs.filter(s=>i>=s.from&&i<=s.to);
+   readEl.innerHTML=`<b>${cats[i]}</b> · `+S.map(s=>`${esc(s.n)} ${s.v[i]==null?'–':eur(s.v[i],2)}`).join(' · ')+bs.map(s=>` · ${esc(s.n)} ${eur(s.v,2)}`).join('');};
+  svg.onmousemove=mv;svg.ontouchmove=mv;svg.ontouchstart=mv;};
+ if(box._ro)box._ro.disconnect();box._ro=new ResizeObserver(draw);box._ro.observe(box);
 }
 
 function runsView(f='all'){
@@ -655,7 +763,7 @@ if(!LOOKS.some(x=>x[0]===look))look='apple';
 function setLook(l){look=l;document.documentElement.setAttribute('data-look',l);
  try{localStorage.setItem('look',l);}catch{}
  $('#looks').innerHTML='<span>Designvorschlag</span>'+LOOKS.map(([k,n])=>`<button class="chip" aria-pressed="${k===look}" data-look-btn="${k}">${n}</button>`).join('');
- applyLook();dash();fcView();}
+ applyLook();dash();fcView();evView();}
 setLook(look);runsView();logView();
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>setLook(look));}catch{}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
@@ -671,6 +779,10 @@ document.addEventListener('click',e=>{
  const l=e.target.closest('[data-lf]');if(l){lf=l.dataset.lf;document.querySelectorAll('[data-lf]').forEach(x=>x.setAttribute('aria-pressed',x===l));logView();}
  const lb=e.target.closest('[data-look-btn]');if(lb)setLook(lb.dataset.lookBtn);
  const tb=e.target.closest('[data-test]');if(tb){showTest=!showTest;applyFc();fcView();}
+ const ekb=e.target.closest('[data-ek]');if(ekb){evKind=ekb.dataset.ek;evView();}
+ const emb=e.target.closest('[data-em]');if(emb){const m=emb.dataset.em;if(evMods.has(m)){if(evMods.size>1)evMods.delete(m);}else evMods.add(m);evView();}
+ const evb=e.target.closest('[data-ev]');if(evb){evVar=evb.dataset.ev;evView();}
+ const fbb=e.target.closest('[data-fb]');if(fbb&&!fbb.disabled){const k=fbb.dataset.fb;fcBench.has(k)?fcBench.delete(k):fcBench.add(k);fcView();}
  const fpb=e.target.closest('[data-fp]');if(fpb){fcP=fpb.dataset.fp;fcView();}
  // cut-offs and models: multi-select, at least one stays chosen
  const fcb=e.target.closest('[data-fc]');if(fcb){const c=fcb.dataset.fc;if(fcCuts.has(c)){if(fcCuts.size>1)fcCuts.delete(c);}else fcCuts.add(c);fcView();}

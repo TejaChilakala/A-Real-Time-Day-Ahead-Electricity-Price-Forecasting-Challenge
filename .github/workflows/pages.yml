@@ -5,7 +5,7 @@ name: Monitor web app
 on:
   push:
     branches: [main]
-    paths: ["results/live/**", "data/training/entsoe/**", "webapp/**", ".github/workflows/pages.yml"]
+    paths: ["results/live/**", "data/training/entsoe/**", "webapp/**", "scripts/analysis/live_eval.py", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:

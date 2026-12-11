@@ -252,6 +252,7 @@ def load_module(name: str, rel: str):
 
 RUN_STATUS = load_module("run_status", "pipeline/operational/run_status.py")
 SCHEDULE = load_module("schedule", "pipeline/operational/schedule.py")
+LIVE_EVAL = load_module("live_eval", "scripts/analysis/live_eval.py")  # benchmarks, Hypothesis A/B, information gain
 MODELS = ("ensemble", "sqra", "nn")
 CUTOFFS = ("D-3", "D-2", "D-1_07", "D-1_08", "D-1_09", "D-1_10", "D-1_11", "D-1_12")
 
@@ -301,6 +302,16 @@ def read_actuals(targets: set[str]) -> dict:
     return acts
 
 
+def collect_forecasts() -> dict:
+    """target -> cut-off -> payloads of every live folder."""
+    forecasts: dict[str, dict] = {}
+    for cut in CUTOFFS:
+        for folder in sorted((LIVE / cut).glob("20*")):
+            if (pl := read_payloads(folder)):
+                forecasts.setdefault(folder.name, {})[cut] = pl
+    return forecasts
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--days", type=int, default=7, help="runs of the last N run days")
@@ -309,16 +320,14 @@ def main() -> None:
     if runs:
         last = max(date.fromisoformat(r["day"]) for r in runs)
         runs = [r for r in runs if date.fromisoformat(r["day"]) > last - timedelta(days=a.days)]
-    forecasts: dict[str, dict] = {}  # target -> cut-off -> payloads
-    for cut in CUTOFFS:
-        for folder in sorted((LIVE / cut).glob("20*")):
-            if (pl := read_payloads(folder)):
-                forecasts.setdefault(folder.name, {})[cut] = pl
+    forecasts = collect_forecasts()
     actuals = read_actuals(set(forecasts))
+    bench = LIVE_EVAL.benchmarks(set(forecasts))
     data = {"generated": datetime.now(ZoneInfo("Europe/Berlin")).isoformat(timespec="minutes"), "runs": runs, "forecasts": forecasts,
             "schedule": schedule_rows(), "cutoffs": list(CUTOFFS),
             "deadlines": {c: f"{h:02d}:{m:02d}" for c, (h, m) in SCHEDULE.DEADLINE.items()},
-            "actuals": actuals, "quantiles": [0.025, 0.25, 0.5, 0.75, 0.975]}
+            "actuals": actuals, "bench": bench,
+            "eval": LIVE_EVAL.evaluate(forecasts, actuals, bench), "quantiles": [0.025, 0.25, 0.5, 0.75, 0.975]}
     OUT.write_text("window.DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n",
                    encoding="utf-8")
     VERSION.write_text(json.dumps({"generated": data["generated"]}) + "\n", encoding="utf-8")

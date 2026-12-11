@@ -598,6 +598,25 @@ wird in der Arbeit so berichtet. Das heutige D-1_10 (09 + Last) bleibt nur als b
   RMSE je Tag (Punkt), Pinball je Tag (Quantil), Überdeckung 50/95 %, mittlere Breite 50/95 %, Δ Fehler und Δ Breite
   95 % gepaart gegen den frühesten gewählten Cut-off desselben Modells (n gemeinsame Tage). Bei n < 20 nur beschreibend.
   Übersicht: „Hinweise heute“ nur für die Läufe des Tages; ohne Hinweise entfällt der Kasten.
+- **Live-Auswertung** (11.12.2026, Wunsch Teja; `scripts/analysis/live_eval.py` → `reports/live_eval/summary.json`,
+  Tests `tests/test_live_eval.py`): nur Standardbibliothek, damit der Pages-Build sie rechnet; `webapp/build_data.py`
+  bettet dasselbe Ergebnis in `data.js` ein (App und Arbeit lesen eine Rechnung). Grundlage sind die eingereichten
+  Payloads (Quittung vorhanden) und SDAC; eine R0-Kopie zählt als Prognose des Cut-offs („wie eingereicht“, Teja 09.12.).
+  - Benchmarks (Punkt): naiv d-7, naiv d-1 (montags und am 25./26.12., 01.01. d-7, wie CLAUDE.md), EXAA des Liefertags.
+    Skill = 1 − RMSE/Tag ÷ Benchmark-RMSE/Tag (Mittel der Tageswerte, gleiche Tage) gegen den Benchmark, der zum Cut-off
+    öffentlich ist (D-3/D-2 naiv d-7, D-1_07–11 naiv d-1, D-1_12 EXAA). Prognose-Tab: Benchmarks als Linien und Zeilen,
+    Spalte Skill. Ein Quantil-Benchmark ist weiterhin nicht festgelegt.
+  - Hypothese A: die drei vorab festgelegten Schritte (09 → 10 MaxBex, 10 → 11 Last, 11 → 12 EXAA) je Modell, Liefertage
+    ab 11.12. (Phase 2), GW zweiseitig (Punkt auf Tages-MSE wie `nn_d2_variants._gw`), Holm über die drei Schritte;
+    primär wie eingereicht, Sensitivität ohne R0-Tage. Hypothese B: je Tag d = (L11 − L12)_LEAR − (L11 − L12)_NN,
+    GW einseitig (d > 0). LEAR-Seite = eingereichte SQRA-Payloads (Punkt: SQRA-Median; der Backtest 5.5 nahm LEAR Ø3).
+  - Informationsgewinn: mittlerer Tagesfehler je Cut-off D-3 → D-1_12 auf den Tagen, an denen alle acht eingereicht
+    haben (gepaart), Benchmarks nur über den Cut-offs, zu denen sie öffentlich sind.
+  - GW ohne scipy: `GW_loss` (multivariate, τ = 1) auf einer Verlustreihe hat zwei Regressoren, die χ²(2)-Überlebens-
+    funktion ist exp(−x/2); Gleichheit mit `evaluation_core.GW_loss` an 6 Zufallsreihen geprüft (Abweichung < 1e-9).
+    GW braucht ≥ 4 Tage; bei n < 20 markiert die App „beschreibend“ (Anzeigemarke, keine Testregel).
+  - Stand 11.12. abends (Liefertage mit Ist 07.–11.12., davon 2 mit allen acht Cut-offs, A/B n = 1): alles nur
+    beschreibend; Zahlen nicht in die Arbeit übernehmen, bevor der Live-Test abgeschlossen ist.
 - **Gesundheitscheck ohne Fehlalarm durch Lastrevisionen** (11.12.2026, Teja OK). `test_late_feature_columns_nested`
   verglich die gespeicherten Live-Tabellen von D-1_09 bis D-1_12 auf allen gemeinsamen Tagen ab 01.11. Die Tabellen
   entstehen aber zu verschiedenen Zeiten (D-1_11 10:30, D-1_12 11:00/11:30), und ENTSO-E revidiert die neueste
