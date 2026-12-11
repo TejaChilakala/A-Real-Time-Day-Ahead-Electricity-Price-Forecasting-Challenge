@@ -582,6 +582,16 @@ wird in der Arbeit so berichtet. Das heutige D-1_10 (09 + Last) bleibt nur als b
   (zweites Signal neben der Farbe); Info-Flags grau in der Detailansicht; Gelb in Hell/Zeitung/KIT dunkler
   (Kontrast zur Kartenfarbe vorher 2,7–3,3:1, jetzt 5,0–5,1:1), in Hell auch Grün und Rot (vorher 3,5 bzw. 3,9:1, jetzt je 5,0:1).
   Nebenbei behoben: der Windows-Benutzername stand in `data.js`, wenn Pfade mit `/` geschrieben waren.
+- **Gesundheitscheck ohne Fehlalarm durch Lastrevisionen** (11.12.2026, Teja OK). `test_late_feature_columns_nested`
+  verglich die gespeicherten Live-Tabellen von D-1_09 bis D-1_12 auf allen gemeinsamen Tagen ab 01.11. Die Tabellen
+  entstehen aber zu verschiedenen Zeiten (D-1_11 10:30, D-1_12 11:00/11:30), und ENTSO-E revidiert die neueste
+  Lastprognose dazwischen: 10.12. Nachbarlast für 11.12. 80 392,8 → 80 071,8 MW (−321 MW, −0,4 %). Folge: Test
+  fehlgeschlagen ab dem D-1_12-Lauf bis zum Neubau beider Tabellen im Nachttraining (04:14/04:36), 13 gelbe Läufe am
+  10./11.12., jeweils mit dem Code von `live-ok` (identisch mit dem aktuellen, also ohne Wirkung auf die Prognosen).
+  Jetzt vergleicht der Test nur Liefertage, die mindestens 2 Tage älter sind als der neueste Tag aller vier Tabellen.
+  Nachgestellt (Tabellen hier gebaut, −321 MW auf `load_nb` in D-1_12): Revision am neuesten Tag mit Last (11.12.)
+  alter Test fehlgeschlagen, neuer bestanden; Abweichung am 10.12. oder 07.12. schlägt weiter fehl.
+  Die Web-App zählte fehlgeschlagene Tests als 0 („1 failed, 46 passed“ beginnt mit „failed“); behoben.
 - **Monitor-App** (`webapp/`): alle acht Cut-offs, Zeitplan aus `schedule.py` (in `data.js`), Rückfall-Grund je Kachel.
   Korrekturen nach unabhängiger Prüfung der D-1-Anzeige (09.12.2026, Daten 08./09.12., 26 D-1-Logs):
   - `build_data.py` liest das JSON-Log (`run_log.json`, `prefit_log.json`, `prepare_log.json`, `run_log_r0.json`)

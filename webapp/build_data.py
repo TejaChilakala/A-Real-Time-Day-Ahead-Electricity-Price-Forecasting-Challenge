@@ -158,9 +158,10 @@ def parse_run(f: Path) -> dict | None:
                 exit_code = int(line.rsplit(" ", 1)[1])
             except ValueError:
                 pass
-        t = re.search(r"(\d+) passed(?:, (\d+) failed)?", line)
-        if t:
-            tests = {"passed": int(t.group(1)), "failed": int(t.group(2) or 0)}
+        # pytest summary, e.g. "1 failed, 46 passed in 39.71s" (pytest puts "failed" first)
+        if re.search(r"\d+ passed", line) and re.search(r" in [\d.]+s", line):
+            cnt = lambda w: int(m.group(1)) if (m := re.search(rf"(\d+) {w}", line)) else 0
+            tests = {"passed": cnt("passed"), "failed": cnt("failed")}
     n_transcript = len(steps)
     js = json_log(cutoff, day, prefit, r0, steps, hd["duration"])
     if js:

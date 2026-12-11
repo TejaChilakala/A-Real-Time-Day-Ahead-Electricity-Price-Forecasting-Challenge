@@ -103,18 +103,25 @@ def test_late_cutoffs_add_one_information_each():
 
 
 def test_late_feature_columns_nested():
-    """Each later table = previous table + the new columns; shared columns identical on common rows."""
+    """Each later table = previous table + the new columns; shared columns identical on common rows.
+
+    The live caches on the VM are rebuilt by each run at its own time, and ENTSO-E revises the newest load forecasts
+    in between (10.12.2026: neighbour load for 11.12. -321 MW between the 10:30 and the 11:00 run). Only delivery
+    days at least two days older than the newest day in all four tables are compared, so a revision is no failure."""
     if not all((fb.OUT_DIR / f"features_{c}_live.parquet").exists() for c in ("D-1_09", *I.LATE)):
         pytest.skip("feature caches of D-1_09..12 not built on this machine (e.g. the VM health check)")
     t = {c: I.load_cache(c, check_inputs=False, live=True) for c in ("D-1_09", "D-1_10", "D-1_11", "D-1_12")}
     new = {"D-1_10": {"maxbex_imp", "maxbex_exp", "netpos_min", "netpos_max"},
            "D-1_11": {"load_de", "load_nb"}, "D-1_12": {"exaa_lag0"}}
     winter = pd.Timestamp("2026-11-01")
+    newest = min(pd.DatetimeIndex(x.index.get_level_values(0)).max() for x in t.values())
+    settled = newest - pd.Timedelta(days=2)
     for prev, cur in (("D-1_09", "D-1_10"), ("D-1_10", "D-1_11"), ("D-1_11", "D-1_12")):
         a, b = t[prev], t[cur]
         assert set(b.columns) - set(a.columns) == new[cur] and not set(a.columns) - set(b.columns)
         common = a.index.intersection(b.index)
-        common = common[pd.DatetimeIndex(common.get_level_values(0)) >= winter]
+        days = pd.DatetimeIndex(common.get_level_values(0))
+        common = common[(days >= winter) & (days <= settled)]
         same = [c for c in a.columns if c != "cutoff"]
         pd.testing.assert_frame_equal(a.loc[common, same], b.loc[common, same])
 
