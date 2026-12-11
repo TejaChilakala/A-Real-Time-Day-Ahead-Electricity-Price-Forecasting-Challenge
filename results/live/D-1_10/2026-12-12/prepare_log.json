@@ -1,0 +1,75 @@
+{
+ "steps": [
+  {
+   "step": "start",
+   "t_s": 0.0,
+   "cutoff": "D-1_10",
+   "run_date": "2026-12-11",
+   "target": "2026-12-12",
+   "jobs": 2
+  },
+  {
+   "step": "fetch prices",
+   "t_s": 11.2,
+   "returncode": 0
+  },
+  {
+   "step": "fetch ICON-D2 (DWD)",
+   "t_s": 12.2,
+   "returncode": 0,
+   "fetched_at": "2026-12-11T09:06:05+01:00"
+  },
+  {
+   "step": "fetch MaxBex",
+   "t_s": 17.2,
+   "returncode": 0,
+   "fetched_at": "2026-12-11T09:06:10+01:00",
+   "delivery_day": "2026-12-12",
+   "complete": false
+  },
+  {
+   "step": "fetch week load",
+   "t_s": 34.1,
+   "returncode": 0
+  },
+  {
+   "step": "fetch gas",
+   "t_s": 42.0,
+   "rc_final": 0,
+   "rc_preliminary": 0
+  },
+  {
+   "step": "features",
+   "t_s": 77.8,
+   "n_days": 411
+  },
+  {
+   "step": "history",
+   "t_s": 78.1,
+   "calib_days": 60,
+   "missing": 0
+  },
+  {
+   "step": "prefit LEAR",
+   "t_s": 80.7,
+   "windows": [],
+   "kept": [
+    56,
+    112,
+    364
+   ],
+   "seconds": 0.2
+  },
+  {
+   "step": "prefit NN point",
+   "t_s": 80.9,
+   "kept": true
+  },
+  {
+   "step": "prefit NN quantile",
+   "t_s": 81.1,
+   "kept": true
+  }
+ ],
+ "flags": []
+}
