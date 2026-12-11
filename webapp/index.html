@@ -132,7 +132,13 @@ h2{font-size:20px;font-weight:800;margin:0 0 10px}
 .issues li i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--c);margin-top:7px}
 .issues li div{flex:1}.issues li small{color:var(--mute);display:block;font-size:13px}
 /* charts */
-.fig{position:relative;height:220px;margin-top:4px}.fig.tall{height:300px}
+.fig{position:relative;height:220px;margin-top:4px}.fig.tall{height:320px}
+.fccard{position:relative}.zoom{position:relative;height:44px;margin-top:6px;touch-action:none;cursor:grab}.zoom svg{position:absolute;inset:0;width:100%;height:100%}
+.tip{display:none;position:absolute;z-index:5;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:8px 10px;font-size:12px;max-width:min(320px,80vw)}
+.tip .tt{font-weight:600;margin-bottom:4px}.tip table{margin:0;width:auto}.tip td{padding:1px 6px 1px 0;border:0;vertical-align:top;white-space:nowrap}.tip small{color:var(--mute)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
+#fccut,#fcmod{flex-wrap:wrap;overflow:visible}
+.cl{flex:none;align-self:center;font-size:12px;color:var(--mute);min-width:62px}
 .fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .fig text{fill:var(--mute);font:12px var(--font-t)}
 .read{font-size:13px;color:var(--mute);min-height:20px;margin-bottom:4px}.read b{color:var(--ink)}
@@ -213,7 +219,7 @@ nav .badge{position:absolute;top:3px;left:calc(50% + 8px);background:var(--bad);
 </section>
 <section class="dash2">
 <div class="card"><h2 id="mini-t">Abgaben</h2><div class="key" id="mini-k"></div><div id="minis"></div></div>
-<div><h2>Hinweise</h2><ul class="issues" id="issues"></ul></div>
+<div id="issbox"><h2>Hinweise heute</h2><ul class="issues" id="issues"></ul></div>
 </section>
 <p class="note" style="padding:0 var(--pad)" id="src"></p>
 </div>
@@ -230,9 +236,8 @@ nav .badge{position:absolute;top:3px;left:calc(50% + 8px);background:var(--bad);
 <div class="chips" id="fcper" style="margin-bottom:8px"></div>
 <div class="bar"><select id="fcsel" aria-label="Zieltag"></select></div>
 <div class="chips" id="fccut" style="margin-bottom:8px"></div>
-<div class="chips" id="fcmod" style="margin-bottom:8px"></div>
-<div class="chips" id="fcmet" style="margin-bottom:12px"></div>
-<div class="card"><h2 id="fc-t"></h2><div class="key" id="fc-k"></div><div class="read" id="fc-r"></div><div class="fig tall" id="fc"></div></div>
+<div class="chips" id="fcmod" style="margin-bottom:12px"></div>
+<div class="card fccard"><h2 id="fc-t"></h2><div class="key" id="fc-k"></div><div class="fig tall" id="fc"></div><div class="zoom" id="fczoom" title="Ausschnitt verschieben oder an den Rändern ziehen; Doppelklick: alles"></div><div class="tip" id="fc-tip"></div></div>
 <h2 style="margin-top:18px" id="fctab-t"></h2><div style="overflow-x:auto"><table id="fctab"></table></div>
 <p class="note" id="fc-n"></p>
 </section></div>
@@ -334,8 +339,10 @@ function dash(){
  const i=mins.indexOf(Math.min(...mins)),[t,c,kk]=SCHED[i],dd=mins[i];
  $('#next').innerHTML=`<div class="cd">${dd>=60?Math.floor(dd/60)+' h ':''}${dd%60} min</div><div><small>Nächster Lauf</small><strong>${t} · ${c} ${kk}</strong><small>auf der KIT-VM, Berliner Zeit</small></div>`;
  // issues
- const iss=runs.filter(r=>stOf(r)==='bad'||r.status==='warn').reverse().sort((a,b)=>(stOf(a)==='bad'?0:1)-(stOf(b)==='bad'?0:1)).slice(0,5);
- $('#issues').innerHTML=iss.map(r=>`<li data-run="${r.id}" style="--c:${ST[stOf(r)][0]}"><i></i><div><b>${r.cutoff} ${KL(r)} ${dm(r.day)} ${r.time}</b> · ${runLab(r)}<small>${esc(why(r)).slice(0,140)}</small></div></li>`).join('')||'<li><div>Keine Hinweise</div></li>';
+ // only today's runs (the ones the tiles above show); the box disappears when there is nothing to report
+ const iss=todays.filter(r=>stOf(r)==='bad'||r.status==='warn').reverse().sort((a,b)=>(stOf(a)==='bad'?0:1)-(stOf(b)==='bad'?0:1));
+ $('#issbox').style.display=iss.length?'':'none';
+ $('#issues').innerHTML=iss.map(r=>`<li data-run="${r.id}" style="--c:${ST[stOf(r)][0]}"><i></i><div><b>${r.cutoff} ${KL(r)} ${dm(r.day)} ${r.time}</b> · ${runLab(r)}<small>${esc(why(r)).slice(0,140)}</small></div></li>`).join('');
  // mini charts: what was submitted on the latest run day with a submission (today, else the day before)
  const subDay=[...days].reverse().find(d=>runs.some(r=>r.day===d&&r.kind==='forecast'&&r.submitted?.length));
  const subs2=CUTS.map(c=>{const r=runs.filter(x=>x.day===subDay&&x.cutoff===c&&x.kind==='forecast'&&x.submitted?.length).pop();
@@ -346,20 +353,17 @@ function dash(){
   chart(box,{bands:P.ensemble_quantile?[{n:'Ensemble 50/95 %',c:COL.band,q:P.ensemble_quantile.values,op:.16}]:[],
    lines:['ensemble','sqra','nn'].filter(m=>P[m+'_point']).map(m=>({n:MOD[m][0]+' Punkt',c:MOD[m][1],v:P[m+'_point'].values,w:m==='ensemble'?2.4:1.5}))},
    i?document.createElement('div'):$('#mini-k'),null);
-  box.onclick=()=>{fcP='day';fcPick.day=x.t;fcC=x.c;fcAuto=false;fcView();go('fc');};});
+  box.onclick=()=>{fcP='day';fcPick.day=x.t;fcCuts=new Set([x.c]);fcView();go('fc');};});
  freshness();
  $('#src').textContent=`Daten aus results/live (VM-Logs und eingereichte Payloads), ${runs.length} Läufe der letzten Tage. Wird nach jedem VM-Lauf automatisch neu gebaut (GitHub Action).`;
 }
 
-// rgb(...) -> the same colour with the hue turned by dh degrees and the lightness changed by dl points (HSL)
-function shade(rgb,dh,dl){const v=(rgb.match(/[\d.]+/g)||[0,0,0]).slice(0,3).map(x=>x/255),[r,g,b]=v,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;
- let h=0,s=0;if(d){s=d/(1-Math.abs(2*l-1));h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;}
- return `hsl(${((h+dh)%360+360)%360} ${Math.round(s*100)}% ${Math.max(20,Math.min(80,Math.round(l*100+dl)))}%)`;}
 const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
 const cv=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color;};
 const MOD={ensemble:['Ensemble'],sqra:['SQRA'],nn:['NN']},CUTC={},COL={};
 function applyLook(){MOD.ensemble[1]=cv('--m-ens');MOD.sqra[1]=cv('--m-sqra');MOD.nn[1]=cv('--m-nn');
- CUTC['D-3']=cv('--c-d3');CUTC['D-2']=cv('--c-d2');CUTC['D-1']=cv('--c-d1');['D-1_07','D-1_08','D-1_09','D-1_10','D-1_11','D-1_12'].forEach((c,i)=>CUTC[c]=shade(CUTC['D-1'],(i-2.5)*22,(i-2.5)*-4));
+ // one distinct hue per cut-off (several cut-offs in one chart must stay apart; the shades of one blue did not)
+ Object.assign(CUTC,{'D-3':'#e8590c','D-2':'#2f9e44','D-1_07':'#1971c2','D-1_08':'#7048e8','D-1_09':'#0c8599','D-1_10':'#868e96','D-1_11':'#a0522d','D-1_12':'#c2255c'});
  Object.assign(COL,{band:cv('--band'),grid:cv('--grid'),mute:cv('--mute'),act:cv('--act'),warn:cv('--warn')});
  document.querySelector('meta[name=theme-color]').content=cv('--bg');}
 const CUTS=['D-3','D-2','D-1_07','D-1_08','D-1_09','D-1_10','D-1_11','D-1_12'];
@@ -406,6 +410,7 @@ const addD=(s,n)=>{const d=new Date(s+'T12:00Z');d.setUTCDate(d.getUTCDate()+n);
 const monday=s=>addD(s,-((new Date(s+'T12:00Z').getUTCDay()+6)%7));
 const isoWeek=s=>{const d=new Date(addD(s,3-((new Date(s+'T12:00Z').getUTCDay()+6)%7))+'T12:00Z'),j=new Date(Date.UTC(d.getUTCFullYear(),0,4,12));return 1+Math.round(((d-j)/864e5-3+(j.getUTCDay()+6)%7)/7);};
 const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const wd=t=>new Date(t+'T12:00Z').toLocaleDateString('de-DE',{weekday:'short',timeZone:'UTC'});
 // Test runs (payload built, never submitted) are hidden unless "Probeläufe" is switched on
 const FC_ALL=D.forecasts,FC_SENT={};
 for(const [t,cs] of Object.entries(FC_ALL))for(const [c,ks] of Object.entries(cs)){const sent=Object.fromEntries(Object.entries(ks).filter(([,p])=>p.sent));
@@ -414,130 +419,151 @@ let showTest=false,TDAYS=[];
 function applyFc(){D.forecasts=showTest?FC_ALL:FC_SENT;TDAYS=Object.keys(D.forecasts).sort();}
 applyFc();
 const PER={day:t=>t,week:monday,month:t=>t.slice(0,7)};
-const perLabel=(p,k)=>p==='day'?`Zieltag ${dm(k)} · ${CUTS.filter(c=>D.forecasts[k][c]).join(', ')}`:p==='week'?`KW ${isoWeek(k)} · ${dm(k)}–${dm(addD(k,6))}`:`${MON[+k.slice(5,7)-1]} ${k.slice(0,4)}`;
+const perLabel=(p,k)=>p==='day'?`Zieltag ${wd(k)} ${dm(k)}`:p==='week'?`KW ${isoWeek(k)} · ${dm(k)}–${dm(addD(k,6))}`:`${MON[+k.slice(5,7)-1]} ${k.slice(0,4)}`;
 const perDays=(p,k)=>{if(p==='day')return [k];if(p==='week')return [...Array(7)].map((_,i)=>addD(k,i));
  const out=[];for(let d=k+'-01';d.startsWith(k);d=addD(d,1))out.push(d);return out;};
-let fcP='day',fcMet='mean';const fcPick={};
+const isQ=k=>k.endsWith('_quantile'),modOf=k=>k.split('_')[0];
+const DASH={ensemble:'',sqra:'7 4',nn:'2 3'};
+// state of the forecast tab: period, chosen period per kind, cut-offs and models (multi-select), zoom window in days
+let fcP='day',fcCuts=null,fcMods=new Set(['ensemble_point','ensemble_quantile']),fcZoom=null,fcZoomKey='';const fcPick={};
+
 function fcView(){
- $('#fcper').innerHTML=[['day','Tag'],['week','Woche'],['month','Monat']].map(([k,l])=>`<button class="chip" aria-pressed="${k===fcP}" data-fp="${k}">${l}</button>`).join('');
+ $('#fcper').innerHTML=[['day','Tag'],['week','Woche'],['month','Monat']].map(([k,l])=>`<button class="chip" aria-pressed="${k===fcP}" data-fp="${k}">${l}</button>`).join('')
+  +`<button class="chip" aria-pressed="${showTest}" data-test="1" title="Nicht eingereichte Probeläufe einblenden" style="margin-left:auto">Probeläufe</button>`;
  const keys=[...new Set(TDAYS.map(PER[fcP]))].sort().reverse();
  if(!keys.includes(fcPick[fcP]))fcPick[fcP]=keys[0];
  $('#fcsel').innerHTML=keys.map(k=>`<option value="${k}"${k===fcPick[fcP]?' selected':''}>${perLabel(fcP,k)}</option>`).join('');
  $('#fcsel').setAttribute('aria-label',fcP==='day'?'Zieltag':'Zeitraum');
- $('#fcmet').style.display=fcP==='day'?'none':'';
- if(!keys.length){$('#fccut').innerHTML=`<button class="chip" aria-pressed="${showTest}" data-test="1">Probeläufe</button>`;$('#fc-t').textContent='Noch keine eingereichten Prognosen';return;}
- fcP==='day'?fcDay():fcAgg();
+ if(!keys.length){$('#fccut').innerHTML=$('#fcmod').innerHTML='';$('#fc-t').textContent='Noch keine eingereichten Prognosen';return;}
+ const key=fcPick[fcP],cal=perDays(fcP,key),F=t=>D.forecasts[t]||{};
+ // cut-offs and models with at least one forecast in the period; keep the choice where it still applies
+ const cuts=CUTS.filter(c=>cal.some(t=>F(t)[c]));
+ if(!fcCuts||!cuts.some(c=>fcCuts.has(c)))fcCuts=new Set([cuts[cuts.length-1]]);
+ const selC=cuts.filter(c=>fcCuts.has(c));
+ const mods=SUBK.filter(k=>selC.some(c=>cal.some(t=>F(t)[c]?.[k])));
+ if(!mods.some(k=>fcMods.has(k)))fcMods=new Set([mods.includes('ensemble_point')?'ensemble_point':mods[0]]);
+ const selM=mods.filter(k=>fcMods.has(k));
+ $('#fccut').innerHTML=`<span class="cl">Cut-offs</span>`+cuts.map(c=>`<button class="chip" aria-pressed="${fcCuts.has(c)}" data-fc="${c}"><i class="dot" style="background:${CUTC[c]}"></i>${c}</button>`).join('');
+ $('#fcmod').innerHTML=`<span class="cl">Modelle</span>`+SUBK.map(k=>`<button class="chip" aria-pressed="${fcMods.has(k)}" data-fm="${k}" ${mods.includes(k)?'':'disabled style="opacity:.4"'}><i class="dot" style="background:${MOD[modOf(k)][1]}${isQ(k)?';opacity:.45':''}"></i>${lab(k)}</button>`).join('');
+ // series: colour = cut-off when several cut-offs are chosen, else model; line style = model
+ const byCut=selC.length>1,S=[];
+ for(const c of selC)for(const k of selM){
+  const ps=cal.map(t=>F(t)[c]?.[k]||null);if(!ps.some(Boolean))continue;
+  const col=byCut?CUTC[c]:MOD[modOf(k)][1],nm=(byCut?c+' · ':'')+lab(k)+(ps.some(p=>p?.from)?' (R0)':'');
+  if(isQ(k)){S.push({type:'band',n:nm,c:k.startsWith('ensemble')&&!byCut?COL.band:col,q:ps.map(p=>p?.values||null),op:byCut?.07:.1});
+   S.push({type:'line',n:nm+' Median',c:col,v:ps.map(p=>p?p.values.map(r=>r[2]):null),w:1.3,dash:'1.5 3'});}
+  else S.push({type:'line',n:nm,c:col,v:ps.map(p=>p?.values||null),w:2,dash:byCut?DASH[modOf(k)]:''});}
+ const ya=cal.map(t=>D.actuals?.[t]||null);
+ if(ya.some(Boolean))S.push({type:'line',n:'Ist (SDAC)',c:COL.act,v:ya,w:2.4,act:true});
+ $('#fc-t').textContent=`${perLabel(fcP,key)} · ${selC.join(', ')}`;
+ const zk=fcP+key;if(fcZoomKey!==zk||!fcZoom){fcZoom=[0,cal.length];fcZoomKey=zk;}
+ tsChart($('#fc'),$('#fczoom'),$('#fc-tip'),$('#fc-k'),S,cal);
+ fcMetrics(cal,selC,selM);
 }
-const METOK=(met,k)=>met==='mean'||(met==='rmse'&&k.endsWith('point'))||((met==='pinball'||met==='cov')&&k.endsWith('quantile'));
-function val(t,c,k,met){const p=D.forecasts[t]?.[c]?.[k],y=D.actuals?.[t];if(!p)return null;
- if(met==='mean')return mean(pointOf(k,p));if(met==='err'||met==='rmse'||met==='pinball')return score(k,p,y);
- return k.endsWith('quantile')?cover(p,y,0,4):null;}
-function fcAgg(){
- const key=fcPick[fcP],cal=perDays(fcP,key),td=cal.filter(t=>D.forecasts[t]);
- const cuts=CUTS.filter(c=>td.some(t=>D.forecasts[t][c])),hasY=td.some(t=>D.actuals?.[t]);
- if((fcC==='all'&&cuts.length<2)||(fcC!=='all'&&!cuts.includes(fcC))||(fcAuto&&cuts.length>1&&fcC!=='all')){fcC=cuts.length>1?'all':cuts[0];fcAuto=true;}
- if(!hasY)fcMet='mean';if(fcC==='all'&&!METOK(fcMet,fcM))fcMet=fcM.endsWith('point')?'rmse':'pinball';
- $('#fccut').innerHTML=(cuts.length>1?[['all','Alle Cut-offs']]:[]).concat(cuts.map(c=>[c,c])).map(([k,l])=>`<button class="chip" aria-pressed="${k===fcC}" data-fc="${k}">${l}</button>`).join('')+`<button class="chip" aria-pressed="${showTest}" data-test="1" title="Nicht eingereichte Probeläufe einblenden">Probeläufe</button>`;
- $('#fcmod').innerHTML=SUBK.map(k=>`<button class="chip" aria-pressed="${fcC==='all'?k===fcM:fcSel.has(k)}" data-fm="${k}" style="${k.endsWith('quantile')?'border-style:dashed':''}">${lab(k)}</button>`).join('');
- const METS=[['mean','Tagesmittel'],['rmse','RMSE (Punkt)'],['pinball','Pinball (Quantil)'],['cov','Abdeckung 95 %']];
- $('#fcmet').innerHTML=METS.map(([k,l])=>`<button class="chip" aria-pressed="${k===fcMet}" data-fx="${k}" ${k!=='mean'&&!hasY?'disabled style="opacity:.4"':''}>${l}</button>`).join('');
- const lines=fcC==='all'
-  ?cuts.map(c=>({n:c,c:CUTC[c],v:cal.map(t=>val(t,c,fcM,fcMet))}))
-  :SUBK.filter(k=>fcSel.has(k)&&METOK(fcMet,k)).map(k=>({n:lab(k),c:MOD[k.split('_')[0]][1],v:cal.map(t=>val(t,fcC,k,fcMet)),dash:k.endsWith('quantile')})).filter(s=>s.v.some(v=>v!=null));
- if(fcMet==='mean'&&hasY)lines.push({n:'Ist (SDAC)',c:COL.act,v:cal.map(t=>mean(D.actuals?.[t])),w:2.6});
- const unit=fcMet==='cov'?'Anteil':'€/MWh';
- $('#fc-t').textContent=`${fcC==='all'?lab(fcM)+' · alle Cut-offs':fcC} · ${perLabel(fcP,key)}`;
- dayChart($('#fc'),lines,cal,$('#fc-k'),$('#fc-r'),unit,fcMet);
- // table over the period
- const mfmt=k=>k.endsWith('point')?'RMSE':'Pinball';
- if(fcC==='all'){
-  const met=hasY?'err':'mean';
-  $('#fctab-t').textContent=hasY?`Ø Fehler pro Tag je Cut-off (kleiner ist besser)`:'Ø Tagesmittel je Cut-off (€/MWh)';
-  $('#fctab').innerHTML=`<tr><th>Modell</th>${cuts.map(c=>`<th>${c}</th>`).join('')}<th>Δ</th><th>n Δ</th></tr>`+SUBK.map(k=>{
-   const ds=cuts.map(c=>td.filter(t=>val(t,c,k,met)!=null)),v=ds.map((l,i)=>mean(l.map(t=>val(t,cuts[i],k,met))));
-   // Δ paired: earliest and latest cut-off that have this model, on the days where both have it
-   const ia=ds.findIndex(l=>l.length),ib=ds.length-1-[...ds].reverse().findIndex(l=>l.length);
-   const pd=ia>=0&&ib>ia?ds[ia].filter(t=>ds[ib].includes(t)):[];
-   const pa=mean(pd.map(t=>val(t,cuts[ia],k,met))),pb=mean(pd.map(t=>val(t,cuts[ib],k,met)));
-   let d='–';if(pd.length&&pa){const p=(pb-pa)/pa*100;d=(hasY?`<span style="color:${p<0?'var(--ok)':'var(--bad)'}">`:'<span>')+`${p>0?'+':''}${eur(p)} %</span> <small class="mute">${cuts[ia]}→${cuts[ib]}</small>`;}
-   return `<tr${k===fcM?' style="background:var(--card2)"':''}><td>${lab(k)}${hasY?` <small class="mute">${mfmt(k)}</small>`:''}</td>${v.map((x,i)=>`<td>${eur(x)}${ds[i].length?` <small class="mute">n=${ds[i].length}</small>`:''}</td>`).join('')}<td>${d}</td><td>${pd.length}</td></tr>`;}).join('');
-  $('#fc-n').textContent=`Je Cut-off Mittel über seine eigenen Tage im Zeitraum (n je Zelle); die Spalten sind daher nicht gepaart und nur beschreibend vergleichbar. Δ gepaart: frühester gegen spätesten Cut-off mit diesem Modell, nur über gemeinsame Tage (n Δ).`+(hasY?' Signifikanz (GW-Test mit Holm) folgt, sobald genug Tage vorliegen.':` Ist-Preise fehlen für diesen Zeitraum noch, daher nur Tagesmittel statt Fehler.`);
- }else{
-  $('#fctab-t').textContent=`Alle 6 Einreichungen ${fcC} · ${perLabel(fcP,key)}`;
-  $('#fctab').innerHTML=`<tr><th>Modell</th><th>Tage</th><th>Mittel</th><th>95 %</th>${hasY?'<th>Fehler</th><th>Abd. 50/95</th>':''}</tr>`+SUBK.map(k=>{
-   const ds=td.filter(t=>D.forecasts[t][fcC]?.[k]),sent=ds.filter(t=>D.forecasts[t][fcC][k].sent).length,q=k.endsWith('quantile');
-   const w=q?mean(ds.map(t=>mean(D.forecasts[t][fcC][k].values.map(r=>r[4]-r[0])))):null;
-   const dy=ds.filter(t=>D.actuals?.[t]);
-   const c50=q?mean(dy.map(t=>cover(D.forecasts[t][fcC][k],D.actuals[t],1,3))):null,c95=q?mean(dy.map(t=>cover(D.forecasts[t][fcC][k],D.actuals[t],0,4))):null;
-   return `<tr><td>${lab(k)}</td><td>${sent}/${ds.length}</td><td>${eur(mean(ds.map(t=>val(t,fcC,k,'mean'))))}</td><td>${eur(w,0)}</td>${hasY?`<td>${eur(mean(dy.map(t=>val(t,fcC,k,'err'))))} <small class="mute">${mfmt(k)}</small></td><td>${q?`${eur(c50,2)} / ${eur(c95,2)}`:'–'}</td>`:''}</tr>`;}).join('');
-  $('#fc-n').textContent=`Tage: eingereicht / vorhanden im Zeitraum. Fehler und Abdeckung nur über Tage mit Ist-Preis${hasY?'':' (für diesen Zeitraum noch keine)'}.`;
- }
-}
-function dayChart(box,lines,cal,keyEl,readEl,unit,met){
- keyEl.innerHTML=lines.map(s=>`<span style="--c:${s.c}">${esc(s.n)}</span>`).join('');
- box.innerHTML='<svg></svg>';const svg=box.firstChild;readEl.textContent='Tippe auf einen Tag für die Werte';
- const n=cal.length;
- const draw=()=>{const W=box.clientWidth,H=box.clientHeight,L=40,R=10,T=10,B=24;
-  const all=lines.flatMap(s=>s.v).filter(v=>v!=null);
-  if(!all.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">${met==='rmse'?'Wähle ein Punkt-Modell':met==='mean'?'Keine Daten im Zeitraum':'Wähle ein Quantil-Modell'}</text>`;return;}
-  let lo,hi,st;
-  if(met==='cov'){lo=0;hi=1;st=.25;}else{lo=met!=='mean'?0:Math.min(...all);hi=Math.max(...all);st=hi-lo>300?100:hi-lo>120?50:hi-lo>40?20:10;lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;if(hi===lo)hi+=st;}
-  const x=i=>n<2?(L+W-R)/2:L+(W-L-R)*i/(n-1),y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
-  let g='';for(let v=lo;v<=hi+1e-9;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${COL.grid}"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${met==='cov'?Math.round(v*100)+'%':Math.round(v)}</text>`;
-  if(met==='cov')g+=`<line x1="${L}" x2="${W-R}" y1="${y(.95)}" y2="${y(.95)}" stroke="${COL.warn}" stroke-dasharray="3 4"/>`;
-  const every=n>14?(W<420?7:3):1;
-  g+=cal.map((t,i)=>i%every===0||i===n-1?`<text x="${x(i)}" y="${H-5}" text-anchor="middle">${n>7?+t.slice(8,10):new Date(t+'T12:00Z').toLocaleDateString('de-DE',{weekday:'short',timeZone:'UTC'})}</text>`:'').join('');
-  g+=lines.map(s=>{const d=s.v.map((v,i)=>v==null?'':`${i&&s.v[i-1]!=null?'L':'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
-   return `<path d="${d}" fill="none" stroke="${s.c}" stroke-width="${s.w||2}" ${s.dash?'stroke-dasharray="5 4"':''}/>`+s.v.map((v,i)=>v==null?'':`<circle cx="${x(i)}" cy="${y(v)}" r="${n>14?2.5:4}" fill="${s.c}"/>`).join('');}).join('');
-  svg.innerHTML=g+`<line id="cur" y1="${T}" y2="${H-B}" stroke="${COL.mute}" opacity="0"/>`;
-  const mv=e=>{const r=svg.getBoundingClientRect(),cx=(e.touches?e.touches[0].clientX:e.clientX)-r.left;
-   const i=n<2?0:Math.max(0,Math.min(n-1,Math.round((cx-L)/(W-L-R)*(n-1))));const c=svg.querySelector('#cur');c.setAttribute('x1',x(i));c.setAttribute('x2',x(i));c.setAttribute('opacity',1);
-   readEl.innerHTML=`<b>${dm(cal[i])}</b> · `+lines.map(s=>`${esc(s.n)} ${met==='cov'?eur(s.v[i],2):eur(s.v[i])}`).join(' · ')+(met==='cov'?'':' '+unit);};
-  svg.onmousemove=mv;svg.ontouchmove=mv;svg.ontouchstart=mv;};
+
+// time-series chart over the days of the period: x in days (day i, slot j of n -> i + j/n, so DST days with 92/100
+// values keep their own spacing), zoom window fcZoom = [from, to] in days, hover shows all values at the slot
+function tsChart(box,zbox,tip,keyEl,S,cal){
+ const N=cal.length,nOf=i=>{for(const s of S){const a=s.type==='band'?s.q[i]:s.v[i];if(a)return a.length;}return 96;};
+ keyEl.innerHTML=S.map(s=>`<span class="${s.type==='band'?'band':''}" style="--c:${s.c}">${esc(s.n)}${s.type==='band'?' 50/95 %':''}</span>`).join('');
+ box.innerHTML='<svg></svg>';zbox.innerHTML='<svg></svg>';const svg=box.firstChild,zs=zbox.firstChild;tip.style.display='none';
+ const L=44,R=10,T=10,B=24;
+ const hhmm=(j,n)=>{let m=j*15;if(n===92&&j>=8)m+=60;if(n===100&&j>=12)m-=60;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
+ const draw=()=>{
+  const W=box.clientWidth,H=box.clientHeight,[z0,z1]=fcZoom;if(W<=L+R||H<=T+B)return; // tab hidden: drawn when it becomes visible
+  const x=d=>L+(W-L-R)*(d-z0)/(z1-z0);
+  // y range from the visible part only
+  let vals=[];
+  for(let i=Math.max(0,Math.floor(z0));i<Math.min(N,Math.ceil(z1));i++){const n=nOf(i);
+   for(const s of S){const a=s.type==='band'?s.q[i]:s.v[i];if(!a)continue;
+    a.forEach((r,j)=>{const d=i+j/n;if(d<z0-1/n||d>z1)return;if(s.type==='band'){vals.push(r[0],r[4]);}else if(r!=null)vals.push(r);});}}
+  if(!vals.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Keine Werte im Ausschnitt</text>`;drawZoom();return;}
+  let lo=Math.min(...vals),hi=Math.max(...vals);const sp=hi-lo,st=sp>600?200:sp>300?100:sp>120?50:sp>40?20:10;
+  lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;if(hi===lo)hi+=st;
+  const y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
+  let g=`<defs><clipPath id="fcclip"><rect x="${L}" y="0" width="${W-L-R}" height="${H}"/></clipPath></defs>`;
+  for(let v=lo;v<=hi+1e-9;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${COL.grid}"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  // x ticks: hours within a short window, days otherwise
+  const span=z1-z0;let tk='';
+  if(span<=2){const stepH=span<=.6?1:W<420?6:3;
+   for(let i=Math.floor(z0);i<Math.ceil(z1);i++)for(let h=0;h<24;h+=stepH){const d=i+h/24;if(d<z0||d>z1)continue;
+    tk+=`<line x1="${x(d)}" x2="${x(d)}" y1="${T}" y2="${H-B}" stroke="${COL.grid}" opacity="${h?0.5:1}"/><text x="${x(d)}" y="${H-5}" text-anchor="middle">${h?String(h).padStart(2,'0')+'h':dm(cal[i])}</text>`;}}
+  else{const every=Math.max(1,Math.ceil(span/((W-L-R)/(span<=8?62:34))));
+   for(let i=Math.ceil(z0);i<=Math.floor(z1)&&i<=N;i++){if(i<N&&(i%every))continue;tk+=`<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H-B}" stroke="${COL.grid}"/>`;
+    if(i<N&&x(i)+20<W)tk+=`<text x="${x(i)+((x(Math.min(i+1,z1))-x(i))/2>26&&span<=8?(x(Math.min(i+1,z1))-x(i))/2:4)}" y="${H-5}" text-anchor="${span<=8?'middle':'start'}">${span<=8?wd(cal[i])+' '+dm(cal[i]):+cal[i].slice(8,10)}</text>`;}}
+  g+=tk+'<g clip-path="url(#fcclip)">';
+  for(const s of S){
+   if(s.type==='band'){for(const [a,b,o] of [[0,4,1],[1,3,2.2]]){
+     for(let i=0;i<N;i++){const q=s.q[i];if(!q||i+1<z0||i>z1)continue;const n=q.length;
+      const up=q.map((r,j)=>`${x(i+j/n).toFixed(1)},${y(r[b]).toFixed(1)}`),dn=q.map((r,j)=>`${x(i+j/n).toFixed(1)},${y(r[a]).toFixed(1)}`).reverse();
+      g+=`<polygon points="${up.join(' ')} ${dn.join(' ')}" fill="${s.c}" opacity="${s.op*o}"/>`;}}}
+   else{let d='',prev=false;
+    for(let i=0;i<N;i++){const v=s.v[i];if(!v||i+1<z0||i>z1){prev=false;continue;}const n=v.length;
+     v.forEach((p,j)=>{if(p==null){prev=false;return;}d+=`${prev?'L':'M'}${x(i+j/n).toFixed(1)},${y(p).toFixed(1)}`;prev=true;});}
+    g+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="${s.w||1.8}" ${s.dash?`stroke-dasharray="${s.dash}"`:''}/>`;}}
+  svg.innerHTML=g+`</g><line id="cur" y1="${T}" y2="${H-B}" stroke="${COL.mute}" opacity="0"/><g id="dots"></g>`;
+  // hover: nearest quarter-hour, values of every series in a floating box
+  const mv=e=>{const r=svg.getBoundingClientRect(),pt=e.touches?e.touches[0]:e,cx=pt.clientX-r.left;
+   if(cx<L||cx>W-R){tip.style.display='none';return;}
+   const d=z0+(cx-L)/(W-L-R)*(z1-z0),i=Math.min(N-1,Math.max(0,Math.floor(d))),n=nOf(i),j=Math.min(n-1,Math.max(0,Math.round((d-i)*n))),xx=x(i+j/n);
+   const c=svg.querySelector('#cur');c.setAttribute('x1',xx);c.setAttribute('x2',xx);c.setAttribute('opacity',1);
+   let dots='',rows='';
+   for(const s of S){
+    if(s.type==='band'){const q=s.q[i]?.[j];if(!q)continue;rows+=`<tr><td><i class="dot" style="background:${s.c};opacity:.5"></i>${esc(s.n)}</td><td>${eur(q[1],0)}–${eur(q[3],0)} <small>50 %</small><br>${eur(q[0],0)}–${eur(q[4],0)} <small>95 %</small></td></tr>`;}
+    else{const v=s.v[i]?.[j];if(v==null)continue;dots+=`<circle cx="${xx}" cy="${y(v)}" r="3.5" fill="${s.c}" stroke="var(--card)" stroke-width="1.5"/>`;
+     rows+=`<tr><td><i class="dot" style="background:${s.c}"></i>${esc(s.n)}</td><td><b>${eur(v,1)}</b></td></tr>`;}}
+   svg.querySelector('#dots').innerHTML=dots;
+   tip.innerHTML=`<div class="tt">${wd(cal[i])} ${dm(cal[i])} · ${hhmm(j,n)} <small>€/MWh</small></div><table>${rows||'<tr><td>keine Werte</td></tr>'}</table>`;
+   tip.style.display='block';const tw=tip.offsetWidth,bx=box.offsetLeft;
+   tip.style.left=(xx+14+tw>W?Math.max(0,xx-14-tw):xx+14)+bx+'px';tip.style.top=box.offsetTop+8+'px';};
+  svg.onmousemove=mv;svg.ontouchmove=mv;svg.ontouchstart=mv;svg.onmouseleave=()=>{tip.style.display='none';svg.querySelector('#cur')?.setAttribute('opacity',0);svg.querySelector('#dots').innerHTML='';};
+  drawZoom();};
+ // zoom slider: overview of the whole period with a window that can be dragged or resized at both edges
+ const drawZoom=()=>{const W=zbox.clientWidth,H=zbox.clientHeight,X=d=>L+(W-L-R)*d/N,[z0,z1]=fcZoom;if(W<=L+R||H<4)return;
+  const ref=S.find(s=>s.act)||S.find(s=>s.type==='line');let p='';
+  if(ref){const all=ref.v.flat().filter(v=>v!=null),lo=Math.min(...all),hi=Math.max(...all)||1,Y=v=>4+(H-8)*(1-(v-lo)/((hi-lo)||1));let prev=false;
+   for(let i=0;i<N;i++){const v=ref.v[i];if(!v){prev=false;continue;}v.forEach((q,j)=>{if(q==null){prev=false;return;}p+=`${prev?'L':'M'}${X(i+j/v.length).toFixed(1)},${Y(q).toFixed(1)}`;prev=true;});}}
+  zs.innerHTML=`<rect x="${L}" y="0" width="${W-L-R}" height="${H}" rx="6" fill="var(--card2)"/>`+(p?`<path d="${p}" fill="none" stroke="${COL.mute}" stroke-width="1"/>`:'')+
+   `<rect x="${L}" y="0" width="${Math.max(0,X(z0)-L)}" height="${H}" fill="var(--bg)" opacity=".7"/><rect x="${X(z1)}" y="0" width="${Math.max(0,W-R-X(z1))}" height="${H}" fill="var(--bg)" opacity=".7"/>`+
+   `<rect class="zw" x="${X(z0)}" y="1" width="${Math.max(2,X(z1)-X(z0))}" height="${H-2}" rx="5" fill="none" stroke="var(--run)" stroke-width="2"/>`+
+   [z0,z1].map((z,k)=>`<rect class="zh" data-h="${k}" x="${X(z)-5}" y="${H/2-11}" width="10" height="22" rx="4" fill="var(--run)"/>`).join('');};
+ let drag=null;
+ zs.onpointerdown=e=>{const W=zbox.clientWidth,r=zs.getBoundingClientRect(),d=Math.max(0,Math.min(N,(e.clientX-r.left-L)/(W-L-R)*N)),[z0,z1]=fcZoom,px=(W-L-R)/N;
+  const h=Math.abs(d-z0)*px<12?0:Math.abs(d-z1)*px<12?1:d>z0&&d<z1?'m':null;
+  if(h===null){const w=z1-z0,c=Math.max(w/2,Math.min(N-w/2,d));fcZoom=[c-w/2,c+w/2];draw();drag={h:'m',d0:d,z:[...fcZoom]};}else drag={h,d0:d,z:[z0,z1]};
+  zs.setPointerCapture(e.pointerId);e.preventDefault();};
+ zs.onpointermove=e=>{if(!drag)return;const W=zbox.clientWidth,r=zs.getBoundingClientRect(),d=Math.max(0,Math.min(N,(e.clientX-r.left-L)/(W-L-R)*N)),mn=Math.min(N,1/24);
+  let [a,b]=drag.z;if(drag.h==='m'){const dd=Math.max(-a,Math.min(N-b,d-drag.d0));a+=dd;b+=dd;}else if(drag.h===0)a=Math.min(d,b-mn);else b=Math.max(d,a+mn);
+  fcZoom=[a,b];cancelAnimationFrame(zs._raf);zs._raf=requestAnimationFrame(draw);};
+ zs.onpointerup=zs.onpointercancel=()=>{drag=null;};
+ zs.ondblclick=()=>{fcZoom=[0,N];draw();};
  if(box._ro)box._ro.disconnect();box._ro=new ResizeObserver(draw);box._ro.observe(box);
 }
-let fcAuto=true,fcT=null,fcC='all',fcSel=new Set(['ensemble_point','sqra_point','nn_point','ensemble_quantile']),fcM='ensemble_point';
-function fcDay(){
- fcT=$('#fcsel').value;const F=D.forecasts[fcT]||{},y=D.actuals?.[fcT],cuts=CUTS.filter(c=>F[c]);
- if((fcC==='all'&&cuts.length<2)||(fcC!=='all'&&!F[fcC])||(fcAuto&&cuts.length>1&&fcC!=='all')){fcC=cuts.length>1?'all':cuts[0];fcAuto=true;}
- $('#fccut').innerHTML=(cuts.length>1?[['all','Alle Cut-offs']]:[]).concat(cuts.map(c=>[c,c])).map(([k,l])=>`<button class="chip" aria-pressed="${k===fcC}" data-fc="${k}">${l}</button>`).join('')+`<button class="chip" aria-pressed="${showTest}" data-test="1" title="Nicht eingereichte Probeläufe einblenden">Probeläufe</button>`;
- $('#fcmod').innerHTML=SUBK.map(k=>`<button class="chip" aria-pressed="${fcC==='all'?k===fcM:fcSel.has(k)}" data-fm="${k}" style="${k.endsWith('quantile')?'border-style:dashed':''}">${lab(k)}</button>`).join('');
- const day=new Date(fcT+'T12:00').toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});
- const yl=y?[{n:'Ist (SDAC)',c:COL.act,v:y,w:2.6}]:[];
- let spec;
- if(fcC==='all'){
-  const q=fcM.endsWith('quantile');
-  spec={bands:q?cuts.map(c=>({n:`${c} 95 %`,c:CUTC[c],q:F[c][fcM]?.values||[],op:.08})):[],
-   lines:cuts.filter(c=>F[c][fcM]).map(c=>({n:c+(F[c][fcM].from?` (= ${F[c][fcM].from}, R0)`:'')+(q?' Median':''),c:CUTC[c],v:pointOf(fcM,F[c][fcM]),w:c===cuts[cuts.length-1]?2.4:1.6,dash:!!F[c][fcM].from})).concat(yl)};
-  $('#fc-t').textContent=`${lab(fcM)} · Zieltag ${day} · alle Cut-offs`;
- }else{
-  const P=F[fcC];const sel=SUBK.filter(k=>fcSel.has(k)&&P[k]);
-  spec={bands:sel.filter(k=>k.endsWith('quantile')).map(k=>({n:lab(k),c:k.startsWith('ensemble')?COL.band:MOD[k.split('_')[0]][1],q:P[k].values,op:.1})),
-   lines:sel.map(k=>({n:k.endsWith('quantile')?lab(k)+' Median':lab(k),c:MOD[k.split('_')[0]][1],v:pointOf(k,P[k]),dash:k.endsWith('quantile'),w:k.endsWith('point')?2:1.5})).concat(yl)};
-  $('#fc-t').textContent=`${fcC} · Zieltag ${day}`+(Object.values(P).some(p=>p.sent)?'':' · Probelauf, nicht eingereicht');
- }
- chart($('#fc'),spec,$('#fc-k'),$('#fc-r'));
- // table
- const sc=(k,p)=>score(k,p,y), fmtS=k=>k.endsWith('point')?'RMSE':'Pinball';
- if(fcC==='all'){
-  $('#fctab-t').textContent=y?'Fehler je Cut-off (kleiner ist besser)':'Tagesmittel je Cut-off (€/MWh)';
-  $('#fctab').innerHTML=`<tr><th>Modell</th>${cuts.map(c=>`<th>${c}${Object.values(F[c]).some(p=>p.from)?` <small class="mute">R0</small>`:''}</th>`).join('')}<th>${y?'Δ Fehler':'Ø |Revision|'}</th></tr>`+SUBK.map(k=>{
-   const v=cuts.map(c=>F[c][k]?(y?sc(k,F[c][k]):mean(pointOf(k,F[c][k]))):null);
-   const a=cuts.find(c=>F[c][k]),b=[...cuts].reverse().find(c=>F[c][k]);
-   let d='–';
-   if(y&&v[0]!=null&&v[v.length-1]!=null&&cuts.length>1){const p=(v[v.length-1]-v[0])/v[0]*100;d=`<span style="color:${p<0?'var(--ok)':'var(--bad)'}">${p>0?'+':''}${eur(p)} %</span>`;}
-   else if(!y&&a&&b&&a!==b){const pa=pointOf(k,F[a][k]),pb=pointOf(k,F[b][k]);d=eur(mean(pa.map((x,i)=>Math.abs(pb[i]-x))))+' €';}
-   return `<tr${k===fcM?' style="background:var(--card2)"':''}><td>${lab(k)}${y?` <small class="mute">${fmtS(k)}</small>`:''}</td>${v.map(x=>`<td>${eur(x)}</td>`).join('')}<td>${d}</td></tr>`;}).join('');
-  $('#fc-n').textContent=y?'Δ Fehler: Änderung vom frühesten zum spätesten Cut-off; negativ heißt, die spätere Prognose ist besser. Ein Tag ist eine Stichprobe von n = 1, Aussagen erst über viele Tage.'
-   :`Ist-Preise für ${dm(fcT)} liegen noch nicht in data/training (SDAC wird am Vortag gegen 13 Uhr veröffentlicht und beim nächsten VM-Lauf geholt). Bis dahin zeigt die letzte Spalte, wie stark die Prognose zwischen den Cut-offs revidiert wurde (mittlere absolute Änderung je Viertelstunde).`;
- }else{
-  const P=F[fcC];
-  $('#fctab-t').textContent=`Alle 6 Einreichungen ${fcC}`;
-  $('#fctab').innerHTML=`<tr><th>Modell</th><th>Ø</th><th>Min</th><th>Max</th><th>Ø 95 %</th>${y?'<th>Fehler</th><th>Abd. 50/95</th>':''}</tr>`+SUBK.map(k=>{const p=P[k];if(!p)return `<tr><td>${lab(k)}</td><td colspan="${y?6:4}" class="mute">fehlt</td></tr>`;
-   const v=pointOf(k,p),q=k.endsWith('quantile');
-   return `<tr><td>${lab(k)}${p.sent?'':' <small style="color:var(--warn)">nicht eingereicht</small>'}${p.from?` <small class="mute">von ${p.from} (R0)</small>`:''}</td><td>${eur(mean(v))}</td><td>${eur(Math.min(...v),0)}</td><td>${eur(Math.max(...v),0)}</td><td>${q?eur(mean(p.values.map(r=>r[4]-r[0])),0):'–'}</td>${y?`<td>${eur(sc(k,p))} <small class="mute">${fmtS(k)}</small></td><td>${q?`${eur(cover(p,y,1,3),2)} / ${eur(cover(p,y,0,4),2)}`:'–'}</td>`:''}</tr>`;}).join('');
-  $('#fc-n').textContent=`Quelle: die Payloads, wie sie an die Arena gingen (payload_*.json in results/live/${fcC}/${fcT}). Punkt = Challenge 2, Quantil = Challenge 8 mit den Quantilen ${QL.join(', ')}.`+(y?'':' Fehler und Abdeckung erscheinen, sobald Ist-Preise vorliegen.');
- }
+
+// metrics over the whole period (unit of analysis: day): RMSE per day for point forecasts, pinball per day for quantiles,
+// coverage of the 50/95 % intervals and their width; delta against the earliest chosen cut-off on common days
+function fcMetrics(cal,selC,selM){
+ const F=t=>D.forecasts[t]||{},Y=t=>D.actuals?.[t];
+ const fit=(p,y)=>y&&p&&y.length===p.values.length;
+ const rows=[];
+ for(const k of selM)for(const c of selC){const ds=cal.filter(t=>F(t)[c]?.[k]);if(!ds.length)continue;
+  const dy=ds.filter(t=>fit(F(t)[c][k],Y(t)));
+  const err=t=>score(k,F(t)[c][k],Y(t)),wid=(t,a,b)=>mean(F(t)[c][k].values.map(r=>r[b]-r[a]));
+  rows.push({k,c,ds,dy,err,wid});}
+ const hasY=rows.some(r=>r.dy.length);
+ $('#fctab-t').textContent=hasY?'Kennzahlen im Zeitraum':'Kennzahlen im Zeitraum (noch ohne Ist-Preise)';
+ const base={};for(const r of rows)if(!base[r.k])base[r.k]=r; // earliest chosen cut-off per model (rows are in cut-off order)
+ const delta=(r,f,days)=>{const b=base[r.k];if(b===r)return '<small class="mute">Referenz</small>';const com=days(r).filter(t=>days(b).includes(t));if(!com.length)return '–';
+  const va=mean(com.map(t=>f(b,t))),vb=mean(com.map(t=>f(r,t)));if(!va)return '–';const p=(vb-va)/va*100;
+  return `<span style="color:${p<0?'var(--ok)':'var(--bad)'}">${p>0?'+':''}${eur(p)} %</span> <small class="mute">n=${com.length}</small>`;};
+ $('#fctab').innerHTML=`<tr><th>Modell</th><th>Cut-off</th><th>Tage<br><small>mit Ist</small></th><th>RMSE / Tag<br><small>Punkt</small></th><th>Pinball / Tag<br><small>Quantil</small></th><th>Δ Fehler<br><small>ggü. ${selC[0]}</small></th><th>Abd. 50 / 95 %</th><th>Breite 50 / 95 %</th><th>Δ Breite 95 %<br><small>ggü. ${selC[0]}</small></th></tr>`+
+  rows.map(r=>{const q=isQ(r.k),e=mean(r.dy.map(r.err));
+   const c50=q?mean(r.dy.map(t=>cover(F(t)[r.c][r.k],Y(t),1,3))):null,c95=q?mean(r.dy.map(t=>cover(F(t)[r.c][r.k],Y(t),0,4))):null;
+   return `<tr><td><i class="dot" style="background:${MOD[modOf(r.k)][1]}${q?';opacity:.45':''}"></i>${lab(r.k)}</td><td><i class="dot" style="background:${CUTC[r.c]}"></i>${r.c}</td><td>${r.dy.length} / ${r.ds.length}</td>`+
+    `<td>${q?'–':eur(e)}</td><td>${q?eur(e,2):'–'}</td><td>${r.dy.length?delta(r,(x,t)=>x.err(t),x=>x.dy):'–'}</td>`+
+    `<td>${q&&r.dy.length?`${eur(c50,2)} / ${eur(c95,2)}`:'–'}</td><td>${q?`${eur(mean(r.ds.map(t=>r.wid(t,1,3))),0)} / ${eur(mean(r.ds.map(t=>r.wid(t,0,4))),0)}`:'–'}</td>`+
+    `<td>${q?delta(r,(x,t)=>x.wid(t,0,4),x=>x.ds):'–'}</td></tr>`;}).join('');
+ $('#fc-n').textContent=`Über den ganzen Zeitraum, nicht nur den Zoom-Ausschnitt. Einheit ist der Tag: RMSE bzw. Pinball je Tag, dann gemittelt; Überdeckung = Anteil der Viertelstunden im Intervall (Soll 0,50 / 0,95), Breite in €/MWh. Δ gepaart gegen den frühesten gewählten Cut-off desselben Modells, nur über gemeinsame Tage (n); negativ heißt kleiner. Fehler und Überdeckung nur für Tage mit Ist-Preis (SDAC, vom VM-Lauf nach ca. 13 Uhr geholt). Bei n < 20 Tagen nur beschreibend, kein Test.`;
 }
 
 function runsView(f='all'){
@@ -646,9 +672,9 @@ document.addEventListener('click',e=>{
  const lb=e.target.closest('[data-look-btn]');if(lb)setLook(lb.dataset.lookBtn);
  const tb=e.target.closest('[data-test]');if(tb){showTest=!showTest;applyFc();fcView();}
  const fpb=e.target.closest('[data-fp]');if(fpb){fcP=fpb.dataset.fp;fcView();}
- const fxb=e.target.closest('[data-fx]');if(fxb&&!fxb.disabled){fcMet=fxb.dataset.fx;fcView();}
- const fcb=e.target.closest('[data-fc]');if(fcb){fcC=fcb.dataset.fc;fcAuto=false;fcView();}
- const fmb=e.target.closest('[data-fm]');if(fmb){const k=fmb.dataset.fm;if(fcC==='all')fcM=k;else{fcSel.has(k)?fcSel.delete(k):fcSel.add(k);}fcView();}
+ // cut-offs and models: multi-select, at least one stays chosen
+ const fcb=e.target.closest('[data-fc]');if(fcb){const c=fcb.dataset.fc;if(fcCuts.has(c)){if(fcCuts.size>1)fcCuts.delete(c);}else fcCuts.add(c);fcView();}
+ const fmb=e.target.closest('[data-fm]');if(fmb&&!fmb.disabled){const k=fmb.dataset.fm;if(fcMods.has(k)){if([...fcMods].filter(x=>document.querySelector(`[data-fm="${x}"]:not([disabled])`)).length>1)fcMods.delete(k);}else fcMods.add(k);fcView();}
  const r=e.target.closest('[data-run]');if(r&&r.dataset.run&&!e.target.closest('.sheet'))openRun(r.dataset.run);
  if(e.target.id==='closeSheet'||e.target.id==='sheet')$('#sheet').classList.remove('on');});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#sheet').classList.remove('on');});

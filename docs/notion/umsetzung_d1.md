@@ -588,6 +588,16 @@ wird in der Arbeit so berichtet. Das heutige D-1_10 (09 + Last) bleibt nur als b
   (zweites Signal neben der Farbe); Info-Flags grau in der Detailansicht; Gelb in Hell/Zeitung/KIT dunkler
   (Kontrast zur Kartenfarbe vorher 2,7–3,3:1, jetzt 5,0–5,1:1), in Hell auch Grün und Rot (vorher 3,5 bzw. 3,9:1, jetzt je 5,0:1).
   Nebenbei behoben: der Windows-Benutzername stand in `data.js`, wenn Pfade mit `/` geschrieben waren.
+- **Prognose-Tab neu** (11.12.2026, Wunsch Teja): Auswahl in vier Stufen: Zeitraum (Tag / Woche / Monat), Zeitpunkt
+  (ohne Cut-off-Liste im Auswahlfeld), Cut-offs und Modelle, beide mehrfach wählbar. Das Diagramm ist eine durchgehende
+  Viertelstunden-Zeitreihe über den Zeitraum (Sommer-/Winterzeittage mit 92/100 Werten behalten ihren Abstand); Punkt
+  als Linie, Quantil als 50- und 95-%-Band plus Median, dazu der Ist-Preis. Bei mehreren Cut-offs Farbe je Cut-off
+  (feste, gut unterscheidbare Farbe je Cut-off statt Abstufungen eines Blaus) und Linienart je Modell, sonst Farbe je
+  Modell. Zoom-Regler unter dem Diagramm (Fenster verschieben, an beiden Rändern ziehen, Doppelklick: alles), Hover
+  bzw. Tippen zeigt alle Werte der Viertelstunde. Kennzahlen je Cut-off × Modell über den ganzen Zeitraum, Einheit Tag:
+  RMSE je Tag (Punkt), Pinball je Tag (Quantil), Überdeckung 50/95 %, mittlere Breite 50/95 %, Δ Fehler und Δ Breite
+  95 % gepaart gegen den frühesten gewählten Cut-off desselben Modells (n gemeinsame Tage). Bei n < 20 nur beschreibend.
+  Übersicht: „Hinweise heute“ nur für die Läufe des Tages; ohne Hinweise entfällt der Kasten.
 - **Gesundheitscheck ohne Fehlalarm durch Lastrevisionen** (11.12.2026, Teja OK). `test_late_feature_columns_nested`
   verglich die gespeicherten Live-Tabellen von D-1_09 bis D-1_12 auf allen gemeinsamen Tagen ab 01.11. Die Tabellen
   entstehen aber zu verschiedenen Zeiten (D-1_11 10:30, D-1_12 11:00/11:30), und ENTSO-E revidiert die neueste
