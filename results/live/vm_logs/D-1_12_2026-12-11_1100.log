@@ -1,0 +1,51 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261211020004
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-1_12 -Submit
+Process ID: 7740
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-11 11:00, cutoff D-1_12, submit=True, prefit=False, prepare=False, finalize=False, jobs=2, waited for the lock 0 s
+code version 70b1b46a
+...............................................                                                                  [100%]
+47 passed in 40.61s
+fertig: C:\Users\ukgmb\Documents\dayahead\data\training\jao
+[  108.8s] fetch MaxBex {'returncode': 0, 'fetched_at': '2026-12-11T11:02:39+01:00', 'delivery_day': '2026-12-12', 'comp
+lete': True}
+[exaa] lade 2026-12-01_2026-12-12
+[exaa] 43012 Werte → data\training\entsoe\day_ahead_prices_DE_LU_exaa.csv; fehlende Tage 1, unvollständige Tage 0
+Manifest: data\training\entsoe\manifest_prices.json
+[  130.9s] fetch EXAA {'returncode': 0, 'fetched_at': '2026-12-11T11:03:01+01:00', 'delivery_day': '2026-12-12', 'comple
+te': False}
+[week_DE_LU] lade 2026-12-01_2026-12-12
+[week_DE_LU] 862 Werte → data\training\entsoe\load_week_DE_LU.csv
+  Typen/Auflösung: A60/1440min, A61/1440min
+  fehlende Tage 7, unvollständige Tag/Typ-Kombinationen 0
+Manifest: data\training\entsoe\manifest_load.json
+[  151.0s] fetch week load {'returncode': 0}
+wrote C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\the_gas_day_index.csv: 436 gas days 2025-10-01..2026-12-10
+, missing 0
+appended 7 preliminary rows to C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\preliminary_log.csv
+[  163.1s] fetch gas {'rc_final': 0, 'rc_preliminary': 0}
+[  202.9s] inputs ok {'weather_run': '20261211_06'}
+[  202.9s] features {'n_days': 411}
+[  203.0s] EXAA check {'target_complete': False}
+[  203.0s] input missing {'reason': 'EXAA of 2026-12-12 missing'}
+[  203.0s] R0 wait {'final_attempt': False}
+FLAGS: ['EXAA of 2026-12-12 missing: nothing submitted, waiting for the retry']
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261211020414
+**********************

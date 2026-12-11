@@ -1,0 +1,89 @@
+{
+ "steps": [
+  {
+   "step": "start",
+   "t_s": 0.0,
+   "cutoff": "D-1_12",
+   "run_date": "2026-12-11",
+   "target": "2026-12-12",
+   "jobs": 2
+  },
+  {
+   "step": "fetch prices",
+   "t_s": 22.2,
+   "returncode": 0
+  },
+  {
+   "step": "fetch ICON-D2 (DWD)",
+   "t_s": 23.3,
+   "returncode": 0,
+   "fetched_at": "2026-12-11T11:01:13+01:00"
+  },
+  {
+   "step": "fetch day-ahead load",
+   "t_s": 104.0,
+   "returncodes": {
+    "DE_LU": 0,
+    "FR": 0,
+    "NL": 0,
+    "AT": 0
+   },
+   "fetched_at": "2026-12-11T11:02:34+01:00"
+  },
+  {
+   "step": "fetch MaxBex",
+   "t_s": 108.8,
+   "returncode": 0,
+   "fetched_at": "2026-12-11T11:02:39+01:00",
+   "delivery_day": "2026-12-12",
+   "complete": true
+  },
+  {
+   "step": "fetch EXAA",
+   "t_s": 130.9,
+   "returncode": 0,
+   "fetched_at": "2026-12-11T11:03:01+01:00",
+   "delivery_day": "2026-12-12",
+   "complete": false
+  },
+  {
+   "step": "fetch week load",
+   "t_s": 151.0,
+   "returncode": 0
+  },
+  {
+   "step": "fetch gas",
+   "t_s": 163.1,
+   "rc_final": 0,
+   "rc_preliminary": 0
+  },
+  {
+   "step": "inputs ok",
+   "t_s": 202.9,
+   "weather_run": "20261211_06"
+  },
+  {
+   "step": "features",
+   "t_s": 202.9,
+   "n_days": 411
+  },
+  {
+   "step": "EXAA check",
+   "t_s": 203.0,
+   "target_complete": false
+  },
+  {
+   "step": "input missing",
+   "t_s": 203.0,
+   "reason": "EXAA of 2026-12-12 missing"
+  },
+  {
+   "step": "R0 wait",
+   "t_s": 203.0,
+   "final_attempt": false
+  }
+ ],
+ "flags": [
+  "EXAA of 2026-12-12 missing: nothing submitted, waiting for the retry"
+ ]
+}
