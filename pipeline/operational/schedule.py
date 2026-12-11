@@ -3,9 +3,11 @@
 Decisions Teja 09.12.2026 (docs/notion/umsetzung_d1.md, section 7):
 
 Times (Berlin). Night: D-3 02:00, D-2 02:30, then one D-1 chain from 03:00 (07 -> 08 -> 09 -> 11 -> 12, in this
-order, one after the other; D-1_10 joins in phase 2). Day: main run and retry per cut-off; from 11:00 the order is
-D-1_12, D-2, D-3 in 10-minute steps (variant B: all main runs first, then the retries, so D-1_12 and D-2 can wait
-for EXAA until 11:30 / 11:40; EXAA was complete at 11:01 once and only between 11:02 and 11:17 once, n = 2).
+order, one after the other; D-1_10 joins in phase 2). Day: main run and retry per cut-off; from 11:00 (Teja 11.12.)
+all main runs first in the order D-3 11:00, D-2 11:10, D-1_12 11:20, then the retries in reverse order D-1_12 11:30,
+D-2 11:40, D-3 11:50. Reason: the D-1_12 main run at 11:00 never had EXAA (09.-11.12., n = 3; EXAA was complete by
+11:11-11:12 at the latest when D-2 fetched it); D-1_12 is the most time-critical retry (full run ~7 min, R0 after
+11:54), D-3 needs no EXAA and is fastest (~3-4 min).
 Phase 1: D-1_10 has no live model yet (its new design, 09 + MaxBex, needs a backtest, phase 2); its track resubmits
 the D-1_09 forecast (rule R0), at 09:53 with a retry at 09:58.
 
@@ -33,9 +35,9 @@ DAY = {
     "D-1_09": ((8, 15), (8, 30)),
     "D-1_10": ((9, 53), (9, 58)),
     "D-1_11": ((10, 30), (10, 45)),
-    "D-1_12": ((11, 0), (11, 30)),
+    "D-1_12": ((11, 20), (11, 30)),
     "D-2": ((11, 10), (11, 40)),
-    "D-3": ((11, 20), (11, 50)),
+    "D-3": ((11, 0), (11, 50)),
 }
 DEADLINE = {"D-1_07": (7, 0), "D-1_08": (8, 0), "D-1_09": (9, 0), "D-1_10": (10, 0), "D-1_11": (11, 0),
             "D-1_12": (12, 0), "D-2": (12, 0), "D-3": (12, 0)}

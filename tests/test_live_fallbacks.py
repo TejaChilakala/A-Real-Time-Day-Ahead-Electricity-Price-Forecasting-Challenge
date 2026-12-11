@@ -21,10 +21,10 @@ TARGET = pd.Timestamp("2026-12-10")
 def test_chain_and_times():
     assert sch.chain("D-1_12") == ["D-1_11", "D-1_10", "D-1_09", "D-1_08", "D-1_07", "D-2"]
     assert sch.chain("D-1_07") == ["D-2"] and sch.chain("D-2") == [] and sch.chain("D-3") == []
-    # variant B from 11:00: D-1_12, D-2, D-3 main runs first, then their retries, 10 min apart
+    # from 11:00 (Teja 11.12.): main runs D-3, D-2, D-1_12, then the retries in reverse order, 10 min apart
     order = sorted((v[0], c, "main") for c, v in sch.DAY.items() if v[0] >= (11, 0))
     order += sorted((v[1], c, "retry") for c, v in sch.DAY.items() if v[1] >= (11, 0))
-    assert [(c, k) for _, c, k in sorted(order)] == [("D-1_12", "main"), ("D-2", "main"), ("D-3", "main"),
+    assert [(c, k) for _, c, k in sorted(order)] == [("D-3", "main"), ("D-2", "main"), ("D-1_12", "main"),
                                                      ("D-1_12", "retry"), ("D-2", "retry"), ("D-3", "retry")]
     for c, (main, retry) in sch.DAY.items():
         assert main < retry < sch.DEADLINE[c], c

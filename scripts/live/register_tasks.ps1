@@ -5,8 +5,8 @@ All times come from pipeline/operational/schedule.py (Berlin time; decisions Tej
 retry logic in live_cutoff.py and the monitor app use the same plan:
   night   D-3 02:00, D-2 02:30, D-1 chain 03:00 (07 -> 08 -> 09 -> 11 -> 12, one after the other, -Prefit)
   day     D-1_07 06:00/06:15, D-1_08 07:05/07:20, D-1_09 08:15/08:30, D-1_10 09:53/09:58 (phase 1: -FallbackOnly,
-          resubmits the D-1_09 forecast), D-1_11 10:30/10:45, then D-1_12 11:00, D-2 11:10, D-3 11:20 and their
-          retries 11:30, 11:40, 11:50 (main run / retry)
+          resubmits the D-1_09 forecast), D-1_11 10:30/10:45, then the main runs D-3 11:00, D-2 11:10, D-1_12 11:20
+          and the retries D-1_12 11:30, D-2 11:40, D-3 11:50
 The VM clock is not in Berlin time; the Berlin times are converted to local time when registering. Re-run this
 script after a daylight-saving change in only one of the two zones (March, Oct/Nov) and after every schedule change.
 One run at a time: the global lock in run_cutoff.ps1 queues overlapping runs.
