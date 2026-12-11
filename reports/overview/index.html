@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day-Ahead-Projektübersicht</title>
+<meta name="claude:search" content="Übersichtsseite eines Seminarprojekts zur Day-Ahead-Strompreisprognose für DE-LU in 15-Minuten-Auflösung. Zeigt Pipeline, Informationsstand je Cut-off, Datenabdeckung, Modelle LEAR/SQRA und neuronales Netz, Backtest-Ergebnisse und den Live-Betrieb. Schwarz-weiß mit mintgrünem Feld, Diagramme mit Hover-Werten, wie ein Projektsteckbrief oder Dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#111,#f2f2f2);--ink2:light-dark(#5c5c5c,#a3a3a3);--mint:#b8f5d0;--field:light-dark(#b8f5d0,#0b0b0b);--fink:light-dark(#0b0b0b,#b8f5d0);--line:light-dark(#e3e3e3,#2b2b2b);--soft:light-dark(#f4f4f4,#171717);--nn:light-dark(#257de0,#338ced);--lear:light-dark(#f47230,#e76624);--ens:light-dark(#00b894,#00a888);--warn:#f2a600;--bad:#dc3c3d;--nnsoft:light-dark(#cce3fd,#16365c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,system-ui,sans-serif;line-height:1.05;margin:0 0 .5em}
+h1{font-size:clamp(32px,4.6vw,52px)}h2{font-size:clamp(26px,3vw,36px)}h3{font-size:19px;line-height:1.25}
+p{margin:0 0 1em;max-width:70ch}
+a{color:inherit}
+code{font-size:.88em;overflow-wrap:anywhere;background:var(--soft);padding:1px 5px;border-radius:4px}
+.band{padding-block:clamp(28px,4vw,64px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);min-height:min(88vh,760px)}
+.hero>div{padding:clamp(24px,4vw,56px) max(4vw,16px)}
+.field{background:var(--field);color:var(--fink);display:flex;flex-direction:column;justify-content:center}
+.field p{color:inherit;opacity:.85}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 28px;margin-top:22px}
+.kpi b{display:block;font:700 clamp(30px,3.4vw,44px)/1 "Space Grotesk",sans-serif}
+.kpi span{font-size:14px;opacity:.85;display:block;margin-top:6px}
+.chartside{display:flex;flex-direction:column;justify-content:center}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--ink2);margin:6px 0 10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.note{font-size:13px;color:var(--ink2)}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:4px;max-width:1240px;margin:0 auto;padding:6px max(5vw,16px);overflow-x:auto}
+nav a{flex:none;text-decoration:none;font-size:15px;padding:10px 12px;border-radius:8px;min-height:44px;display:flex;align-items:center}
+nav a:hover,nav a:focus-visible{background:var(--soft)}
+@media(max-width:900px){nav{position:static}.hero{grid-template-columns:minmax(0,1fr);min-height:0}}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:28px}
+.hyp{border-top:3px solid var(--ink);padding-top:14px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:3px 9px;border-radius:99px;margin-bottom:8px}
+.t-ok{background:var(--mint);color:#0b0b0b}.t-no{background:var(--soft);color:var(--ink)}.t-open{background:#fde7b0;color:#0b0b0b}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--ink2);margin-top:10px;max-width:90ch}
+.diagram{overflow-x:auto}.diagram svg{width:100%;min-width:760px;height:auto;display:block;color:var(--ink)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.mx td{text-align:center;border:2px solid var(--bg);background:var(--soft);font-size:13px;white-space:nowrap}
+.mx td.on{background:var(--nnsoft)}.mx td.new{background:var(--nn);color:#fff;font-weight:600}
+.mx th{text-align:center;white-space:nowrap}.mx th:first-child,.mx td:first-child{text-align:right;background:none;font-weight:500}
+.rows{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:minmax(120px,240px) minmax(0,1fr) 72px;gap:12px;align-items:center;font-size:14px}
+.track{position:relative;height:16px;background:var(--soft);border-radius:4px}
+.seg{position:absolute;top:0;bottom:0;background:var(--nn);border-radius:3px}
+.seg.off{background:var(--ink2);opacity:.45}
+.mark{position:absolute;top:-6px;bottom:-6px;border-left:2px dashed var(--lear)}
+.axis{position:relative;height:18px;font-size:12px;color:var(--ink2)}
+.axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.bars .row{grid-template-columns:minmax(120px,190px) minmax(0,1fr) 92px}
+.bar{height:18px;border-radius:0 4px 4px 0;min-width:2px}
+.models h3{display:flex;align-items:center;gap:8px}.models h3 i{width:14px;height:14px;border-radius:3px;display:inline-block}
+ul{padding-left:1.1em;margin:0 0 1em}li{margin-bottom:4px}
+.seg-ctl{display:inline-flex;border:1px solid var(--line);border-radius:10px;padding:3px;margin:8px 0 14px}
+.seg-ctl button{font:inherit;font-size:15px;border:0;background:none;color:var(--ink);padding:0 16px;min-height:44px;border-radius:8px;cursor:pointer}
+.seg-ctl button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--nn);outline-offset:2px}
+.grid-live{display:grid;gap:4px;font-size:13px}
+.grid-live .c{min-height:40px;display:flex;align-items:center;justify-content:center;border-radius:4px;background:var(--soft);text-align:center;padding:2px}
+.grid-live .h{font-weight:600;background:none;min-height:30px}.grid-live .d{justify-content:flex-end;background:none;padding-right:8px}
+.grid-live .ok{background:var(--ens);color:#fff}.grid-live .w{background:var(--warn);color:#0b0b0b}.grid-live .b{background:var(--bad);color:#fff}
+.sched{position:relative}
+.sched .row{grid-template-columns:minmax(80px,110px) minmax(0,1fr)}
+.dot{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;transform:translate(-50%,-50%);background:var(--nn)}
+.dot.r{background:var(--bg);border:2px solid var(--nn)}.dot.p{background:var(--ink2)}
+.dl{position:absolute;top:-4px;bottom:-4px;border-left:2px solid var(--ink)}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:6px;opacity:0;transition:opacity .1s;z-index:9;max-width:260px}
+.caveat{background:var(--field);color:var(--fink)}
+.caveat li{max-width:80ch}
+svg text{font-family:Inter,system-ui,sans-serif}
+@media(prefers-reduced-motion:reduce){.tip{transition:none}}
+@media(max-width:600px){table{font-size:13px}.row,.bars .row{grid-template-columns:minmax(0,1fr) 64px}.row>:first-child{grid-column:1/-1}.sched .row{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="field">
+    <h1>Erst die EXAA-Auktion macht die Prognose deutlich genauer</h1>
+    <p>Day-Ahead-Strompreise DE-LU, 15 Minuten, acht Cut-offs von D-3 bis D-1 12:00. Jeder Cut-off bringt genau eine neue Information dazu. Backtest 01.09.–30.11.2026, <span id="nd"></span> Tage, In-Sample-Charakter.</p>
+    <div class="kpis" id="kpis"></div>
+  </div>
+  <div class="chartside">
+    <h3>Punktprognose: RMSE pro Tag je Cut-off (€/MWh)</h3>
+    <div class="legend"><span><i style="background:var(--nn)"></i>Punkt-NN</span><span><i style="background:var(--lear)"></i>LEAR Ø3 (D-1) bzw. SQRA-Median (D-3)</span><span>gestrichelt: naiv d-1 und EXAA-naiv</span></div>
+    <svg id="ladder" role="img" aria-label="RMSE pro Tag fällt von D-3 bis D-2 deutlich, bleibt von D-1 07 bis 11 Uhr nahezu gleich und sinkt mit EXAA bei 12 Uhr um ein Drittel." style="width:100%;height:340px;display:block"></svg>
+    <p class="note">Quelle: <code>reports/overview/overview.json</code>, gebaut von <code>scripts/analysis/build_overview.py</code> aus <code>reports/test_d3_v2</code>, <code>reports/d1_backtest</code>. D-2 ohne LEAR-Test über den Herbst.</p>
+  </div>
+</header>
+
+<nav><div class="scroll">
+  <a href="#frage">Fragestellung</a><a href="#pipeline">Pipeline</a><a href="#info">Informationsstand</a><a href="#daten">Daten</a><a href="#modelle">Modelle und Merkmale</a><a href="#ergebnisse">Ergebnisse</a><a href="#live">Live-Betrieb</a><a href="#vorbehalte">Vorbehalte</a>
+</div></nav>
+
+<section class="band" id="frage"><div class="wrap">
+  <h2>Welche Information vor Gate Closure schärft die Prognose, und nutzt ein NN sie anders als LEAR?</h2>
+  <p>Benachbarte Cut-offs unterscheiden sich um genau eine Information, die Cut-off-Folge ist damit eine Ablation. Primär zählt die Punktprognose (RMSE pro Tag, die Arena bewertet mit RMSE), sekundär die Quantile (Pinball pro Tag). Tests: Giacomini-White auf Tagesverlusten, Holm-Korrektur.</p>
+  <div class="cols" id="hyps"></div>
+</div></section>
+
+<section class="band" id="pipeline" style="background:var(--soft)"><div class="wrap">
+  <h2>Von neun Datenquellen zu drei Arena-Accounts</h2>
+  <figure>
+    <div class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" role="img" font-family="Inter, system-ui, sans-serif" aria-label="Pipeline: Datenquellen werden je Cut-off zu Merkmalen, daraus rechnen LEAR/SQRA und NN, das Ensemble mittelt beide, die KIT-VM reicht drei Accounts bei der Energy Arena ein.">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="1.3">
+<rect x="10" y="20" width="200" height="430" rx="10" opacity=".35"/>
+<rect x="260" y="150" width="170" height="170" rx="10"/>
+<rect x="480" y="60" width="200" height="120" rx="10" stroke="#f47230" stroke-width="2"/>
+<rect x="480" y="290" width="200" height="120" rx="10" stroke="#257de0" stroke-width="2"/>
+<rect x="730" y="175" width="120" height="120" rx="10" stroke="#00b894" stroke-width="2"/>
+<rect x="890" y="60" width="100" height="350" rx="10"/>
+<path d="M210 235H258" marker-end="url(#a)"/>
+<path d="M430 200C455 200 455 120 478 120" marker-end="url(#a)"/>
+<path d="M430 270C455 270 455 350 478 350" marker-end="url(#a)"/>
+<path d="M680 120C705 120 705 215 728 215" marker-end="url(#a)"/>
+<path d="M680 350C705 350 705 255 728 255" marker-end="url(#a)"/>
+<path d="M680 95H888" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<path d="M680 385H888" marker-end="url(#a)" stroke-dasharray="5 4"/>
+<path d="M850 235H888" marker-end="url(#a)"/>
+</g>
+<g fill="currentColor" font-size="13">
+<text x="110" y="45" text-anchor="middle" font-weight="700" font-size="14">Datenquellen</text>
+<text x="25" y="78">SDAC-Preise (ENTSO-E)</text><text x="25" y="100">EXAA-Preise</text>
+<text x="25" y="122">Last DE-LU/FR/NL/AT</text><text x="25" y="144">Wochenlast</text>
+<text x="25" y="166">MaxBex (JAO Core)</text><text x="25" y="188">Gasindex (THE)</text>
+<text x="25" y="210">IFS + IFS-ENS (ECMWF)</text><text x="25" y="232">ICON-D2 (LSDF, DWD)</text>
+<text x="25" y="254">Kalender, Feiertage</text>
+<text x="25" y="300" font-size="11.5" opacity=".75">scripts/data/fetch_*.py</text>
+<text x="25" y="318" font-size="11.5" opacity=".75">→ data/training/</text>
+<text x="25" y="350" font-size="11.5" opacity=".75">Regionen: K-Means c1/c5/c25</text>
+<text x="25" y="368" font-size="11.5" opacity=".75">+ Offshore N1, N2, N3, O</text>
+<text x="25" y="400" font-size="11.5" opacity=".75">Verfügbarkeit: ≥ 10 min</text>
+<text x="25" y="418" font-size="11.5" opacity=".75">vor dem Cut-off, gleich</text>
+<text x="25" y="436" font-size="11.5" opacity=".75">in Training und live</text>
+<text x="345" y="178" text-anchor="middle" font-weight="700" font-size="14">Merkmale je Cut-off</text>
+<text x="275" y="205">Tag × 96 Viertelstunden</text><text x="275" y="227">Wind, Strahlung, Temp.</text>
+<text x="275" y="249">Preis-Lags, Kalender</text><text x="275" y="271">+ neue Information</text>
+<text x="275" y="300" font-size="11.5" opacity=".75">pipeline/features/</text>
+<text x="580" y="88" text-anchor="middle" font-weight="700" font-size="14">LEAR + SQRA</text>
+<text x="495" y="112">LASSO je Viertelstunde</text><text x="495" y="134">Fenster 56/112/364 Tage</text>
+<text x="495" y="156">SQRA: 60 Tage, gepoolt</text>
+<text x="580" y="318" text-anchor="middle" font-weight="700" font-size="14">NN (MLP)</text>
+<text x="495" y="342">ein Netz für 96 Slots</text><text x="495" y="364">Punkt (MSE) + 5 Quantile</text>
+<text x="495" y="386">5 Seeds, tägl. Neufit</text>
+<text x="790" y="215" text-anchor="middle" font-weight="700" font-size="14">Ensemble</text>
+<text x="790" y="240" text-anchor="middle">Mittel</text><text x="790" y="260" text-anchor="middle">NN + SQRA</text>
+<text x="940" y="88" text-anchor="middle" font-weight="700" font-size="14">Arena</text>
+<text x="940" y="235" text-anchor="middle">3 Accounts</text><text x="940" y="255" text-anchor="middle">Punkt (2)</text>
+<text x="940" y="275" text-anchor="middle">Quantile (8)</text>
+<text x="784" y="88" text-anchor="middle" font-size="11.5">SQRA-Account</text>
+<text x="784" y="378" text-anchor="middle" font-size="11.5">NN-Account</text>
+<text x="500" y="455" font-size="11.5" opacity=".75">KIT-VM: Nachttraining ab 02:00, je Cut-off Hauptlauf + Wiederholung, Rückfälle R0/R1/R2</text>
+</g></svg>
+</div>
+    <figcaption>Jeder Cut-off hat eigene Merkmalstabellen und ein eigenes Modell (kein gemeinsames Netz über Cut-offs). LEAR/SQRA und NN bekommen dieselbe Information in unterschiedlicher Darstellung. Das Ensemble mittelt NN und SQRA, punktweise bzw. quantilweise. Eingereicht wird für drei Accounts: Ensemble, SQRA und NN.</figcaption>
+  </figure>
+</div></section>
+
+<section class="band" id="info"><div class="wrap">
+  <h2>Was jeder Cut-off weiß</h2>
+  <p>Ein Datensatz zählt, wenn er mindestens 10 Minuten vor dem Cut-off vollständig vorliegt, identisch in Training und live. Dunkel markiert die Information, die gegenüber dem Vorgänger neu ist.</p>
+  <div class="scroll"><table class="mx" id="mx"></table></div>
+  <ul class="note" id="mxnotes" style="margin-top:12px"></ul>
+</div></section>
+
+<section class="band" id="daten" style="background:var(--soft)"><div class="wrap">
+  <h2>Datenabdeckung je Quelle</h2>
+  <p>Gezählt aus den Dateien unter <code>data/training/</code>. Das 15-Minuten-Trainingsfenster beginnt am 01.10.2025, D-1 wegen ICON-D2 erst am 26.10.2025. Grau: vorhanden, aber nicht im Modell.</p>
+  <div class="rows" id="cov"></div>
+  <p class="note" id="covmiss" style="margin-top:14px"></p>
+</div></section>
+
+<section class="band" id="modelle"><div class="wrap">
+  <h2>Zwei Modellfamilien, gleiche Information</h2>
+  <div class="cols models">
+    <div>
+      <h3><i style="background:var(--lear)"></i>LEAR + SQRA (Benchmark nach Eiser et al. 2026)</h3>
+      <ul>
+        <li>Ein LASSO je Viertelstunde (<code>LassoLarsCV</code>, 5-fach CV), robuste Skalierung (Median/MAD) und asinh.</li>
+        <li>Tägliche Neuschätzung, Fenster 56, 112 und 364 Tage; Prognose = Mittel der Fenster (Ø3).</li>
+        <li>SQRA: Quantilregression des Preises auf die LEAR-Prognose, gepoolt über alle Slots, 60 Kalibriertage. Die Intervallbreite hängt nur vom Niveau ab.</li>
+        <li>Abweichungen von Eiser: Begrenzung auf Min/Max des Trainingsfensters, <code>LassoLarsCV</code> auch beim 364-Tage-Fenster, Temperatur und ENS-Streuung entfernt.</li>
+        <li>Designmatrix: 991 Spalten (D-3 v2), 1 186 (D-2 v3), 1 090–1 188 (D-1).</li>
+      </ul>
+    </div>
+    <div>
+      <h3><i style="background:var(--nn)"></i>NN: Slot-MLP (PyTorch, CPU)</h3>
+      <ul>
+        <li>Ein Netz für alle 96 Viertelstunden je Cut-off, ein Beispiel = eine Viertelstunde, Slot als sin/cos.</li>
+        <li>Zwei versteckte Schichten (128-64, ReLU), Adam, Early Stopping, Weight Decay, 5 Seeds, tägliches Neutraining.</li>
+        <li>Punkt-NN mit MSE-Verlust (bedingter Mittelwert, weil die Arena RMSE bewertet); Quantil-NN mit Pinball über 0,025 / 0,25 / 0,5 / 0,75 / 0,975 und CQR auf den letzten 28 Tagen.</li>
+        <li>Ziel relativ zum Tagesniveau des letzten veröffentlichten Tages; Optionen nur nach vorab festgelegter Variantenprüfung (2-%-Regel).</li>
+        <li>Kompakte Merkmale: 35 (D-3) bis 39 (D-2 mit EXAA), plus Gas, Trend, Δ Wind je nach Cut-off.</li>
+      </ul>
+    </div>
+    <div>
+      <h3><i style="background:var(--ens)"></i>Merkmalsgruppen</h3>
+      <ul>
+        <li>Wind: c5-Cluster an Land (5) und Offshore N1, N2, N3, O; D-3/D-2 100 m (IFS), D-1 10 m (ICON-D2).</li>
+        <li>Strahlung c5 (5), auf 15 Minuten über Klarheitsindex bzw. DWD-Mittel.</li>
+        <li>Temperatur bevölkerungsgewichtet (LEAR: Heizgradtage).</li>
+        <li>Preis-Lags je Viertelstunde und Tagesmittel; EXAA je Viertelstunde und Tagesmittel.</li>
+        <li>Kalender: Wochentag, Feiertag; Gas: THE-Gastagesindex (Run-Tag − 1).</li>
+        <li>IFS-ENS-Streuung als 3 Aggregate (nur NN, D-3/D-2).</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="ergebnisse" style="background:var(--soft)"><div class="wrap">
+  <h2>EXAA bringt ein Drittel, MaxBex und Last fast nichts</h2>
+  <p>Gewinn je Nachbarschritt (vorab festgelegt in <code>eval_d1_late.py</code>), Herbst n = 91 bzw. November n = 31. Ein Stern heißt: Holm-korrigierter GW-Test p &lt; 0,05.</p>
+  <div class="cols" id="steps"></div>
+  <h3 style="margin-top:36px">Quantile: Pinball pro Tag und Überdeckung je Cut-off</h3>
+  <div class="scroll"><table id="qtab"></table></div>
+  <p class="note">Überdeckung soll 0,50 bzw. 0,95 sein; ein schmaleres Intervall ist nur besser, wenn die Überdeckung stimmt. D-3: Quantil-NN in der Live-Konfiguration (Trend + Gas, explorativ auf den gesehenen Testtagen gewählt).</p>
+  <h3 style="margin-top:36px">D-3-Test (01.09.–30.11.2026, n = 91, einmalig ausgewertet)</h3>
+  <div class="scroll"><table id="d3"></table></div>
+  <p class="note" id="d3note"></p>
+</div></section>
+
+<section class="band" id="live"><div class="wrap">
+  <h2 id="livetitle">Live-Test seit 10.12.2026</h2>
+  <p>KIT-VM, Zeiten Berlin aus <code>pipeline/operational/schedule.py</code>. Nachts: D-3 <span id="n3"></span>, D-2 <span id="n2"></span>, D-1-Kette ab <span id="n1"></span>. Tagsüber je Cut-off Hauptlauf, Wiederholung und Frist; fehlt die eigene neue Information, reicht die Wiederholung den Vorgänger ein (R0).</p>
+  <div class="legend"><span><i style="background:var(--ink2);border-radius:50%"></i>Vorbereitung</span><span><i style="background:var(--nn);border-radius:50%"></i>Hauptlauf</span><span><i style="border:2px solid var(--nn);border-radius:50%"></i>Wiederholung</span><span><i style="background:var(--ink);width:3px"></i>Frist</span></div>
+  <div class="rows sched" id="sched"></div>
+  <h3 style="margin-top:36px">Eingereichte Payloads je Liefertag (von 6: Ensemble, SQRA, NN × Punkt, Quantil)</h3>
+  <div class="scroll"><div class="grid-live" id="lg"></div></div>
+  <p class="note">Aus den Markern <code>results/live/&lt;cutoff&gt;/&lt;liefertag&gt;/submitted_*.json</code>. Grün: vollständig (ein geplanter R0 des Cut-offs ohne eigenes Modell zählt als grün), gelb: R0 oder unvollständig, rot: nichts eingereicht. Liefertage in der Zukunft sind noch nicht für alle Cut-offs fällig.</p>
+</div></section>
+
+<section class="band caveat" id="vorbehalte"><div class="wrap">
+  <h2>Was diese Zahlen nicht zeigen</h2>
+  <ul>
+    <li>Alle Backtest-Zahlen haben In-Sample-Charakter: Die Herbsttage sind gesehen, und die NN-Konfigurationen wurden auf denselben Tagen ausgewählt. Unabhängig ist nur der Live-Test 10.12.2026–10.01.2027.</li>
+    <li>D-1 trainiert auf der 06-UTC-Wetterhistorie, live nutzen 07/08 Uhr den 03-UTC-Lauf (Entscheidung E1, bewusste Abweichung).</li>
+    <li>SQRA und Ensemble bei D-1 erst ab 31.10. (n = 31), weil LEAR erst ab 01.09. lief.</li>
+    <li>Hypothese B ist nicht getestet; die Richtung oben ist aus Tagesmitteln abgeleitet, ohne Signifikanz.</li>
+    <li>Der GW-Test meldet oft p = 1,0 und weicht teils stark vom t-Test ab; die Implementierung ist methodisch ungeprüft.</li>
+    <li>Preisniveau Nov 2026 = 2,3 × Nov 2025: Fehler in €/MWh sind über die Zeit nur eingeschränkt vergleichbar.</li>
+  </ul>
+  <p class="note" id="built" style="color:inherit;opacity:.8"></p>
+</div></section>
+
+<div class="tip" id="tip" role="status"></div>
+<script>
+{
+const D = {"built": "2026-12-11", "script": "scripts/analysis/build_overview.py", "cutoffs": ["D-3", "D-2", "D-1_07", "D-1_08", "D-1_09", "D-1_10", "D-1_11", "D-1_12"], "results": {"period": "01.09.-30.11.2026", "n_days": 91, "point_rmse_per_day": {"D-3": {"nn": 48.31, "lear": 42.65, "lear_kind": "SQRA-Median"}, "D-2": {"nn": 36.78, "lear": null}, "D-1_07": {"nn": 33.32, "lear": 33.18, "lear_kind": "LEAR Ø3"}, "D-1_08": {"nn": 32.79, "lear": 32.52, "lear_kind": "LEAR Ø3"}, "D-1_09": {"nn": 32.82, "lear": 32.42, "lear_kind": "LEAR Ø3"}, "D-1_10": {"nn": 32.69, "lear": 32.4, "lear_kind": "LEAR Ø3"}, "D-1_11": {"nn": 32.0, "lear": 31.38, "lear_kind": "LEAR Ø3"}, "D-1_12": {"nn": 21.26, "lear": 17.84, "lear_kind": "LEAR Ø3"}}, "quantile_pinball_per_day": {"D-3": {"nn": 11.17, "cov50": 0.463, "cov95": 0.935, "lear": 11.07, "lear_kind": "SQRA"}, "D-2": {"nn": 8.47, "cov50": 0.475, "cov95": 0.936, "lear": null}, "D-1_07": {"nn": 7.66, "cov50": 0.479, "cov95": 0.94, "lear": null}, "D-1_08": {"nn": 7.76, "cov50": 0.486, "cov95": 0.936, "lear": null}, "D-1_09": {"nn": 7.79, "cov50": 0.486, "cov95": 0.937, "lear": null}, "D-1_10": {"nn": 7.7, "cov50": 0.499, "cov95": 0.937, "lear": null}, "D-1_11": {"nn": 7.54, "cov50": 0.508, "cov95": 0.936, "lear": null}, "D-1_12": {"nn": 4.45, "cov50": 0.474, "cov95": 0.943, "lear": null}}, "benchmarks": {"naive_d1": 57.62, "naive_d7": 82.17, "exaa_naive": 18.67}, "d3_test": {"point": {"point_mlp": {"n_days": 91, "RMSE_daily_mean": 48.306, "RMSE_pooled": 55.476, "MAE": 42.14, "bias_true_minus_pred": -2.12}, "sqra_median": {"n_days": 91, "RMSE_daily_mean": 42.652, "RMSE_pooled": 48.352, "MAE": 35.735, "bias_true_minus_pred": 0.636}, "naive_d7": {"n_days": 91, "RMSE_daily_mean": 82.165, "RMSE_pooled": 95.416, "MAE": 71.268, "bias_true_minus_pred": 9.781}}, "quantile": {"quantile_mlp": {"n_days": 91, "pinball_mean": 13.455, "MAE_median": 45.25, "coverage_50": 0.48, "coverage_95": 0.921, "width_50": 70.43, "width_95": 228.1}, "sqra": {"n_days": 91, "pinball_mean": 11.073, "MAE_median": 35.74, "coverage_50": 0.407, "coverage_95": 0.88, "width_50": 42.95, "width_95": 165.55}, "ensemble": {"n_days": 91, "pinball_mean": 11.0, "MAE_median": 36.51, "coverage_50": 0.494, "coverage_95": 0.933, "width_50": 56.69, "width_95": 196.83}}, "gw_nn_vs_sqra_point": 0.16506075783405283, "gw_nn_vs_sqra_quantile": 0.015897630075053737}, "hypothesis_a_steps": {"Punkt-NN": {"n": 91, "steps": {"MaxBex": {"gain_pct": 0.38, "gw_p": 0.1021, "holm_p": 0.2042}, "day-ahead load": {"gain_pct": 2.12, "gw_p": 0.9063, "holm_p": 0.9063}, "EXAA": {"gain_pct": 33.57, "gw_p": 0.0, "holm_p": 0.0}}}, "LEAR Ø3": {"n": 91, "steps": {"MaxBex": {"gain_pct": 0.07, "gw_p": 1.0, "holm_p": 1.0}, "day-ahead load": {"gain_pct": 3.14, "gw_p": 0.6652, "holm_p": 1.0}, "EXAA": {"gain_pct": 43.15, "gw_p": 0.0, "holm_p": 0.0}}}, "Quantil-NN": {"n": 91, "steps": {"MaxBex": {"gain_pct": 1.12, "gw_p": 1.0, "holm_p": 1.0}, "day-ahead load": {"gain_pct": 2.09, "gw_p": 0.238, "holm_p": 0.476}, "EXAA": {"gain_pct": 40.91, "gw_p": 0.0, "holm_p": 0.0}}}, "SQRA Quantil": {"n": 31, "steps": {"MaxBex": {"gain_pct": 0.54, "gw_p": 0.7643, "holm_p": 1.0}, "day-ahead load": {"gain_pct": 5.98, "gw_p": 0.9164, "holm_p": 1.0}, "EXAA": {"gain_pct": 29.31, "gw_p": 0.0055, "holm_p": 0.0165}}}, "Ensemble Punkt": {"n": 31, "steps": {"MaxBex": {"gain_pct": 1.31, "gw_p": 1.0, "holm_p": 1.0}, "day-ahead load": {"gain_pct": -1.39, "gw_p": 0.7186, "holm_p": 1.0}, "EXAA": {"gain_pct": 27.85, "gw_p": 0.0578, "holm_p": 0.1734}}}, "Ensemble Quantil": {"n": 31, "steps": {"MaxBex": {"gain_pct": 2.42, "gw_p": 0.3344, "holm_p": 0.6688}, "day-ahead load": {"gain_pct": 1.33, "gw_p": 0.4362, "holm_p": 0.6688}, "EXAA": {"gain_pct": 29.31, "gw_p": 0.0396, "holm_p": 0.1188}}}}, "sources": ["reports/test_d3_v2/summary.json", "reports/nn_tuning/D-3_gas.json", "reports/d1_backtest/summary.json", "reports/d1_backtest/overview.json", "reports/d1_backtest/late_cutoffs.json"], "notes": ["D-3 point NN = final_config (live), D-3 quantile NN = live_config trend+gas (G1, explorative on the seen test days); D-3 SQRA = LEAR v2 + gas.", "D-2 NN = live configuration (reference in eval_d1.py); no LEAR/SQRA test over the autumn.", "D-1_10 = 09 + MaxBex (order of 09.12.); the old D-1_10 (09 + day-ahead load) is D-1_10L.", "In-sample character: test days seen, D-1 configuration (E3) chosen on the same autumn days."]}, "information": {"rows": ["Preis-Lags", "Kalender, Feiertage", "Gas (THE)", "Wetter", "Wochenlast", "MaxBex (JAO)", "Last Folgetag", "EXAA"], "cells": {"D-3": ["d-3, d-7", "ja", "ja", "IFS 00 UTC\nvon D-3", "", "", "", ""], "D-2": ["d-2, d-3, d-7", "ja", "ja", "IFS 00 UTC\nvon D-2", "", "", "", "Lag D-1"], "D-1_07": ["d-1, d-2, d-7", "ja", "ja", "ICON-D2\n03 UTC", "", "", "", ""], "D-1_08": ["d-1, d-2, d-7", "ja", "ja", "ICON-D2\n03 UTC", "ja", "", "", ""], "D-1_09": ["d-1, d-2, d-7", "ja", "ja", "ICON-D2\n06 UTC", "ja", "", "", ""], "D-1_10": ["d-1, d-2, d-7", "ja", "ja", "ICON-D2\n06 UTC", "ja", "ja", "", ""], "D-1_11": ["d-1, d-2, d-7", "ja", "ja", "ICON-D2\n06 UTC", "ja", "ja", "ja", ""], "D-1_12": ["d-1, d-2, d-7", "ja", "ja", "ICON-D2\n06 UTC", "ja", "ja", "ja", "Liefertag D"]}, "new": {"D-2": [0, 3, 7], "D-1_07": [0, 3], "D-1_08": [4], "D-1_09": [3], "D-1_10": [5], "D-1_11": [6], "D-1_12": [7]}, "notes": ["D-1_07 -> 08: Wochenlast liegt zu beiden Cut-offs vor (Merkmals-Ablation, E2).", "D-1 trainiert auf der 06-UTC-Historie, live 03 UTC bei 07/08 (E1); im Sommer 09/10 mit 03 UTC.", "LEAR bekommt dieselbe Information, andere Darstellung (Fairness-Regel); D-3 ohne Wochenlast."], "source": "CLAUDE.md, docs/notion/input_variablen_je_cutoff.md, docs/notion/umsetzung_d1.md (Stand 09.12.)"}, "coverage": {"sources": {"SDAC-Preis (ENTSO-E)": {"n_days": 448, "first": "2025-09-20", "last": "2026-12-11", "unit": "Liefertag", "used_by": "alle", "segments": [["2025-09-20", "2026-12-11"]], "missing": []}, "EXAA-Preis (ENTSO-E)": {"n_days": 449, "first": "2025-09-20", "last": "2026-12-12", "unit": "Liefertag", "used_by": "D-2, D-1_12", "segments": [["2025-09-20", "2026-12-12"]], "missing": []}, "Last Folgetag DE-LU (ENTSO-E)": {"n_days": 438, "first": "2025-10-01", "last": "2026-12-12", "unit": "Liefertag", "used_by": "D-1_11, D-1_12", "segments": [["2025-10-01", "2026-12-12"]], "missing": []}, "Wochenlast DE-LU (ENTSO-E)": {"n_days": 431, "first": "2025-10-01", "last": "2026-12-12", "unit": "Liefertag", "used_by": "D-1_08 bis 12", "segments": [["2025-10-01", "2026-03-22"], ["2026-03-30", "2026-12-12"]], "missing": [["2026-03-23", "2026-03-29"]]}, "MaxBex Core (JAO)": {"n_days": 439, "first": "2025-09-30", "last": "2026-12-12", "unit": "Tag (UTC)", "used_by": "D-1_10 bis 12", "segments": [["2025-09-30", "2026-12-12"]], "missing": []}, "Gastagesindex (THE)": {"n_days": 436, "first": "2025-10-01", "last": "2026-12-10", "unit": "Gastag", "used_by": "alle", "segments": [["2025-10-01", "2026-12-10"]], "missing": []}, "IFS HRES 00 UTC (ECMWF)": {"n_days": 437, "first": "2025-10-01", "last": "2026-12-11", "unit": "Lauf", "used_by": "D-3, D-2", "segments": [["2025-10-01", "2026-12-11"]], "missing": []}, "IFS-ENS 00 UTC (ECMWF)": {"n_days": 437, "first": "2025-10-01", "last": "2026-12-11", "unit": "Lauf", "used_by": "D-3, D-2", "segments": [["2025-10-01", "2026-12-11"]], "missing": []}, "ICON-D2 03 UTC (LSDF/DWD)": {"n_days": 176, "first": "2026-06-19", "last": "2026-12-11", "unit": "Lauf", "used_by": "D-1 live 07/08", "segments": [["2026-06-19", "2026-12-11"]], "missing": []}, "ICON-D2 06 UTC (LSDF/DWD)": {"n_days": 411, "first": "2025-10-25", "last": "2026-12-11", "unit": "Lauf", "used_by": "D-1 Training, live 09-12", "segments": [["2025-10-25", "2026-01-20"], ["2026-01-22", "2026-06-17"], ["2026-06-19", "2026-12-11"]], "missing": [["2026-01-21", "2026-01-21"], ["2026-06-18", "2026-06-18"]]}, "ICON-D2 09 UTC (LSDF)": {"n_days": 429, "first": "2025-10-04", "last": "2026-12-07", "unit": "Lauf", "used_by": "nicht genutzt", "segments": [["2025-10-04", "2026-01-20"], ["2026-01-22", "2026-12-07"]], "missing": [["2026-01-21", "2026-01-21"]]}}, "counted_from": "data/training/ (files on this branch)", "note": "SDAC before 01.10.2025 hourly; the 15-minute training window starts 01.10.2025."}, "live": {"delivery_days": {"2026-12-10": {"D-3": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}, "D-2": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}, "D-1_07": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}, "D-1_08": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 2, "flags": ["NN point: no prefit model; fit now", "NN quantile: no prefit model; fit now"]}, "D-1_09": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}, "D-1_10": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": true, "r0_planned": true, "n_flags": 1, "flags": ["R0: D-1_10 has no live model yet (phase 1); submitted the payloads of D-1_09 (ensemble point, ensemble quantile, nn point, nn quantile, sqra point, sqra quantil"]}, "D-1_11": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 5, "flags": ["LEAR 56: prefit training rows changed; night model used (no time to refit before 10:45)", "LEAR 112: prefit training rows changed; night model used (no time to refit before 10:45)", "LEAR 364: prefit training rows changed; night model used (no time to refit before 10:45)", "NN point: prefit model does not match (config or training rows); fit now", "NN quantile: prefit model does not match (config or training rows); fit now"]}, "D-1_12": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 5, "flags": ["LEAR 56: prefit training rows changed; night model used (no time to refit before 11:55)", "LEAR 112: prefit training rows changed; night model used (no time to refit before 11:55)", "LEAR 364: prefit training rows changed; night model used (no time to refit before 11:55)", "NN point: prefit model does not match (config or training rows); fit now", "NN quantile: prefit model does not match (config or training rows); fit now"]}}, "2026-12-11": {"D-3": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}, "D-2": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}, "D-1_07": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}, "D-1_08": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}, "D-1_09": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}, "D-1_10": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}, "D-1_11": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}, "D-1_12": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}}, "2026-12-12": {"D-3": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}, "D-2": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}, "D-1_07": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}, "D-1_08": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}, "D-1_09": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}, "D-1_10": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}, "D-1_11": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}, "D-1_12": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}}, "2026-12-13": {"D-3": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}, "D-2": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}}, "2026-12-14": {"D-3": {"submitted": 6, "payloads": ["ensemble_point", "ensemble_quantile", "nn_point", "nn_quantile", "sqra_point", "sqra_quantile"], "r0": false, "r0_planned": false, "n_flags": 0, "flags": []}}}, "expected_per_cutoff": 6, "note": "submitted_<model>_<kind>.json markers = payload really submitted; R0 = predecessor payloads; run_log.json of the last run of that folder only.", "counted_from": "results/live/<cutoff>/<delivery day>/"}, "schedule": {"day": {"D-1_07": {"main": "06:00", "retry": "06:15", "deadline": "07:00", "prepare": null}, "D-1_08": {"main": "07:05", "retry": "07:20", "deadline": "08:00", "prepare": null}, "D-1_09": {"main": "08:15", "retry": "08:30", "deadline": "09:00", "prepare": null}, "D-1_10": {"main": "09:53", "retry": "09:58", "deadline": "10:00", "prepare": "09:05"}, "D-1_11": {"main": "10:30", "retry": "10:45", "deadline": "11:00", "prepare": null}, "D-1_12": {"main": "11:00", "retry": "11:30", "deadline": "12:00", "prepare": null}, "D-2": {"main": "11:10", "retry": "11:40", "deadline": "12:00", "prepare": null}, "D-3": {"main": "11:20", "retry": "11:50", "deadline": "12:00", "prepare": null}}, "night": {"D-3": "02:00", "D-2": "02:30"}, "d1_chain_start": "03:00", "d1_chain": ["D-1_07", "D-1_08", "D-1_09", "D-1_10", "D-1_11", "D-1_12"], "prefit_latest": "05:50", "source": "pipeline/operational/schedule.py"}};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const de = (x, d = 2) => x == null ? '–' : Number(x).toLocaleString('de-DE', {minimumFractionDigits: d, maximumFractionDigits: d});
+const $ = id => document.getElementById(id);
+const R = D.results, P = R.point_rmse_per_day, Q = R.quantile_pinball_per_day, C = D.cutoffs;
+const LB = {'D-3':'D-3 12:00','D-2':'D-2 12:00','D-1_07':'D-1 07:00','D-1_08':'D-1 08:00','D-1_09':'D-1 09:00','D-1_10':'D-1 10:00','D-1_11':'D-1 11:00','D-1_12':'D-1 12:00'};
+const tip = $('tip');
+const showTip = (e, html) => { tip.innerHTML = html; tip.style.opacity = 1; tip.style.left = Math.min(e.clientX + 14, innerWidth - 270) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; };
+const hideTip = () => { tip.style.opacity = 0; };
+
+$('nd').textContent = R.n_days;
+const st = R.hypothesis_a_steps;
+const ex = st['Punkt-NN'].steps.EXAA, exL = st['LEAR Ø3'].steps.EXAA;
+const days = Object.keys(D.live.delivery_days).sort();
+let subm = 0, due = 0;
+for (const d of days) for (const c of Object.keys(D.live.delivery_days[d])) { subm += D.live.delivery_days[d][c].submitted; due += 6; }
+$('kpis').innerHTML = [
+  [de(P['D-3'].nn) + ' → ' + de(P['D-1_12'].nn), 'RMSE pro Tag des Punkt-NN von D-3 bis D-1 12:00 (€/MWh)'],
+  ['+' + de(ex.gain_pct, 1) + ' %', 'Gewinn des Punkt-NN durch EXAA (11 → 12 Uhr), Holm p < 0,0001; LEAR +' + de(exL.gain_pct, 1) + ' %'],
+  [de(R.benchmarks.naive_d1), 'naiv d-1 zum Vergleich (RMSE pro Tag)'],
+  [subm + ' / ' + due, 'Payloads eingereicht seit Liefertag 10.12. (' + days.length + ' Liefertage im Repo)']
+].map(([b, s]) => `<div class="kpi"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+
+// hypotheses
+const lear11 = P['D-1_11'].lear, lear12 = P['D-1_12'].lear, nn11 = P['D-1_11'].nn, nn12 = P['D-1_12'].nn;
+const ld = st['Punkt-NN'].steps['day-ahead load'];
+$('hyps').innerHTML = [
+  ['A: Last und EXAA verbessern signifikant, ein neuerer Wetterlauf allein nicht', 't-no', 'teilweise bestätigt',
+   `EXAA ja (Punkt-NN +${de(ex.gain_pct,1)} %, Holm p < 0,0001). Day-Ahead-Last nein (+${de(ld.gain_pct,1)} %, Holm p = ${de(ld.holm_p,2)}). Neuerer Wetterlauf 08 → 09 im Winter −0,24 % (n = 37), wie erwartet ohne Effekt.`],
+  ['B: Beim EXAA-Schritt verbessert sich LEAR stärker als das NN', 't-open', 'nicht getestet',
+   `Aus Tagesmitteln abgeleitet, ohne Test: LEAR Ø3 ${de(lear11)} → ${de(lear12)} (−${de(lear11-lear12)} €/MWh), NN ${de(nn11)} → ${de(nn12)} (−${de(nn11-nn12)}). Differenz +${de((lear11-lear12)-(nn11-nn12))} €/MWh in Richtung B (Punkt, n = 91); Quantil im November dagegen.`],
+  ['Punkt vor Quantil', 't-ok', 'entschieden 03.12.',
+   'Die Arena bewertet die Punkt-Challenge mit RMSE, also ist der bedingte Mittelwert optimal. Quantile (Challenge 8) sind sekundär, immer mit Überdeckung und Breite berichtet.']
+].map(([h, t, l, p]) => `<div class="hyp"><span class="tag ${t}">${esc(l)}</span><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join('');
+
+// ladder chart
+const svg = $('ladder');
+function draw() {
+  const W = svg.clientWidth, H = 340, m = {l: 44, r: 16, t: 26, b: 44};
+  const x = i => m.l + (W - m.l - m.r) * (i + .5) / C.length, y = v => m.t + (H - m.t - m.b) * (1 - v / 62);
+  let s = '';
+  for (const g of [0, 20, 40, 60]) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(g)}" y2="${y(g)}" stroke="var(--line)"/><text x="${m.l - 8}" y="${y(g) + 4}" text-anchor="end" font-size="12" fill="var(--ink2)">${g}</text>`;
+  for (const [v, lab, dash] of [[R.benchmarks.naive_d1, 'naiv d-1 ' + de(R.benchmarks.naive_d1), '6 4'], [R.benchmarks.exaa_naive, 'EXAA-naiv ' + de(R.benchmarks.exaa_naive), '2 3']])
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--ink2)" stroke-dasharray="${dash}"/><text x="${m.l + 4}" y="${y(v) - 6}" font-size="12" fill="var(--ink2)">${esc(lab)}</text>`;
+  s += `<polyline fill="none" stroke="var(--nn)" stroke-width="2" points="${C.map((c, i) => x(i) + ',' + y(P[c].nn)).join(' ')}"/>`;
+  C.forEach((c, i) => {
+    const narrow = W < 560, lab = narrow ? LB[c].replace(' ', '\n').split('\n') : [LB[c]];
+    lab.forEach((t, k) => s += `<text x="${x(i)}" y="${H - m.b + 18 + k * 14}" text-anchor="middle" font-size="12" fill="var(--ink2)">${esc(t)}</text>`);
+    if (P[c].lear != null) s += `<rect x="${x(i) - 5}" y="${y(P[c].lear) - 5}" width="10" height="10" rx="2" fill="var(--lear)" stroke="var(--bg)" stroke-width="2"/>`;
+    s += `<circle cx="${x(i)}" cy="${y(P[c].nn)}" r="5" fill="var(--nn)" stroke="var(--bg)" stroke-width="2"/>`;
+    if (!narrow || i === 0 || i === C.length - 1 || i === 6) s += `<text x="${x(i)}" y="${y(Math.max(P[c].nn, P[c].lear ?? 0)) - 10}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${de(P[c].nn)}</text>`;
+    s += `<rect class="hit" data-c="${c}" x="${x(i) - (W - m.l - m.r) / C.length / 2}" y="${m.t}" width="${(W - m.l - m.r) / C.length}" height="${H - m.t - m.b}" fill="transparent"/>`;
+  });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = s;
+}
+const ro = new ResizeObserver(draw); ro.observe(svg);
+svg.addEventListener('pointermove', e => {
+  const c = e.target.dataset?.c; if (!c) return hideTip();
+  showTip(e, `<b>${esc(LB[c])}</b><br>Punkt-NN ${de(P[c].nn)} €/MWh` + (P[c].lear != null ? `<br>${esc(P[c].lear_kind)} ${de(P[c].lear)}` : '<br>kein LEAR-Test über den Herbst'));
+});
+svg.addEventListener('pointerleave', hideTip);
+
+// information matrix
+const I = D.information;
+$('mx').innerHTML = `<thead><tr><th></th>${C.map(c => `<th>${esc(LB[c])}</th>`).join('')}</tr></thead><tbody>` +
+  I.rows.map((r, i) => `<tr><td>${esc(r)}</td>${C.map(c => { const v = I.cells[c][i], n = (I.new[c] || []).includes(i); return `<td class="${n ? 'new' : v ? 'on' : ''}">${esc(v).replace('\n', '<br>')}</td>`; }).join('')}</tr>`).join('') + '</tbody>';
+$('mxnotes').innerHTML = I.notes.map(n => `<li>${esc(n)}</li>`).join('');
+
+// coverage
+const cov = D.coverage.sources, t0 = Date.UTC(2025, 8, 15), t1 = Date.UTC(2027, 0, 15), pct = d => ((Date.parse(d) - t0) / (t1 - t0) * 100).toFixed(2);
+const ticks = ['2025-10-01', '2026-01-01', '2026-04-01', '2026-07-01', '2026-10-01', '2027-01-01'];
+$('cov').innerHTML = `<div class="row"><span></span><div class="axis">${ticks.map(t => `<span style="left:${pct(t)}%">${t.slice(8, 10)}.${t.slice(5, 7)}.${t.slice(2, 4)}</span>`).join('')}</div><span></span></div>` +
+  Object.entries(cov).map(([k, v]) => `<div class="row"><span>${esc(k)}<br><span class="note">${esc(v.used_by)}</span></span><div class="track">${v.segments.map(([a, b]) => `<i class="seg${v.used_by === 'nicht genutzt' ? ' off' : ''}" style="left:${pct(a)}%;width:${Math.max(.3, pct(b) - pct(a) + .2)}%" title="${esc(a)} bis ${esc(b)}"></i>`).join('')}<i class="mark" style="left:${pct('2026-09-01')}%" title="Teststart 01.09.2026"></i><i class="mark" style="left:${pct('2026-12-10')}%" title="Live-Test ab 10.12.2026"></i></div><span class="num note">${v.n_days} Tage</span></div>`).join('');
+const miss = Object.entries(cov).filter(([, v]) => v.missing.length).map(([k, v]) => `${k}: ${v.missing.map(([a, b]) => a === b ? a : a + ' bis ' + b).join(', ')}`);
+$('covmiss').textContent = 'Fehlende Tage: ' + miss.join('; ') + '. Gestrichelt: Teststart 01.09. und Live-Start 10.12.';
+
+// hypothesis A steps
+const stepKeys = [['MaxBex', 'MaxBex (09 → 10)'], ['day-ahead load', 'Last Folgetag (10 → 11)'], ['EXAA', 'EXAA (11 → 12)']];
+const col = m => m.includes('NN') ? 'var(--nn)' : (m.includes('LEAR') || m.includes('SQRA')) ? 'var(--lear)' : 'var(--ens)';
+$('steps').innerHTML = stepKeys.map(([k, h]) => `<div><h3>${esc(h)}</h3><div class="rows bars">${Object.entries(st).map(([m, v]) => {
+  const s = v.steps[k], w = Math.max(0, s.gain_pct) / 45 * 100, neg = s.gain_pct < 0;
+  return `<div class="row"><span>${esc(m)} <span class="note">n = ${v.n}</span></span><div class="track" style="background:none"><div class="bar" style="width:${Math.min(100, w)}%;background:${neg ? 'var(--ink2)' : col(m)}"></div></div><span class="num">${s.gain_pct > 0 ? '+' : ''}${de(s.gain_pct, 1)} %${s.holm_p < .05 ? ' *' : ''}</span></div>`;
+}).join('')}</div></div>`).join('');
+
+// quantile table
+$('qtab').innerHTML = `<thead><tr><th>Cut-off</th><th class="num">Quantil-NN Pinball</th><th class="num">Überdeckung 50 %</th><th class="num">Überdeckung 95 %</th><th class="num">SQRA Pinball</th></tr></thead><tbody>` +
+  C.map(c => `<tr><td>${esc(LB[c])}</td><td class="num">${de(Q[c].nn)}</td><td class="num">${de(Q[c].cov50, 3)}</td><td class="num">${de(Q[c].cov95, 3)}</td><td class="num">${de(Q[c].lear)}</td></tr>`).join('') + '</tbody>';
+
+// D-3 test
+const T = R.d3_test;
+$('d3').innerHTML = `<thead><tr><th>Modell</th><th class="num">RMSE/Tag</th><th class="num">Bias</th><th>Modell</th><th class="num">Pinball/Tag</th><th class="num">Überd. 50/95 %</th><th class="num">Breite 95 %</th></tr></thead><tbody>` +
+  [['SQRA-Median', T.point.sqra_median, 'Ensemble', T.quantile.ensemble], ['Punkt-NN', T.point.point_mlp, 'SQRA', T.quantile.sqra], ['naiv d-7', T.point.naive_d7, 'Quantil-NN (final)', T.quantile.quantile_mlp]]
+  .map(([a, p, b, q]) => `<tr><td>${esc(a)}</td><td class="num">${de(p.RMSE_daily_mean)}</td><td class="num">${de(p.bias_true_minus_pred)}</td><td>${esc(b)}</td><td class="num">${de(q.pinball_mean)}</td><td class="num">${de(q.coverage_50, 3)} / ${de(q.coverage_95, 3)}</td><td class="num">${de(q.width_95, 1)}</td></tr>`).join('') + '</tbody>';
+$('d3note').textContent = `LEAR v2 mit Gas (reports/test_d3_v2). Punkt-NN gegen SQRA-Median: GW zweiseitig p = ${de(T.gw_nn_vs_sqra_point, 3)} (nicht signifikant); Quantil-NN gegen SQRA p = ${de(T.gw_nn_vs_sqra_quantile, 3)}. Bias = wahr − Prognose.`;
+
+// schedule
+const S = D.schedule, hm = t => { const [h, mi] = t.split(':').map(Number); return h + mi / 60; }, a0 = 5.5, a1 = 12.25, sp = t => ((hm(t) - a0) / (a1 - a0) * 100).toFixed(2);
+$('n3').textContent = S.night['D-3']; $('n2').textContent = S.night['D-2']; $('n1').textContent = S.d1_chain_start;
+const order = ['D-1_07', 'D-1_08', 'D-1_09', 'D-1_10', 'D-1_11', 'D-1_12', 'D-2', 'D-3'];
+$('sched').innerHTML = `<div class="row"><span></span><div class="axis">${['06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00'].map(t => `<span style="left:${sp(t)}%">${t}</span>`).join('')}</div></div>` +
+  order.map(c => { const s = S.day[c]; return `<div class="row"><span>${esc(c.startsWith('D-1') ? LB[c] : c)}</span><div class="track" data-c="${c}">${s.prepare ? `<i class="dot p" style="left:${sp(s.prepare)}%"></i>` : ''}<i class="dot" style="left:${sp(s.main)}%"></i><i class="dot r" style="left:${sp(s.retry)}%"></i><i class="dl" style="left:${sp(s.deadline)}%"></i></div></div>`; }).join('');
+$('sched').addEventListener('pointermove', e => {
+  const t = e.target.closest('.track'); if (!t || !t.dataset.c) return hideTip();
+  const s = S.day[t.dataset.c];
+  showTip(e, `<b>${esc(LB[t.dataset.c])}</b><br>${s.prepare ? 'Vorbereitung ' + esc(s.prepare) + '<br>' : ''}Hauptlauf ${esc(s.main)}<br>Wiederholung ${esc(s.retry)}<br>Frist ${esc(s.deadline)}`);
+});
+$('sched').addEventListener('pointerleave', hideTip);
+
+// live grid
+const L = D.live.delivery_days;
+const lg = $('lg');
+lg.style.gridTemplateColumns = `84px repeat(${C.length}, minmax(64px, 1fr))`;
+const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+lg.innerHTML = `<div class="c h"></div>${C.map(c => `<div class="c h">${esc(LB[c])}</div>`).join('')}` + days.map(d => {
+  const dt = new Date(d + 'T12:00:00');
+  return `<div class="c d">${WD[dt.getDay()]} ${d.slice(8, 10)}.${d.slice(5, 7)}.</div>` + C.map(c => {
+    const r = L[d][c]; if (!r) return '<div class="c">–</div>';
+    const full = r.submitted >= 6, cls = full && (!r.r0 || r.r0_planned) ? 'ok' : r.submitted ? 'w' : 'b';
+    return `<div class="c ${cls}" data-d="${d}" data-c="${c}">${r.submitted}/6${r.r0 ? (r.r0_planned ? ' R0 geplant' : ' R0') : ''}</div>`;
+  }).join('');
+}).join('');
+lg.addEventListener('pointermove', e => {
+  const t = e.target.closest('[data-d]'); if (!t) return hideTip();
+  const r = L[t.dataset.d][t.dataset.c];
+  showTip(e, `<b>${esc(LB[t.dataset.c])}, Liefertag ${esc(t.dataset.d)}</b><br>${r.payloads.map(esc).join(', ') || 'nichts eingereicht'}` + (r.flags.length ? '<br>' + r.flags.map(esc).join('<br>') : ''));
+});
+lg.addEventListener('pointerleave', hideTip);
+$('livetitle').textContent = `Live-Test seit 10.12.2026: ${subm} von ${due} Payloads eingereicht`;
+
+$('built').textContent = `Stand ${D.built}, erzeugt von ${D.script}. Quellen der Ergebnisse: ${R.sources.join(', ')}.`;
+}
+</script>
+</body>
+</html>

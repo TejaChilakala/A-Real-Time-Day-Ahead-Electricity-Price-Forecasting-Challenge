@@ -1,0 +1,1133 @@
+{
+ "built": "2026-12-11",
+ "script": "scripts/analysis/build_overview.py",
+ "cutoffs": [
+  "D-3",
+  "D-2",
+  "D-1_07",
+  "D-1_08",
+  "D-1_09",
+  "D-1_10",
+  "D-1_11",
+  "D-1_12"
+ ],
+ "results": {
+  "period": "01.09.-30.11.2026",
+  "n_days": 91,
+  "point_rmse_per_day": {
+   "D-3": {
+    "nn": 48.31,
+    "lear": 42.65,
+    "lear_kind": "SQRA-Median"
+   },
+   "D-2": {
+    "nn": 36.78,
+    "lear": null
+   },
+   "D-1_07": {
+    "nn": 33.32,
+    "lear": 33.18,
+    "lear_kind": "LEAR Ø3"
+   },
+   "D-1_08": {
+    "nn": 32.79,
+    "lear": 32.52,
+    "lear_kind": "LEAR Ø3"
+   },
+   "D-1_09": {
+    "nn": 32.82,
+    "lear": 32.42,
+    "lear_kind": "LEAR Ø3"
+   },
+   "D-1_10": {
+    "nn": 32.69,
+    "lear": 32.4,
+    "lear_kind": "LEAR Ø3"
+   },
+   "D-1_11": {
+    "nn": 32.0,
+    "lear": 31.38,
+    "lear_kind": "LEAR Ø3"
+   },
+   "D-1_12": {
+    "nn": 21.26,
+    "lear": 17.84,
+    "lear_kind": "LEAR Ø3"
+   }
+  },
+  "quantile_pinball_per_day": {
+   "D-3": {
+    "nn": 11.17,
+    "cov50": 0.463,
+    "cov95": 0.935,
+    "lear": 11.07,
+    "lear_kind": "SQRA"
+   },
+   "D-2": {
+    "nn": 8.47,
+    "cov50": 0.475,
+    "cov95": 0.936,
+    "lear": null
+   },
+   "D-1_07": {
+    "nn": 7.66,
+    "cov50": 0.479,
+    "cov95": 0.94,
+    "lear": null
+   },
+   "D-1_08": {
+    "nn": 7.76,
+    "cov50": 0.486,
+    "cov95": 0.936,
+    "lear": null
+   },
+   "D-1_09": {
+    "nn": 7.79,
+    "cov50": 0.486,
+    "cov95": 0.937,
+    "lear": null
+   },
+   "D-1_10": {
+    "nn": 7.7,
+    "cov50": 0.499,
+    "cov95": 0.937,
+    "lear": null
+   },
+   "D-1_11": {
+    "nn": 7.54,
+    "cov50": 0.508,
+    "cov95": 0.936,
+    "lear": null
+   },
+   "D-1_12": {
+    "nn": 4.45,
+    "cov50": 0.474,
+    "cov95": 0.943,
+    "lear": null
+   }
+  },
+  "benchmarks": {
+   "naive_d1": 57.62,
+   "naive_d7": 82.17,
+   "exaa_naive": 18.67
+  },
+  "d3_test": {
+   "point": {
+    "point_mlp": {
+     "n_days": 91,
+     "RMSE_daily_mean": 48.306,
+     "RMSE_pooled": 55.476,
+     "MAE": 42.14,
+     "bias_true_minus_pred": -2.12
+    },
+    "sqra_median": {
+     "n_days": 91,
+     "RMSE_daily_mean": 42.652,
+     "RMSE_pooled": 48.352,
+     "MAE": 35.735,
+     "bias_true_minus_pred": 0.636
+    },
+    "naive_d7": {
+     "n_days": 91,
+     "RMSE_daily_mean": 82.165,
+     "RMSE_pooled": 95.416,
+     "MAE": 71.268,
+     "bias_true_minus_pred": 9.781
+    }
+   },
+   "quantile": {
+    "quantile_mlp": {
+     "n_days": 91,
+     "pinball_mean": 13.455,
+     "MAE_median": 45.25,
+     "coverage_50": 0.48,
+     "coverage_95": 0.921,
+     "width_50": 70.43,
+     "width_95": 228.1
+    },
+    "sqra": {
+     "n_days": 91,
+     "pinball_mean": 11.073,
+     "MAE_median": 35.74,
+     "coverage_50": 0.407,
+     "coverage_95": 0.88,
+     "width_50": 42.95,
+     "width_95": 165.55
+    },
+    "ensemble": {
+     "n_days": 91,
+     "pinball_mean": 11.0,
+     "MAE_median": 36.51,
+     "coverage_50": 0.494,
+     "coverage_95": 0.933,
+     "width_50": 56.69,
+     "width_95": 196.83
+    }
+   },
+   "gw_nn_vs_sqra_point": 0.16506075783405283,
+   "gw_nn_vs_sqra_quantile": 0.015897630075053737
+  },
+  "hypothesis_a_steps": {
+   "Punkt-NN": {
+    "n": 91,
+    "steps": {
+     "MaxBex": {
+      "gain_pct": 0.38,
+      "gw_p": 0.1021,
+      "holm_p": 0.2042
+     },
+     "day-ahead load": {
+      "gain_pct": 2.12,
+      "gw_p": 0.9063,
+      "holm_p": 0.9063
+     },
+     "EXAA": {
+      "gain_pct": 33.57,
+      "gw_p": 0.0,
+      "holm_p": 0.0
+     }
+    }
+   },
+   "LEAR Ø3": {
+    "n": 91,
+    "steps": {
+     "MaxBex": {
+      "gain_pct": 0.07,
+      "gw_p": 1.0,
+      "holm_p": 1.0
+     },
+     "day-ahead load": {
+      "gain_pct": 3.14,
+      "gw_p": 0.6652,
+      "holm_p": 1.0
+     },
+     "EXAA": {
+      "gain_pct": 43.15,
+      "gw_p": 0.0,
+      "holm_p": 0.0
+     }
+    }
+   },
+   "Quantil-NN": {
+    "n": 91,
+    "steps": {
+     "MaxBex": {
+      "gain_pct": 1.12,
+      "gw_p": 1.0,
+      "holm_p": 1.0
+     },
+     "day-ahead load": {
+      "gain_pct": 2.09,
+      "gw_p": 0.238,
+      "holm_p": 0.476
+     },
+     "EXAA": {
+      "gain_pct": 40.91,
+      "gw_p": 0.0,
+      "holm_p": 0.0
+     }
+    }
+   },
+   "SQRA Quantil": {
+    "n": 31,
+    "steps": {
+     "MaxBex": {
+      "gain_pct": 0.54,
+      "gw_p": 0.7643,
+      "holm_p": 1.0
+     },
+     "day-ahead load": {
+      "gain_pct": 5.98,
+      "gw_p": 0.9164,
+      "holm_p": 1.0
+     },
+     "EXAA": {
+      "gain_pct": 29.31,
+      "gw_p": 0.0055,
+      "holm_p": 0.0165
+     }
+    }
+   },
+   "Ensemble Punkt": {
+    "n": 31,
+    "steps": {
+     "MaxBex": {
+      "gain_pct": 1.31,
+      "gw_p": 1.0,
+      "holm_p": 1.0
+     },
+     "day-ahead load": {
+      "gain_pct": -1.39,
+      "gw_p": 0.7186,
+      "holm_p": 1.0
+     },
+     "EXAA": {
+      "gain_pct": 27.85,
+      "gw_p": 0.0578,
+      "holm_p": 0.1734
+     }
+    }
+   },
+   "Ensemble Quantil": {
+    "n": 31,
+    "steps": {
+     "MaxBex": {
+      "gain_pct": 2.42,
+      "gw_p": 0.3344,
+      "holm_p": 0.6688
+     },
+     "day-ahead load": {
+      "gain_pct": 1.33,
+      "gw_p": 0.4362,
+      "holm_p": 0.6688
+     },
+     "EXAA": {
+      "gain_pct": 29.31,
+      "gw_p": 0.0396,
+      "holm_p": 0.1188
+     }
+    }
+   }
+  },
+  "sources": [
+   "reports/test_d3_v2/summary.json",
+   "reports/nn_tuning/D-3_gas.json",
+   "reports/d1_backtest/summary.json",
+   "reports/d1_backtest/overview.json",
+   "reports/d1_backtest/late_cutoffs.json"
+  ],
+  "notes": [
+   "D-3 point NN = final_config (live), D-3 quantile NN = live_config trend+gas (G1, explorative on the seen test days); D-3 SQRA = LEAR v2 + gas.",
+   "D-2 NN = live configuration (reference in eval_d1.py); no LEAR/SQRA test over the autumn.",
+   "D-1_10 = 09 + MaxBex (order of 09.12.); the old D-1_10 (09 + day-ahead load) is D-1_10L.",
+   "In-sample character: test days seen, D-1 configuration (E3) chosen on the same autumn days."
+  ]
+ },
+ "information": {
+  "rows": [
+   "Preis-Lags",
+   "Kalender, Feiertage",
+   "Gas (THE)",
+   "Wetter",
+   "Wochenlast",
+   "MaxBex (JAO)",
+   "Last Folgetag",
+   "EXAA"
+  ],
+  "cells": {
+   "D-3": [
+    "d-3, d-7",
+    "ja",
+    "ja",
+    "IFS 00 UTC\nvon D-3",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "D-2": [
+    "d-2, d-3, d-7",
+    "ja",
+    "ja",
+    "IFS 00 UTC\nvon D-2",
+    "",
+    "",
+    "",
+    "Lag D-1"
+   ],
+   "D-1_07": [
+    "d-1, d-2, d-7",
+    "ja",
+    "ja",
+    "ICON-D2\n03 UTC",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "D-1_08": [
+    "d-1, d-2, d-7",
+    "ja",
+    "ja",
+    "ICON-D2\n03 UTC",
+    "ja",
+    "",
+    "",
+    ""
+   ],
+   "D-1_09": [
+    "d-1, d-2, d-7",
+    "ja",
+    "ja",
+    "ICON-D2\n06 UTC",
+    "ja",
+    "",
+    "",
+    ""
+   ],
+   "D-1_10": [
+    "d-1, d-2, d-7",
+    "ja",
+    "ja",
+    "ICON-D2\n06 UTC",
+    "ja",
+    "ja",
+    "",
+    ""
+   ],
+   "D-1_11": [
+    "d-1, d-2, d-7",
+    "ja",
+    "ja",
+    "ICON-D2\n06 UTC",
+    "ja",
+    "ja",
+    "ja",
+    ""
+   ],
+   "D-1_12": [
+    "d-1, d-2, d-7",
+    "ja",
+    "ja",
+    "ICON-D2\n06 UTC",
+    "ja",
+    "ja",
+    "ja",
+    "Liefertag D"
+   ]
+  },
+  "new": {
+   "D-2": [
+    0,
+    3,
+    7
+   ],
+   "D-1_07": [
+    0,
+    3
+   ],
+   "D-1_08": [
+    4
+   ],
+   "D-1_09": [
+    3
+   ],
+   "D-1_10": [
+    5
+   ],
+   "D-1_11": [
+    6
+   ],
+   "D-1_12": [
+    7
+   ]
+  },
+  "notes": [
+   "D-1_07 -> 08: Wochenlast liegt zu beiden Cut-offs vor (Merkmals-Ablation, E2).",
+   "D-1 trainiert auf der 06-UTC-Historie, live 03 UTC bei 07/08 (E1); im Sommer 09/10 mit 03 UTC.",
+   "LEAR bekommt dieselbe Information, andere Darstellung (Fairness-Regel); D-3 ohne Wochenlast."
+  ],
+  "source": "CLAUDE.md, docs/notion/input_variablen_je_cutoff.md, docs/notion/umsetzung_d1.md (Stand 09.12.)"
+ },
+ "coverage": {
+  "sources": {
+   "SDAC-Preis (ENTSO-E)": {
+    "n_days": 448,
+    "first": "2025-09-20",
+    "last": "2026-12-11",
+    "unit": "Liefertag",
+    "used_by": "alle",
+    "segments": [
+     [
+      "2025-09-20",
+      "2026-12-11"
+     ]
+    ],
+    "missing": []
+   },
+   "EXAA-Preis (ENTSO-E)": {
+    "n_days": 449,
+    "first": "2025-09-20",
+    "last": "2026-12-12",
+    "unit": "Liefertag",
+    "used_by": "D-2, D-1_12",
+    "segments": [
+     [
+      "2025-09-20",
+      "2026-12-12"
+     ]
+    ],
+    "missing": []
+   },
+   "Last Folgetag DE-LU (ENTSO-E)": {
+    "n_days": 438,
+    "first": "2025-10-01",
+    "last": "2026-12-12",
+    "unit": "Liefertag",
+    "used_by": "D-1_11, D-1_12",
+    "segments": [
+     [
+      "2025-10-01",
+      "2026-12-12"
+     ]
+    ],
+    "missing": []
+   },
+   "Wochenlast DE-LU (ENTSO-E)": {
+    "n_days": 431,
+    "first": "2025-10-01",
+    "last": "2026-12-12",
+    "unit": "Liefertag",
+    "used_by": "D-1_08 bis 12",
+    "segments": [
+     [
+      "2025-10-01",
+      "2026-03-22"
+     ],
+     [
+      "2026-03-30",
+      "2026-12-12"
+     ]
+    ],
+    "missing": [
+     [
+      "2026-03-23",
+      "2026-03-29"
+     ]
+    ]
+   },
+   "MaxBex Core (JAO)": {
+    "n_days": 439,
+    "first": "2025-09-30",
+    "last": "2026-12-12",
+    "unit": "Tag (UTC)",
+    "used_by": "D-1_10 bis 12",
+    "segments": [
+     [
+      "2025-09-30",
+      "2026-12-12"
+     ]
+    ],
+    "missing": []
+   },
+   "Gastagesindex (THE)": {
+    "n_days": 436,
+    "first": "2025-10-01",
+    "last": "2026-12-10",
+    "unit": "Gastag",
+    "used_by": "alle",
+    "segments": [
+     [
+      "2025-10-01",
+      "2026-12-10"
+     ]
+    ],
+    "missing": []
+   },
+   "IFS HRES 00 UTC (ECMWF)": {
+    "n_days": 437,
+    "first": "2025-10-01",
+    "last": "2026-12-11",
+    "unit": "Lauf",
+    "used_by": "D-3, D-2",
+    "segments": [
+     [
+      "2025-10-01",
+      "2026-12-11"
+     ]
+    ],
+    "missing": []
+   },
+   "IFS-ENS 00 UTC (ECMWF)": {
+    "n_days": 437,
+    "first": "2025-10-01",
+    "last": "2026-12-11",
+    "unit": "Lauf",
+    "used_by": "D-3, D-2",
+    "segments": [
+     [
+      "2025-10-01",
+      "2026-12-11"
+     ]
+    ],
+    "missing": []
+   },
+   "ICON-D2 03 UTC (LSDF/DWD)": {
+    "n_days": 176,
+    "first": "2026-06-19",
+    "last": "2026-12-11",
+    "unit": "Lauf",
+    "used_by": "D-1 live 07/08",
+    "segments": [
+     [
+      "2026-06-19",
+      "2026-12-11"
+     ]
+    ],
+    "missing": []
+   },
+   "ICON-D2 06 UTC (LSDF/DWD)": {
+    "n_days": 411,
+    "first": "2025-10-25",
+    "last": "2026-12-11",
+    "unit": "Lauf",
+    "used_by": "D-1 Training, live 09-12",
+    "segments": [
+     [
+      "2025-10-25",
+      "2026-01-20"
+     ],
+     [
+      "2026-01-22",
+      "2026-06-17"
+     ],
+     [
+      "2026-06-19",
+      "2026-12-11"
+     ]
+    ],
+    "missing": [
+     [
+      "2026-01-21",
+      "2026-01-21"
+     ],
+     [
+      "2026-06-18",
+      "2026-06-18"
+     ]
+    ]
+   },
+   "ICON-D2 09 UTC (LSDF)": {
+    "n_days": 429,
+    "first": "2025-10-04",
+    "last": "2026-12-07",
+    "unit": "Lauf",
+    "used_by": "nicht genutzt",
+    "segments": [
+     [
+      "2025-10-04",
+      "2026-01-20"
+     ],
+     [
+      "2026-01-22",
+      "2026-12-07"
+     ]
+    ],
+    "missing": [
+     [
+      "2026-01-21",
+      "2026-01-21"
+     ]
+    ]
+   }
+  },
+  "counted_from": "data/training/ (files on this branch)",
+  "note": "SDAC before 01.10.2025 hourly; the 15-minute training window starts 01.10.2025."
+ },
+ "live": {
+  "delivery_days": {
+   "2026-12-10": {
+    "D-3": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    },
+    "D-2": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    },
+    "D-1_07": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    },
+    "D-1_08": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 2,
+     "flags": [
+      "NN point: no prefit model; fit now",
+      "NN quantile: no prefit model; fit now"
+     ]
+    },
+    "D-1_09": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    },
+    "D-1_10": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": true,
+     "r0_planned": true,
+     "n_flags": 1,
+     "flags": [
+      "R0: D-1_10 has no live model yet (phase 1); submitted the payloads of D-1_09 (ensemble point, ensemble quantile, nn point, nn quantile, sqra point, sqra quantil"
+     ]
+    },
+    "D-1_11": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 5,
+     "flags": [
+      "LEAR 56: prefit training rows changed; night model used (no time to refit before 10:45)",
+      "LEAR 112: prefit training rows changed; night model used (no time to refit before 10:45)",
+      "LEAR 364: prefit training rows changed; night model used (no time to refit before 10:45)",
+      "NN point: prefit model does not match (config or training rows); fit now",
+      "NN quantile: prefit model does not match (config or training rows); fit now"
+     ]
+    },
+    "D-1_12": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 5,
+     "flags": [
+      "LEAR 56: prefit training rows changed; night model used (no time to refit before 11:55)",
+      "LEAR 112: prefit training rows changed; night model used (no time to refit before 11:55)",
+      "LEAR 364: prefit training rows changed; night model used (no time to refit before 11:55)",
+      "NN point: prefit model does not match (config or training rows); fit now",
+      "NN quantile: prefit model does not match (config or training rows); fit now"
+     ]
+    }
+   },
+   "2026-12-11": {
+    "D-3": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    },
+    "D-2": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    },
+    "D-1_07": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    },
+    "D-1_08": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    },
+    "D-1_09": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    },
+    "D-1_10": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    },
+    "D-1_11": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    },
+    "D-1_12": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    }
+   },
+   "2026-12-12": {
+    "D-3": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    },
+    "D-2": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    },
+    "D-1_07": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    },
+    "D-1_08": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    },
+    "D-1_09": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    },
+    "D-1_10": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    },
+    "D-1_11": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    },
+    "D-1_12": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    }
+   },
+   "2026-12-13": {
+    "D-3": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    },
+    "D-2": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    }
+   },
+   "2026-12-14": {
+    "D-3": {
+     "submitted": 6,
+     "payloads": [
+      "ensemble_point",
+      "ensemble_quantile",
+      "nn_point",
+      "nn_quantile",
+      "sqra_point",
+      "sqra_quantile"
+     ],
+     "r0": false,
+     "r0_planned": false,
+     "n_flags": 0,
+     "flags": []
+    }
+   }
+  },
+  "expected_per_cutoff": 6,
+  "note": "submitted_<model>_<kind>.json markers = payload really submitted; R0 = predecessor payloads; run_log.json of the last run of that folder only.",
+  "counted_from": "results/live/<cutoff>/<delivery day>/"
+ },
+ "schedule": {
+  "day": {
+   "D-1_07": {
+    "main": "06:00",
+    "retry": "06:15",
+    "deadline": "07:00",
+    "prepare": null
+   },
+   "D-1_08": {
+    "main": "07:05",
+    "retry": "07:20",
+    "deadline": "08:00",
+    "prepare": null
+   },
+   "D-1_09": {
+    "main": "08:15",
+    "retry": "08:30",
+    "deadline": "09:00",
+    "prepare": null
+   },
+   "D-1_10": {
+    "main": "09:53",
+    "retry": "09:58",
+    "deadline": "10:00",
+    "prepare": "09:05"
+   },
+   "D-1_11": {
+    "main": "10:30",
+    "retry": "10:45",
+    "deadline": "11:00",
+    "prepare": null
+   },
+   "D-1_12": {
+    "main": "11:00",
+    "retry": "11:30",
+    "deadline": "12:00",
+    "prepare": null
+   },
+   "D-2": {
+    "main": "11:10",
+    "retry": "11:40",
+    "deadline": "12:00",
+    "prepare": null
+   },
+   "D-3": {
+    "main": "11:20",
+    "retry": "11:50",
+    "deadline": "12:00",
+    "prepare": null
+   }
+  },
+  "night": {
+   "D-3": "02:00",
+   "D-2": "02:30"
+  },
+  "d1_chain_start": "03:00",
+  "d1_chain": [
+   "D-1_07",
+   "D-1_08",
+   "D-1_09",
+   "D-1_10",
+   "D-1_11",
+   "D-1_12"
+  ],
+  "prefit_latest": "05:50",
+  "source": "pipeline/operational/schedule.py"
+ }
+}

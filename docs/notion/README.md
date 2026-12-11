@@ -31,3 +31,17 @@ Format: Notion-flavoured Markdown as returned by the Notion API (HTML tags such 
   in the same commit as the code they describe. Numbers only from scripts in the repo.
 - New figures: save under `reports/` and link the file path instead of uploading.
 - The repo is the only source of truth; the Notion pages are a frozen snapshot of 07.12./08.12. and are not updated.
+
+## Project overview (figures and page)
+
+`scripts/analysis/build_overview.py` (11.12.2026) collects the key numbers from the existing result JSONs under
+`reports/`, counts data coverage from `data/training/` and the live submissions from `results/live/`, and writes
+`reports/overview/`: `overview.json` (every number with its source), `index.html` (self-contained overview page,
+template `scripts/analysis/overview_template.html`), `pipeline.svg` and six figures as PNG + SVG for the thesis:
+`information_matrix`, `cutoff_ladder_point`, `cutoff_ladder_quantile`, `hypothesis_a_steps`, `data_coverage`,
+`live_status`. It computes no new results; re-run it after new backtests or live days:
+
+    python scripts/analysis/build_overview.py
+
+Caveats as everywhere: backtest numbers have in-sample character; D-1_10 is the order of 09.12. (09 + MaxBex);
+D-3 quantile NN in its live configuration (trend + gas, chosen exploratively on the seen test days).
