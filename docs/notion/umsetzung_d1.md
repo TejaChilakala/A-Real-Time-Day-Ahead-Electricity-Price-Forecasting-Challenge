@@ -29,7 +29,7 @@ Validierungstage (Validierung 04.–31.08. in allen D-1-Läufen leer, `n_days: 0
 | Auswertungen | fertig | `reports/d1_backtest/summary.json`, `lear_vs_nn.json`, `december.json`, `late_cutoffs_order0812.json` (Reihenfolge 08.12.; neue Reihenfolge folgt in `late_cutoffs.json`), `overview.json`, `wind_variants.json` |
 | Windvarianten 120 m / Leistungskurve (vorab registriert) | ausgewertet, nicht übernommen; LEAR-Teil nicht gelaufen | `reports/d1_backtest/wind120_preregistration.md` |
 | Live-Ablauf 07/08/09 | im VM-Zeitplan; 08.12.: nur 09 erfolgreich | `pipeline/operational/live_cutoff.py`, `scripts/live/register_tasks.ps1` |
-| Rückfälle, globale Sperre, neuer Zeitplan (Phase 1, Abschnitt 7) | gebaut 09.12. (`claude/d-1`), Merge auf `main` und Registrierung auf der VM ausstehend | `pipeline/operational/schedule.py`, `live_cutoff.py`, `scripts/live/run_cutoff.ps1`, `tests/test_live_fallbacks.py` |
+| Rückfälle, globale Sperre, neuer Zeitplan (Phase 1, Abschnitt 7) | live seit 09.12. (`main` `2d8805a9`, Fixes `3b57a402`); erster Tag 8/8 Tracks eingereicht (7.8) | `pipeline/operational/schedule.py`, `live_cutoff.py`, `scripts/live/run_cutoff.ps1`, `tests/test_live_fallbacks.py` |
 | Live-Ablauf 11/12 | Code fertig, ab Phase 1 im Zeitplan; 12 einmal manuell gelaufen (08.12.) | `live_cutoff.fetch_d1`, Commit `0acca07d` |
 | Live 10 | ab Lauftag 10.12. eigenes Modell 09 + MaxBex (Phase 2: Vorbereitung 09:05, Abschluss 09:53, R0 09:58); am 09.12. nur R0 auf 09 | `schedule.PHASE2`, `live_cutoff --prepare/--finalize` |
 | Entscheidung E8 (Punkt-Einreichung Ensemble ja/nein) | **offen** (live wird trotzdem das Ensemble eingereicht) | Abschnitte 5.6, 6, 9 |
@@ -465,7 +465,7 @@ ein Vorteil von `w` im Herbst wäre eher überschätzt.
 | – | LEAR-Backtest D-1 erst ab 01.09. | 07.12., Teja | Laufzeit | umgesetzt (SQRA ab 31.10.) |
 | – | Windvarianten a/w/p mit Regel vorab | 07.12., Teja | 120 m ist die Nabenhöhe | keine Variante zulässig, 10 m bleibt |
 | – | VM-Zeitplan 07/08/09: Hauptlauf 06:00/07:00/08:20, Wiederholung 06:15/07:15/08:35 | 08.12., Teja | 09 Uhr erst 08:20, weil 06 UTC erst gegen 08:05 vollständig ist | ersetzt am 09.12. (7.4) |
-| – | Rückfallregeln R0, R2 (MaxBex und Last vom Vortag), Wetter 06 → 03 → 00 UTC, Nachtmodell-Regel, globale Sperre mit Mail/Push je Lauf, Zeitplan 7.4 (Variante B ab 11:00), Phasen 1–3, Hypothese A live „wie eingereicht“ | 09.12., Teja | Abschnitt 7 | Phase 1 gebaut |
+| – | Rückfallregeln R0, R2 (MaxBex und Last vom Vortag), Wetter 06 → 03 → 00 UTC, Nachtmodell-Regel, globale Sperre mit Mail/Push je Lauf, Zeitplan 7.4 (ab 11:00 erst Hauptläufe D-3, D-2, D-1_12; seit 11.12.), Phasen 1–3, Hypothese A live „wie eingereicht“ | 09.12., Teja | Abschnitt 7 | Phase 1 gebaut |
 | – | Tausch 10 ↔ 11 (10 = MaxBex, 11 = Day-Ahead-Last) | 09.12., Teja | MaxBex 09:50–09:52 verfügbar, Last erst bis 10:00 fällig | Phase 2 |
 | – | Wochenlast fehlt bei 09–12: Cut-off ohne Wochenlast rechnen (R1) statt Rückfall auf 07 | 09.12., Teja | 07 hätte auch das neuere Wetter und die späten Informationen nicht | Phase 3 |
 | – | D-1_10/11/12: je Schritt genau eine neue Information, 06-UTC-Lauf (D-1_10 im Sommer 03 UTC), kein 09-UTC-Lauf bei 12:00 | 08.12., Teja (Docstring `icon_d1.py`) | Ablation für Hypothese A, sauberer EXAA-Schritt für B | umgesetzt |
@@ -481,7 +481,7 @@ einer Stelle: `pipeline/operational/schedule.py`; `live_cutoff.py`, `scripts/liv
 
 | Phase | Inhalt | Stand |
 | --- | --- | --- |
-| 1 | globale Sperre, R0, 00-UTC-Rückfall, R2 (MaxBex/Last vom Vortag), Nachtmodell-Regel, neuer Zeitplan (07/08/09, 11, 12, D-2/D-3), 11 und 12 live, 10 vorläufig nur R0 auf 09, Mail/Push mit Rückfall, App mit 10/11/12 | gebaut 09.12. auf `claude/d-1`, Merge auf `main` und `register_tasks.ps1 -Submit` auf der VM stehen aus |
+| 1 | globale Sperre, R0, 00-UTC-Rückfall, R2 (MaxBex/Last vom Vortag), Nachtmodell-Regel, neuer Zeitplan (07/08/09, 11, 12, D-2/D-3), 11 und 12 live, 10 vorläufig nur R0 auf 09, Mail/Push mit Rückfall, App mit 10/11/12 | live seit 09.12. (`main` `2d8805a9`, Fixes `3b57a402`); erster Tag 8/8 Tracks eingereicht (7.8) |
 | 2 | Tausch 10 ↔ 11: 10 = 09 + MaxBex, 11 = 09 + MaxBex + Day-Ahead-Last (= bisheriges D-1_11); altes 10 als Referenz `D-1_10L`; Hypothese-A-Schritte 09 → 10 MaxBex → 11 Last → 12 EXAA vorab festgeschrieben (`eval_d1_late.py`, Commit `fffd60b2`); neuer NN- und LEAR-Backtest für 10 (Cloud, 01.09.–08.12.); Live in drei Teilen: **09:05 Vorbereitung** (Abruf, Tabellen, SQRA-Historie, LEAR/NN nur nachtrainieren, wenn das Nachtmodell fehlt oder nicht passt; Teja 09.12.), **09:53 Abschluss** (ohne git pull und Gesundheitscheck, holt nur MaxBex, prognostiziert, reicht ein), **09:58** nur R0 auf 09 | fertig; Backtest (Mac, 09.12.) und Auswertung 5.4; `schedule.PHASE2 = True` seit 09.12. (live ab Lauftag 10.12.) |
 | 3 | R1: fehlt die Wochenlast bei 09–12, derselbe Cut-off ohne Wochenlast (Variante im Nachttraining, SQRA-Näherung mit Flag) statt Rückfall auf 07 | offen; bis dahin greift R0 |
 
@@ -537,13 +537,19 @@ wird in der Arbeit so berichtet. Das heutige D-1_10 (09 + Last) bleibt nur als b
 | D-1_09 | 08:15 | 08:30 | 09:00 |
 | D-1_10 | Vorbereitung 09:05, Abschluss 09:53 (nur MaxBex) | 09:58 (nur R0 auf 09) | 10:00 |
 | D-1_11 | 10:30 | 10:45 | 11:00 |
-| D-1_12 | 11:00 | 11:30 | 12:00 |
+| D-3 | 11:00 | 11:50 | 12:00 |
 | D-2 | 11:10 | 11:40 | 12:00 |
-| D-3 | 11:20 | 11:50 | 12:00 |
+| D-1_12 | 11:20 | 11:30 | 12:00 |
 
-- Ab 11:00 Variante B (Teja 09.12.): Reihenfolge D-1_12 → D-2 → D-3 im 10-min-Takt, erst alle Hauptläufe, dann die
-  Wiederholungen. So können D-1_12 und D-2 bis 11:30 bzw. 11:40 auf EXAA warten (EXAA einmal 11:01 vollständig, einmal
-  erst zwischen 11:02 und 11:17, n = 2). D-2 und D-3 laufen damit später als bisher (D-2 11:00/11:15, D-3 11:30/11:45).
+- Ab 11:00 (Teja 11.12., ersetzt Variante B vom 09.12.): erst alle Hauptläufe in der Reihenfolge D-3 11:00, D-2 11:10,
+  D-1_12 11:20, dann die Wiederholungen in umgekehrter Reihenfolge D-1_12 11:30, D-2 11:40, D-3 11:50.
+  - Grund: Der D-1_12-Hauptlauf um 11:00 (Variante B) hatte an allen drei Lauftagen 09.–11.12. kein EXAA (n = 3) und
+    wartete; eingereicht hat jeweils die Wiederholung (11:40:03, 11:38:14, 11:37:21). D-2 fand EXAA um 11:12:21,
+    11:12:04 und 11:11:15 vollständig vor; das ist eine Obergrenze für die Verfügbarkeit, gemessen ist nur der Abruf.
+  - D-3 braucht kein EXAA und läuft mit Nachtmodell ca. 3–4 min, deshalb zuerst und mit der spätesten Wiederholung.
+  - D-1_12 ist die zeitkritischste Wiederholung (voller Lauf ca. 7 min, ab 11:54 nur noch R0 auf 11), deshalb zuerst.
+  - Ungeprüft: Bekommt der D-1_12-Hauptlauf um 11:20 EXAA in der Regel vollständig? Bisher n = 3 mit Abruf ≤ 11:12.
+  - Vorher (Variante B, 09.12.): D-1_12 11:00/11:30, D-2 11:10/11:40, D-3 11:20/11:50.
 - Während des Live-Tests gilt nur Winterzeit; nach einer Zeitumstellung `register_tasks.ps1` neu ausführen.
 
 ### 7.5 Globale Sperre und Benachrichtigung
@@ -649,7 +655,7 @@ Die wichtigsten Regeln, die dadurch dazukamen:
   den ersten Fehlercode; nur ASCII in den PowerShell-Meldungen (PS 5.1 liest UTF-8 ohne BOM falsch); leere Argumente
   an `notify.py` werden vermieden (PS 5.1 verwirft sie); Aufgabenlimits 480/300/80 min (Kette/Nachttraining/sonst).
 
-### 7.6 Erster Live-Tag 08.12.2026 (Liefertag 09.12.)
+### 7.7 Erster Live-Tag 08.12.2026 (Liefertag 09.12.)
 
 (`results/live/vm_logs/D-1_*_2026-12-08_*.log`, `results/live/D-1_<hh>/2026-12-09/`, Commits „VM live …“)
 
@@ -679,6 +685,59 @@ Korrekturen am 08.12.:
 3. Gesundheitscheck: Cache-Tests für 10/11/12 werden übersprungen, wo die Caches fehlen (`c1b378e0`); Anlass: der
    D-2-Hauptlauf 11:00 scheiterte im Check („2 failed, 33 passed“) und lief auf dem `live-ok`-Stand.
 
+### 7.8 Live-Tag 09.12.2026 (Liefertag 10.12., erster Prognosetag der Challenge)
+
+Quellen: `results/live/<cut-off>/<Liefertag>/run_log.json`, `prefit_log.json`, `prepare_log.json`, Marker
+`submitted_*.json`, VM-Commits „VM live …“ auf `main`, Transkripte `results/live/vm_logs/`.
+
+**Ergebnis: alle 8 Tracks mit 6/6 Payloads eingereicht.**
+
+| Cut-off | Liefertag | Eingereicht (Berlin) | Arena-IDs | Modelle | Flags |
+| --- | --- | --- | --- | --- | --- |
+| D-1_07 | 10.12. | 06:04:36 | 244205–244210 | Nachtmodell (LEAR 03:00, NN per `-Prepare` 04:12) | keine |
+| D-1_08 | 10.12. | 07:11:09 | 244271–244276 | LEAR Nachtmodell, NN am Cut-off trainiert | „NN … no prefit model; fit now“ (2) |
+| D-1_09 | 10.12. | 08:20:20 | 244590–244595 | Nachtmodell aus `-Prepare` 07:18 | keine |
+| D-1_10 | 10.12. | 09:53:04 | 244836–244841 | R0: Payloads von D-1_09 (Phase 1) | R0 (1) |
+| D-1_11 | 10.12. | 10:38:42 | 244947–244952 | LEAR Nachtmodell trotz geänderter Trainingszeilen (Zeitregel), NN neu | 5 |
+| D-1_12 | 10.12. | 11:40:03 (Wiederholung) | 245257–245262 | wie 11; Hauptlauf 11:00 wartete auf EXAA (vollständig 11:34:20) | 5 |
+| D-2 | 11.12. | 11:17:55 | 245164–245169 | Nachtmodell; EXAA vollständig 11:12:21 | keine |
+| D-3 | 12.12. | 11:23:51 | 245179–245184 | Nachtmodell | keine |
+
+**Ablauf der Nacht und was schiefging** (Phase 1 wurde um 03:25 auf `main` gemergt, `2d8805a9`; die Tasks standen bis
+ca. 05:30 noch auf dem alten Zeitplan):
+
+1. **03:00 D-1_07 Nachttraining (alter Code):** SQRA-Historie 07.–09.12. nachgerechnet (2 042 s), LEAR trainiert (874 s),
+   dann Abbruch beim NN: „Feature cache D-1_07 is stale“. Ursache: der parallel gestartete alte Task D-1_08 (03:30)
+   holte währenddessen neue Daten. Das NN-Training las den Cache von der Festplatte statt der Tabelle des Laufs.
+2. **03:30 D-1_08 (Task) von Hand abgebrochen:** hinterließ ein halbes `git pull --rebase` (`.git/rebase-merge`);
+   von Hand bereinigt, danach Pull auf den neuen Stand.
+3. **04:12–05:17 Trainings von Hand** (Konsole), mit dem neuen Code: D-1_07 `-Prepare` (LEAR behalten, nur NN,
+   212 s), dann die Kette D-1_12 (1 270 s) und D-1_11 (2 255 s, 1 Historientag). Der alte Task D-1_09 train (04:00)
+   wurde vorher deaktiviert, die neuen Tasks gegen 04:00 registriert.
+4. **05:17 D-1_08 in der Kette:** Historie 3 Tage (1 935 s) und LEAR (857 s) fertig, dann wieder Abbruch beim NN
+   („stale cache“). Ursache diesmal: der D-1_07-Task um 06:00 entfernte die Sperre des laufenden Trainings als verwaist
+   (die Startzeit des Konsolen-Prozesses war für den Task nicht lesbar), lief parallel, holte Daten und brach dabei
+   ein `git pull` ab (`could not reset --hard`). D-1_07 reichte trotzdem korrekt ein (Code war bereits neu). D-1_09 in
+   der Kette wurde wegen der 05:50-Grenze übersprungen (vorgesehen).
+5. **07:18 D-1_09 `-Prepare`** (1 072 s, LEAR und NN neu), danach liefen 08:15 bis 11:50 alle Läufe planmäßig.
+
+**Fixes (beide am 09.12. auf `main`, `3b57a402`):**
+- `run_cutoff.ps1`: Ist die Startzeit des Sperr-Eigentümers nicht lesbar, gilt er als lebendig (`90454c68`).
+- `live_cutoff.py`: Das NN nimmt die Tabelle, die der Lauf selbst gebaut hat, nicht den Cache von der Festplatte
+  (`84306c81`; für D-1_09 und D-1_12 geprüft: identische Merkmale, gleicher Fingerprint, Nachtmodelle bleiben gültig).
+- Außerdem (`80cac0b6`): ein `-NoGit`-Probelauf im Worktree setzt den gemeinsamen Tag `live-ok` nicht mehr.
+
+**Befunde:**
+- Die Rückfallregeln griffen wie vorgesehen: R0 bei 10 Uhr; EXAA-Warten bei 12 Uhr (Hauptlauf 11:00 ohne Einreichung,
+  Wiederholung 11:30 mit EXAA); Zeitregel „Nachtmodell statt Neufit“ bei 11 und 12. Der VM-Probelauf um 03:16
+  (Worktree, ohne Einreichung) hatte zusätzlich 00 UTC als Wetter-Rückfall, R2 (MaxBex 384 und Last 192 Werte vom
+  Vortag) und R0 bis D-2 bestätigt.
+- **Offen:** Bei D-1_11 und D-1_12 änderten sich die Trainingszeilen zwischen Nachttraining (04:17–05:17) und Cut-off
+  (10:30 bzw. 11:00), ebenso die NN-Trainingszeilen. Welche Quelle sich ändert (Day-Ahead-Last-Revision, JAO-Neuabfrage
+  der letzten 2 Tage, Gas vorläufig → final) ist ungeprüft. Wiederholt sich das täglich, arbeiten 11 und 12 live mit
+  einem Nachtmodell, dem der jüngste Datenstand fehlt.
+- Konsolenläufe neben Tasks waren die Fehlerquelle dieser Nacht; ab dem Fix koordiniert die Sperre beide.
+
 ## 8. Limitationen
 
 - **In-Sample:** E3 auf den Herbsttagen gewählt, Herbsttage gesehen, keine Validierungstage für D-1. SQRA und Ensembles
@@ -706,9 +765,8 @@ Korrekturen am 08.12.:
 
 ## 9. Offene Punkte
 
-1. **Phase 1 live schalten:** Merge `claude/d-1` → `main` (OK Teja), auf der VM `register_tasks.ps1 -Submit` (Standard `-Cutoff all`),
-   erster Tag beobachten (Sperre, R0, 00 UTC, Nachtmodell). `run_cutoff.ps1`/`register_tasks.ps1` sind in der Cloud
-   nicht ausführbar (keine PowerShell) und damit nur gelesen, nicht getestet.
+1. ~~Phase 1 und 2 live schalten~~ (09.12. erledigt, 7.8). Offen: täglich prüfen, ob Nachtkette und 09:05–09:58 laufen;
+   klären, warum sich bei D-1_11/12 die Trainingszeilen zwischen Nacht und Cut-off ändern (7.8).
 2. **Phase 2** (Tausch 10 ↔ 11, Backtest 10, Lauf 09:35/09:53/09:58) und **Phase 3** (R1 Wochenlast), siehe 7.1.
 3. **Veröffentlichungszeiten** von Day-Ahead-Last, MaxBex und EXAA: jeder Lauf protokolliert die Abrufzeit; ein eigener
    Logger ist zurückgestellt (Teja 09.12.: „schauen wir dann“). DWD-Abruffehler (rc ≠ 0) als Flag melden.

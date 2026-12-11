@@ -707,7 +707,7 @@ Skript <code>scripts/analysis/nn_point_nov_diagnosis.py</code> (Mac) → <code>r
 | Zeit (Berlin) | Task | Inhalt |
 | --- | --- | --- |
 | 02:00 | train (<code>run_cutoff.ps1 -Prefit</code>) | Preise + Gas holen, SQRA-Historie ergänzen, LEAR (96 Slots × 56/112/364 Tage) und Punkt-/Quantil-NN (5 Seeds) für den Zieltag schätzen, Modelle in <code>data/models/</code> speichern |
-| 11:30 (ab 09.12.: 11:20, D-2 11:10/11:40, D-3-Wiederholung 11:50; `pipeline/operational/schedule.py`, `umsetzung_d1.md` 7.4) | main (<code>-Submit</code>) | IFS 00 UTC + Gas holen, Merkmalszeile des Zieltags, Prognose mit gespeicherten Modellen, SQRA, Ensemble, Einreichung auf 3 Accounts (Ensemble, SQRA, NN), Push nach <code>main</code> |
+| 11:30 (ab 11.12.: D-3 11:00/11:50, D-2 11:10/11:40; `pipeline/operational/schedule.py`, `umsetzung_d1.md` 7.4) | main (<code>-Submit</code>) | IFS 00 UTC + Gas holen, Merkmalszeile des Zieltags, Prognose mit gespeicherten Modellen, SQRA, Ensemble, Einreichung auf 3 Accounts (Ensemble, SQRA, NN), Push nach <code>main</code> |
 | 11:45 | retry (<code>-Retry</code>, seit 05.12.) | läuft nur, wenn der Hauptlauf nicht alles eingereicht hat (wartet auf einen laufenden Hauptlauf, dann <code>--check-done</code>); holt nur Fehlendes nach (Marker verhindern Doppel-Einreichung) |
 
 - <b>Nachts trainieren, am Cut-off vorhersagen (Teja 04.12.).</b> Begründung: Alle Trainingszeilen enden bei D−lead und sind am Vorabend bekannt; neu am Cut-off ist nur die Zieltagszeile. Für D-1 (stündliche Cut-offs, MaxBex 09:51 → 09:57) ist Training am Cut-off auf 2 VM-Kernen nicht machbar (LEAR ca. 15 min je Cut-off).
