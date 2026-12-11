@@ -465,7 +465,7 @@ ein Vorteil von `w` im Herbst wäre eher überschätzt.
 | – | LEAR-Backtest D-1 erst ab 01.09. | 07.12., Teja | Laufzeit | umgesetzt (SQRA ab 31.10.) |
 | – | Windvarianten a/w/p mit Regel vorab | 07.12., Teja | 120 m ist die Nabenhöhe | keine Variante zulässig, 10 m bleibt |
 | – | VM-Zeitplan 07/08/09: Hauptlauf 06:00/07:00/08:20, Wiederholung 06:15/07:15/08:35 | 08.12., Teja | 09 Uhr erst 08:20, weil 06 UTC erst gegen 08:05 vollständig ist | ersetzt am 09.12. (7.4) |
-| – | Rückfallregeln R0, R2 (MaxBex und Last vom Vortag), Wetter 06 → 03 → 00 UTC, Nachtmodell-Regel, globale Sperre mit Mail/Push je Lauf, Zeitplan 7.4 (Variante B ab 11:00), Phasen 1–3, Hypothese A live „wie eingereicht“ | 09.12., Teja | Abschnitt 7 | Phase 1 gebaut |
+| – | Rückfallregeln R0, R2 (MaxBex und Last vom Vortag), Wetter 06 → 03 → 00 UTC, Nachtmodell-Regel, globale Sperre mit Mail/Push je Lauf, Zeitplan 7.4 (ab 11:00 erst Hauptläufe D-3, D-2, D-1_12; seit 11.12.), Phasen 1–3, Hypothese A live „wie eingereicht“ | 09.12., Teja | Abschnitt 7 | Phase 1 gebaut |
 | – | Tausch 10 ↔ 11 (10 = MaxBex, 11 = Day-Ahead-Last) | 09.12., Teja | MaxBex 09:50–09:52 verfügbar, Last erst bis 10:00 fällig | Phase 2 |
 | – | Wochenlast fehlt bei 09–12: Cut-off ohne Wochenlast rechnen (R1) statt Rückfall auf 07 | 09.12., Teja | 07 hätte auch das neuere Wetter und die späten Informationen nicht | Phase 3 |
 | – | D-1_10/11/12: je Schritt genau eine neue Information, 06-UTC-Lauf (D-1_10 im Sommer 03 UTC), kein 09-UTC-Lauf bei 12:00 | 08.12., Teja (Docstring `icon_d1.py`) | Ablation für Hypothese A, sauberer EXAA-Schritt für B | umgesetzt |
@@ -537,13 +537,19 @@ wird in der Arbeit so berichtet. Das heutige D-1_10 (09 + Last) bleibt nur als b
 | D-1_09 | 08:15 | 08:30 | 09:00 |
 | D-1_10 | Vorbereitung 09:05, Abschluss 09:53 (nur MaxBex) | 09:58 (nur R0 auf 09) | 10:00 |
 | D-1_11 | 10:30 | 10:45 | 11:00 |
-| D-1_12 | 11:00 | 11:30 | 12:00 |
+| D-3 | 11:00 | 11:50 | 12:00 |
 | D-2 | 11:10 | 11:40 | 12:00 |
-| D-3 | 11:20 | 11:50 | 12:00 |
+| D-1_12 | 11:20 | 11:30 | 12:00 |
 
-- Ab 11:00 Variante B (Teja 09.12.): Reihenfolge D-1_12 → D-2 → D-3 im 10-min-Takt, erst alle Hauptläufe, dann die
-  Wiederholungen. So können D-1_12 und D-2 bis 11:30 bzw. 11:40 auf EXAA warten (EXAA einmal 11:01 vollständig, einmal
-  erst zwischen 11:02 und 11:17, n = 2). D-2 und D-3 laufen damit später als bisher (D-2 11:00/11:15, D-3 11:30/11:45).
+- Ab 11:00 (Teja 11.12., ersetzt Variante B vom 09.12.): erst alle Hauptläufe in der Reihenfolge D-3 11:00, D-2 11:10,
+  D-1_12 11:20, dann die Wiederholungen in umgekehrter Reihenfolge D-1_12 11:30, D-2 11:40, D-3 11:50.
+  - Grund: Der D-1_12-Hauptlauf um 11:00 (Variante B) hatte an allen drei Lauftagen 09.–11.12. kein EXAA (n = 3) und
+    wartete; eingereicht hat jeweils die Wiederholung (11:40:03, 11:38:14, 11:37:21). D-2 fand EXAA um 11:12:21,
+    11:12:04 und 11:11:15 vollständig vor; das ist eine Obergrenze für die Verfügbarkeit, gemessen ist nur der Abruf.
+  - D-3 braucht kein EXAA und läuft mit Nachtmodell ca. 3–4 min, deshalb zuerst und mit der spätesten Wiederholung.
+  - D-1_12 ist die zeitkritischste Wiederholung (voller Lauf ca. 7 min, ab 11:54 nur noch R0 auf 11), deshalb zuerst.
+  - Ungeprüft: Bekommt der D-1_12-Hauptlauf um 11:20 EXAA in der Regel vollständig? Bisher n = 3 mit Abruf ≤ 11:12.
+  - Vorher (Variante B, 09.12.): D-1_12 11:00/11:30, D-2 11:10/11:40, D-3 11:20/11:50.
 - Während des Live-Tests gilt nur Winterzeit; nach einer Zeitumstellung `register_tasks.ps1` neu ausführen.
 
 ### 7.5 Globale Sperre und Benachrichtigung

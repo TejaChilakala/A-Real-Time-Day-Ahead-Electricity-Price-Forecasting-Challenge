@@ -236,7 +236,8 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   VM pullt `main` vor jedem Lauf und pusht nur `results/live` und `data/training` nach `main`. Claude pusht auf `main` nur nach Ansage an Teja.
 - Zeitplan ab 09.12. (Teja) für alle Cut-offs: `pipeline/operational/schedule.py` (Nacht D-3 02:00, D-2 02:30, D-1-Kette
   03:00; D-1_07 06:00/06:15, 08 07:05/07:20, 09 08:15/08:30, 10 Vorbereitung 09:05, 09:53/09:58 (Abschluss / R0), 11 10:30/10:45, dann
-  D-1_12 11:00, D-2 11:10, D-3 11:20 und Wiederholungen 11:30/11:40/11:50), registriert mit `register_tasks.ps1 [-Submit]` (Standard `-Cutoff all`).
+  ab 11:00 erst die Hauptläufe D-3 11:00, D-2 11:10, D-1_12 11:20, dann die Wiederholungen D-1_12 11:30, D-2 11:40, D-3 11:50;
+  Teja 11.12., weil der D-1_12-Hauptlauf um 11:00 nie EXAA hatte), registriert mit `register_tasks.ps1 [-Submit]` (Standard `-Cutoff all`).
   Globale Sperre für alle Läufe (ersetzt die Sperrdatei je Cut-off), Mail/Push nach jedem Lauf mit Rückfall-Grund.
 - Zeitplan bis 08.12. (Teja 04.12., `scripts/live/register_tasks.ps1`): 02:00 Nachttraining (`--prefit`: LEAR 3 Fenster + Punkt-/Quantil-NN,
   Modelle in `data/models/`, nicht im Git), 11:30 Prognose + Einreichung, 11:45 Wiederholung. Prognose nutzt ein Modell nur bei

@@ -254,7 +254,7 @@ const days=[...new Set(runs.map(r=>r.day))].sort();
 const today=days[days.length-1];
 const todays=runs.filter(r=>r.day===today);
 // VM plan from pipeline/operational/schedule.py (build_data.py); the list below is only the fallback for an old data.js
-const SCHED=D.schedule||[['02:00','D-3','Training'],['02:30','D-2','Training'],['03:00','D-1','Training'],['06:00','D-1_07','Abgabe'],['06:15','D-1_07','Wiederholung'],['07:05','D-1_08','Abgabe'],['07:20','D-1_08','Wiederholung'],['08:15','D-1_09','Abgabe'],['08:30','D-1_09','Wiederholung'],['09:53','D-1_10','Abgabe (R0)'],['09:58','D-1_10','Wiederholung (R0)'],['10:30','D-1_11','Abgabe'],['10:45','D-1_11','Wiederholung'],['11:00','D-1_12','Abgabe'],['11:10','D-2','Abgabe'],['11:20','D-3','Abgabe'],['11:30','D-1_12','Wiederholung'],['11:40','D-2','Wiederholung'],['11:50','D-3','Wiederholung']];
+const SCHED=D.schedule||[['02:00','D-3','Training'],['02:30','D-2','Training'],['03:00','D-1','Training'],['06:00','D-1_07','Abgabe'],['06:15','D-1_07','Wiederholung'],['07:05','D-1_08','Abgabe'],['07:20','D-1_08','Wiederholung'],['08:15','D-1_09','Abgabe'],['08:30','D-1_09','Wiederholung'],['09:53','D-1_10','Abgabe (R0)'],['09:58','D-1_10','Wiederholung (R0)'],['10:30','D-1_11','Abgabe'],['10:45','D-1_11','Wiederholung'],['11:00','D-3','Abgabe'],['11:10','D-2','Abgabe'],['11:20','D-1_12','Abgabe'],['11:30','D-1_12','Wiederholung'],['11:40','D-2','Wiederholung'],['11:50','D-3','Wiederholung']];
 
 function stageOf(cut,kind){const l=todays.filter(r=>r.cutoff===cut&&r.kind===kind);
  const g=l.filter(r=>r.status==='ok'||r.status==='warn');return g[g.length-1]||l[l.length-1];}
