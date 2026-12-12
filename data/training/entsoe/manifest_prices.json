@@ -7,7 +7,7 @@
       "2025-09-20",
       "2026-12-12"
     ],
-    "fetched_at_utc": "2026-12-12T03:18:18+00:00",
+    "fetched_at_utc": "2026-12-12T03:41:35+00:00",
     "rows": 42316,
     "days_requested": 449,
     "days_missing": [],
@@ -31,18 +31,18 @@
     "file": "data\\training\\entsoe\\day_ahead_prices_DE_LU_exaa.csv",
     "delivery_days": [
       "2025-09-20",
-      "2026-12-12"
+      "2026-12-13"
     ],
-    "fetched_at_utc": "2026-12-12T01:31:33+00:00",
-    "rows": 43108,
-    "days_requested": 449,
+    "fetched_at_utc": "2026-12-12T03:43:17+00:00",
+    "rows": 43204,
+    "days_requested": 450,
     "days_missing": [],
     "days_incomplete": [],
     "resolutions": {
       "15": {
         "first": "2025-09-20 00:00:00+02:00",
-        "last": "2026-12-12 23:45:00+01:00",
-        "n": 43108
+        "last": "2026-12-13 23:45:00+01:00",
+        "n": 43204
       }
     }
   }
