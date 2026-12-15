@@ -14,6 +14,8 @@ Tuning options (Config fields):
   published day (column `level`), i.e. model y - L; L itself stays an input.
 - target="ratio": target and price inputs as ratio to the level (y / L), L floored at RATIO_FLOOR.
 - level="week": L = mean daily price of the 7 last published days instead of the last day only.
+- level="exaa_mtu" / "exaa_smooth" (D-1_12, 15.12.2026): L per row = EXAA price of D at the same MTU (residual target
+  y - EXAA), "exaa_smooth" with a centred 3-MTU mean within the day.
 - level="exaa_fresh" (D-1_12, 15.12.2026): L = daily mean EXAA price of D when the EXAA auction is one day old
   (exaa_age == 1), else the last published SDAC day (stale EXAA on Sundays, Mondays, after Austrian holidays).
 - exaa_age=True (D-1_12, 15.12.2026): inputs exaa_age (days between EXAA auction and delivery day) and exaa_stale

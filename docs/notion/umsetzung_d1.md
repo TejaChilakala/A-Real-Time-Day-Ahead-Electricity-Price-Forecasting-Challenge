@@ -535,6 +535,17 @@ Kalenderannahme dort falsch ist; mit dem EXAA-Handelskalender prüfen.
 
 Entscheidung live: offen, wartet auf Tejas OK (Regel wählt V4 für beide NNs).
 
+### 5.10 Nachtrunde D-1_12 (vorab registriert 15.12., Cloud, Herbst + Dezember)
+
+Teja 15.12.: über Nacht weitere Versionen testen, zur Zeitersparnis nur 01.09.–14.12.2026 (Herbst n = 91 gesehen,
+Dezember n = 14). Liste und Regel vor jedem Ergebnis in `scripts/analysis/nn_d1_12_night.py` (Docstring):
+Basis V4 aus 5.9; Punkt-NN P1 ohne Bias-Shift, P2 ohne Bias-Shift und Dropout, P3 Residualziel y − EXAA-Preis je
+Viertelstunde (`level="exaa_mtu"`), P4 dasselbe mit geglättetem EXAA (`level="exaa_smooth"`), P5 `half_life=90`;
+Quantil-NN Q1 `exaa_mtu`, Q2 `exaa_smooth`, Q3 `half_life=90`; Einreichungsmischungen B0–B7 aus Punkt-NN,
+Quantil-Median, LEAR Ø3 (Dezember aus einem LEAR-Lauf 03.–14.12. in der Cloud, `results/cutoff_backtest/D-1_12/dec`)
+und EXAA-naiv. Regel: Herbst ≥ +2 % und Dezember ≥ −2 %, Quantil zusätzlich Überdeckung 95 % ≥ 0,90; Mischungen
+gegen B2 (Struktur des Live-Ensembles). Ergebnis: `reports/nn_tuning/D-1_12_night.json`. Keine Live-Änderung ohne Teja.
+
 ## 6. Entscheidungen
 
 | Nr. | Inhalt | Datum / wer | Begründung | Status |

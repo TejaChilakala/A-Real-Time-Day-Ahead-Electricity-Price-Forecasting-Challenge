@@ -182,6 +182,16 @@ def apply_config(frame: pd.DataFrame, cfg) -> tuple[pd.DataFrame, list[str]]:
             raise ValueError("Config level='exaa_fresh' needs a D-1_12 feature table (exaa_lag0)")
         frame = frame.copy()
         frame["level"] = np.where(frame["exaa_age"] == 1, frame["exaa_lag0_daymean"], frame["level"])
+    elif getattr(cfg, "level", "d") in ("exaa_mtu", "exaa_smooth"):
+        # D-1_12 night variants (15.12.2026): anchor per MTU = EXAA price of D at that MTU (residual target y - EXAA),
+        # "exaa_smooth" with a centred 3-MTU mean within the day (guards against single-MTU EXAA outliers)
+        if "exaa_lag0" not in frame:
+            raise ValueError("Config level='exaa_mtu'/'exaa_smooth' needs a D-1_12 feature table (exaa_lag0)")
+        frame = frame.copy()
+        e = frame["exaa_lag0"]
+        if cfg.level == "exaa_smooth":
+            e = e.groupby(level=0, group_keys=False).apply(lambda x: x.rolling(3, center=True, min_periods=1).mean())
+        frame["level"] = e.to_numpy()
     elif getattr(cfg, "level", "d") == "exaa":
         # most recent EXAA day: D itself at D-1_12 (exaa_lag0, 08.12.2026), else D-1 (exaa_lag1, D-2)
         src = next((c for c in ("exaa_lag0_daymean", "exaa_lag1_daymean") if c in frame), None)
