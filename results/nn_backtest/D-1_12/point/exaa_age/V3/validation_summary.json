@@ -1,0 +1,9 @@
+{
+ "all_run_days": {
+  "n_days": 86,
+  "RMSE_daily_mean": 18.572,
+  "RMSE_pooled": 24.071,
+  "MAE": 13.321,
+  "bias_true_minus_pred": -0.229
+ }
+}
