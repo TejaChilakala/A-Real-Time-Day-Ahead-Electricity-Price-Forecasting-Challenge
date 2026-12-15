@@ -2,7 +2,7 @@
  "source": "Trading Hub Europe, Gastagesindex final (https://api.tradinghub.eu/api/website/evoq/GetAusgleichsenergieFinalTabelle)",
  "start": "2025-10-01",
  "end": "2026-12-14",
- "retrieved_at": "2026-12-15T06:06:43+00:00",
+ "retrieved_at": "2026-12-15T07:17:07+00:00",
  "rows": 440,
  "days_missing": [],
  "sha256": "ff98fb057e5e95729f93a6cf7da608d015b077c849e51ad6d168571f316015da",
