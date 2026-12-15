@@ -499,8 +499,41 @@ Mittelwert aus Sommer- und Herbstgewinn. GW zweiseitig mit Holm über 4 Vergleic
 eine NN-Variante übernommen wird (Fairness-Regel).
 
 **Läufe:** auf Tejas Mac (`python scripts/analysis/nn_d1_12_exaa_age.py run`, dann `evaluate`), Ergebnisse
-`results/nn_backtest/D-1_12/[point/]exaa_age/V0–V4/`, Auswertung `reports/nn_tuning/D-1_12_exaa_age.json`. Stand 15.12.:
-nicht gelaufen. Rauchtest Cloud (1 Seed, 13.–15.12. und 08.06.): läuft fehlerfrei, keine Bewertung.
+`results/nn_backtest/D-1_12/[point/]exaa_age/V0–V4/`, Auswertung `reports/nn_tuning/D-1_12_exaa_age.json` (Mac-Lauf,
+Commit `4e007e5`). Sommer n = 86: 19./20.06. fehlen in allen Läufen (Lücke der Trainingstabelle).
+
+**Ergebnis** (Gewinn gegenüber V0; Punkt RMSE pro Tag, Quantil Pinball pro Tag; GW zweiseitig, Holm über 4 Vergleiche):
+
+| Modell | Variante | Sommer | Herbst | Dezember | GW Herbst p (Holm) | Regel |
+| --- | --- | --- | --- | --- | --- | --- |
+| Punkt-NN | V1 | −1,74 % | +3,45 % | +21,8 % | 0,54 (1,0) | ja |
+| Punkt-NN | V2 | −0,42 % | +3,72 % | +17,1 % | 0,56 (1,0) | ja |
+| Punkt-NN | V3 | −1,60 % | +3,11 % | +16,4 % | 0,31 (0,92) | ja |
+| Punkt-NN | **V4** | +0,74 % | +4,08 % | +11,0 % | 0,039 (0,16) | **ja, gewählt** |
+| Quantil-NN | V1 | +3,18 % | −0,26 % | +11,9 % | 1,0 (1,0) | ja |
+| Quantil-NN | V2 | +4,92 % | +2,47 % | +9,5 % | 0,82 (1,0) | ja |
+| Quantil-NN | V3 | +4,23 % | +0,72 % | +7,8 % | 0,99 (1,0) | ja |
+| Quantil-NN | **V4** | +4,81 % | +4,40 % | +9,3 % | 0,052 (0,21) | **ja, gewählt** |
+
+Absolut: Punkt-NN V0 → V4 Sommer 18,28 → 18,15, Herbst 21,24 → 20,38, Dezember 48,05 → 42,77; Quantil-NN Pinball Sommer
+3,86 → 3,68, Herbst 4,47 → 4,27, Dezember 10,46 → 9,49; Überdeckung 50/95 % Herbst V4 0,479/0,942 (V0 0,471/0,943),
+Breite 95 % 86,6 → 77,5. Kein Vergleich ist nach Holm signifikant.
+
+Veraltetes EXAA (Alter ≥ 2) gegen frische Tage, gepoolt über alle drei Mengen (59 / 132 Tage): Punkt-NN V0 25,42 / 20,29,
+V4 24,12 / 19,62; Quantil-NN V0 5,45 / 4,27, V4 5,18 / 4,03. Die Lücke zwischen veralteten und frischen Tagen bleibt
+fast gleich: Die neuen Merkmale verbessern beide Tagesarten etwas, lösen das Montagsproblem aber nicht (Herbst Montag
+Punkt-NN 37,8 → 36,7, n = 13). Liefertag 14.12. (Montag): Punkt-NN 74,7 → 69,0, Quantil-Median 58,4 → 49,4, EXAA-naiv 64,3.
+
+Einordnung gegen Benchmarks (beschreibend, `scripts/analysis/nn_d1_12_exaa_age.py` liefert nur die NN-Zahlen; Rest aus
+den Backtest-Dateien nachgerechnet, Skript folgt): Herbst EXAA-naiv 18,67, LEAR Ø3 17,84, Quantil-NN-Median V4 18,51,
+Punkt-NN V4 20,38, (Quantil-Median V4 + LEAR Ø3 + EXAA-naiv)/3 17,01. Das Punkt-NN bleibt schlechter als EXAA-naiv,
+im Sommer deutlich (18,15 gegen 15,51).
+
+Auffällig, ungeprüft: Liefertag 09.12. (Alter 2 wegen Feiertag 08.12. in AT) verschlechtert sich mit V4 (Punkt 18,3 → 34,2),
+EXAA-naiv trifft den Tag aber gut (10,5). Möglich ist, dass die EXAA am 08.12. doch eine Auktion hatte und die
+Kalenderannahme dort falsch ist; mit dem EXAA-Handelskalender prüfen.
+
+Entscheidung live: offen, wartet auf Tejas OK (Regel wählt V4 für beide NNs).
 
 ## 6. Entscheidungen
 
