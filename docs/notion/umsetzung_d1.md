@@ -593,6 +593,31 @@ P7 `level="exaa_smooth_fresh"` (geglätteter EXAA-Anker nur bei eintägigem EXAA
 C3 (Q0 + P4 + LEAR + EXAA)/4, C4 wie C3 ohne EXAA an stale-Tagen. Regel wie 5.10. Ergebnis
 `reports/nn_tuning/D-1_12_night2.json`.
 
+**Ergebnis Runde 2 (15.12. abends, rc = 0).** RMSE pro Tag:
+
+| Variante | Herbst (n = 91) | ggü. Referenz | GW p | Dezember (n = 14) | ggü. Referenz | Herbst stale / frisch |
+|---|---|---|---|---|---|---|
+| P4 (Referenz) | 18,71 | – | – | 35,46 | – | 27,44 / 15,03 |
+| **P6 = P4 ohne Bias-Shift** | **18,29** | **+2,3 %** | 0,18 | **34,39** | **+3,0 %** | 27,24 / 14,51 |
+| P7 `exaa_smooth_fresh` | 20,01 | −6,9 % | 0,46 | 39,49 | −11,4 % | 30,90 / 15,41 |
+| B6 (Referenz) | 16,78 | – | – | 33,37 | – | 25,22 / 13,23 |
+| C1 (P4 + LEAR)/2 | 17,34 | −3,3 % | 0,29 | 35,09 | −5,2 % | 26,03 / 13,67 |
+| C2 (P4 + LEAR + EXAA)/3 | 17,29 | −3,0 % | 0,75 | 34,24 | −2,6 % | 26,64 / 13,34 |
+| C3 (Q0 + P4 + LEAR + EXAA)/4 | 17,14 | −2,1 % | 0,94 | 33,60 | −0,7 % | 26,08 / 13,37 |
+| C4 wie C3, stale ohne EXAA | 16,98 | −1,2 % | 0,37 | 33,29 | +0,2 % | 25,53 / 13,37 |
+
+Punkt-NN: Regel wählt **P6** (P4 ohne Bias-Shift). P7 ist schlechter, vor allem an stale-Tagen (30,90): das SDAC-Niveau
+als Anker an diesen Tagen ist schlechter als der alte EXAA-Preis. Mischungen: keine schlägt B6, **B6 bleibt**; das
+bessere Punkt-NN bringt der Mischung nichts, weil der Quantil-Median schon die Rolle des NN übernimmt.
+
+Dezember je Tag (beschreibend): der Mittelwert wird von 03./04.12. (Tagesmittel 558 / 491 €/MWh; B6 160 / 82) und den
+Montagen 07./14.12. (B6 36,5 / 54,2) bestimmt; an den übrigen 10 Tagen liegt B6 bei 7,9–18,4.
+
+### 5.12 Nachtrunde 3 D-1_12 (vorab registriert nach Runde 2, vor jedem Ergebnis)
+
+`scripts/analysis/nn_d1_12_night3.py`: Q5 = Q2 (`level="exaa_smooth"`) ohne CQR (`conformal=False`), gegen Q0, Regel
+wie 5.10; zusätzlich beschreibend B6 mit dem Q5-Median. Ergebnis `reports/nn_tuning/D-1_12_night3.json`.
+
 ## 6. Entscheidungen
 
 | Nr. | Inhalt | Datum / wer | Begründung | Status |
