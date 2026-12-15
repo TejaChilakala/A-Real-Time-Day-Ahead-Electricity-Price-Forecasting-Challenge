@@ -546,6 +546,53 @@ Quantil-Median, LEAR Ø3 (Dezember aus einem LEAR-Lauf 03.–14.12. in der Cloud
 und EXAA-naiv. Regel: Herbst ≥ +2 % und Dezember ≥ −2 %, Quantil zusätzlich Überdeckung 95 % ≥ 0,90; Mischungen
 gegen B2 (Struktur des Live-Ensembles). Ergebnis: `reports/nn_tuning/D-1_12_night.json`. Keine Live-Änderung ohne Teja.
 
+**Ergebnis (Lauf 15.12. abends, Cloud, alle Läufe rc = 0; `reports/nn_tuning/D-1_12_night.json`).** Alle Tage gesehen,
+In-Sample-Charakter; kein Vergleich nach Holm signifikant.
+
+Punkt-NN, RMSE pro Tag (Gewinn ggü. P0 = V4):
+
+| Variante | Herbst (n = 91) | Gewinn | GW p (Holm) | Dezember (n = 14) | Gewinn | Herbst stale (n = 27) / frisch (n = 64) |
+|---|---|---|---|---|---|---|
+| P0 V4 | 20,29 | – | – | 42,71 | – | 28,60 / 16,79 |
+| P1 ohne Bias-Shift | 19,90 | +2,0 % | 0,92 (1,0) | 42,75 | −0,1 % | 28,51 / 16,26 |
+| P2 ohne Bias-Shift, Dropout 0 | 20,95 | −3,2 % | 0,18 (0,71) | 42,17 | +1,3 % | 29,80 / 17,22 |
+| P3 Residual y − EXAA | 19,26 | +5,1 % | 0,90 (1,0) | 35,43 | +17,0 % | 28,65 / 15,31 |
+| **P4 Residual, EXAA geglättet** | **18,71** | **+7,8 %** | 0,46 (1,0) | **35,46** | **+17,0 %** | 27,44 / 15,03 |
+| P5 `half_life=90` | 21,01 | −3,5 % | 0,046 (0,23) | 42,71 | 0,0 % | 29,78 / 17,31 |
+
+Zulässig P3, P4 (P1 knapp unter +2 %) → Regel wählt **P4**. Der Gewinn kommt fast nur von Tagen mit frischem EXAA
+(16,79 → 15,03); an Tagen mit veraltetem EXAA kaum (28,60 → 27,44).
+
+Quantil-NN, Pinball pro Tag: Q0 4,279 (Herbst) / 9,461 (Dezember); Q1 −0,2 % / −11,3 %, Q2 +2,4 % / −10,2 %,
+Q3 −1,6 % / −3,3 % → **keine Variante zulässig, Q0 bleibt**. Auffällig: Q1/Q2 haben im Dezember 95-%-Breiten von
+544 bzw. 482 €/MWh (Q0 121) bei Überdeckung 0,90/0,89; das Residualziel bläht die konforme Kalibrierung (CQR) auf
+einzelnen Dezembertagen auf. Ursache nicht untersucht.
+
+Mischungen, RMSE pro Tag (Gewinn ggü. B2):
+
+| Mischung | Herbst (n = 91) | ggü. B2 | Dezember (n = 14) | ggü. B2 | Herbst stale / frisch |
+|---|---|---|---|---|---|
+| B0 Punkt-NN | 20,29 | −14,7 % | 42,71 | −15,7 % | 28,60 / 16,79 |
+| B1 Quantil-Median | 18,52 | −4,6 % | 38,16 | −3,4 % | 26,62 / 15,10 |
+| B2 (P0 + LEAR)/2 | 17,70 | – | 36,92 | – | 25,97 / 14,21 |
+| B3 (Q0 + LEAR)/2 | 17,09 | +3,5 % | 35,04 | +5,1 % | 25,22 / 13,66 |
+| B4 (Q0 + LEAR + EXAA)/3 | 17,02 | +3,8 % | 33,55 | +9,1 % | 26,02 / 13,23 |
+| B5 (P0 + LEAR + EXAA)/3 | 17,29 | +2,3 % | 34,61 | +6,3 % | 26,36 / 13,46 |
+| **B6 wie B4, an stale-Tagen ohne EXAA** | **16,78** | **+5,2 %** | **33,37** | **+9,6 %** | 25,22 / 13,23 |
+| B7 (LEAR + EXAA)/2 | 17,26 | +2,5 % | 34,27 | +7,2 % | 26,89 / – |
+
+B3–B7 erfüllen die Regel, B6 ist in beiden Zeiträumen am besten (GW gegen B2 Herbst p = 0,20, Holm 1,0). Die
+Mischungen nutzen noch P0, nicht P4 → Runde 2. Dezember-Niveau (33–43) ist deutlich höher als im Herbst; die ersten
+Dezembertage hatten große Fehler bei allen Modellen.
+
+### 5.11 Nachtrunde 2 D-1_12 (vorab registriert 15.12. nach Runde 1, vor jedem Ergebnis)
+
+Liste und Regel im Docstring von `scripts/analysis/nn_d1_12_night2.py`: Punkt-NN auf Basis P4: P6 ohne Bias-Shift,
+P7 `level="exaa_smooth_fresh"` (geglätteter EXAA-Anker nur bei eintägigem EXAA, sonst SDAC-Niveau; neue Option in
+`pipeline/nn/features.py`); Mischungen mit P4 gegen B6: C1 (P4 + LEAR)/2, C2 (P4 + LEAR + EXAA)/3,
+C3 (Q0 + P4 + LEAR + EXAA)/4, C4 wie C3 ohne EXAA an stale-Tagen. Regel wie 5.10. Ergebnis
+`reports/nn_tuning/D-1_12_night2.json`.
+
 ## 6. Entscheidungen
 
 | Nr. | Inhalt | Datum / wer | Begründung | Status |
