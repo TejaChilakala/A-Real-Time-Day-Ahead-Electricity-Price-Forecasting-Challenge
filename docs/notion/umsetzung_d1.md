@@ -450,6 +450,58 @@ Folge: alle Modelle bleiben bei 10 m (E4). Die Varianten-Cut-offs `D-1_0<h>{a,w,
 live nutzt weder Open-Meteo noch `wind120`. Vorbehalt: Verhältnis B ist auf dem Wetter der Herbst-Testtage angepasst,
 ein Vorteil von `w` im Herbst wäre eher überschätzt.
 
+### 5.9 Optimierung D-1_12: EXAA-Alter, EXAA-Niveau, Vortags-Spread (vorab registriert 15.12., Branch `claude/optimization`)
+
+Ziel (Teja 15.12.): D-1_12 ist das Flaggschiff und wird zuerst optimiert; Ziel RMSE pro Tag < 10 im Challenge-Zeitraum.
+
+**Motivation** (Live-Analyse 15.12., Arena-Daten und Backtest-Dateien; die Auswerteskripte liegen noch nicht im Repo,
+Zahlen daher im Sinne der Konventionen vorläufig):
+- Live D-1_12, Liefertage 10.–15.12. (n = 6), Mittel der Tages-RMSE (= Arena-Wertung, nachgerechnet): EXAA-naiv 18,41,
+  BigG (SQRA) 20,18, EnergyMaxxer (Ensemble) 23,13, dryButter (NN) 27,85. Ohne Montag 14.12. (n = 5): EXAA-naiv 9,22,
+  BigG 12,18, EnergyMaxxer 13,99, dryButter 17,78.
+- Montag 14.12.: EXAA-Preis aus der Freitagsauktion, Tagesmittel 256 gegenüber SDAC 200; RMSE BigG 60,19, dryButter 78,19.
+- Backtest Herbst (n = 91, je Wochentag n = 13), Punkt-NN RMSE pro Tag: Montag 37,76, Di–Fr 12,9–14,7;
+  mit `level="exaa"` Montag 36,77, gesamt 21,26 → 20,53. Das EXAA-Niveau allein hilft den Montagen kaum.
+- Tagesspread SDAC − EXAA-Preis am Montag gegen den Sonntag: r = 0,48, Steigung 0,84 (n = 63); Sonntag gegen Samstag
+  r = 0,43; Dienstag 0,24, Mittwoch −0,08.
+
+**Neue Merkmale** (`pipeline/nn/features.py`, `pipeline/features/exaa.py`; nur NN, nur wenn `exaa_lag0` vorhanden ist,
+d. h. D-1_12; Standard aus, `Config.as_dict` lässt die neuen Schalter im Standard weg, damit gespeicherte Nachtmodelle
+weiter passen):
+
+| Schalter | Eingänge | Bedeutung |
+| --- | --- | --- |
+| `exaa_age=True` | `exaa_age`, `exaa_stale` | Tage zwischen Auktion und Liefertag (Di–Sa 1, So 2, Mo 3, nach Feiertagen mehr); Dummy Alter ≥ 2 |
+| `exaa_spread=True` | `exspread1`, `exspread1_daymean` | SDAC(D-1) − EXAA-Preis(D-1) je Viertelstunde und Tagesmittel; zum Cut-off bekannt |
+| `level="exaa_fresh"` | – | Niveau = EXAA-Tagesmittel von D, wenn Alter = 1, sonst SDAC-Tagesmittel D-1 |
+
+Auktionskalender (`exaa.auction_age`): Auktion an österreichischen Werktagen (Mo–Fr, kein Feiertag laut `holidays.Austria`),
+die letzte Auktion ≤ D-1 deckt D. **Annahme, ungeprüft** (exaa.at aus der Cloud nicht erreichbar): Der Werktag vor einem
+Feiertag versteigert alle Tage bis zum nächsten Werktag; 24.12. und 31.12. zählen als Werktage. Beispiele: 09.12.2026 Alter 2
+(08.12. Feiertag AT), 26.12. 2, 27.12. 3, 28.12. 4. Tests: `tests/test_features_exaa.py`.
+
+**Varianten** (je Punkt- und Quantil-NN, Basis = `final_config` aus `reports/nn_tuning/D-1_12[_point].json`):
+
+| Variante | Inhalt |
+| --- | --- |
+| V0 | aktuelle Konfiguration |
+| V1 | V0 + `level="exaa"` |
+| V2 | V1 + `exaa_age` |
+| V3 | V2 + `exaa_spread` |
+| V4 | V3, aber `level="exaa_fresh"` |
+
+**Regel** (vor jedem Ergebnis, `scripts/analysis/nn_d1_12_exaa_age.py`): Tagesmengen Sommer 05.06.–31.08.2026 (n = 88,
+bisher für keine D-1_12-Entscheidung benutzt), Herbst 01.09.–30.11. (n = 91, gesehen), Dezember 01.–14.12. (n = 14, Kontrolle,
+teils live gesehen). Übernahme live, wenn (Sommer ≥ +2 % und Herbst ≥ −2 %) oder (Herbst ≥ +2 % und Sommer ≥ −2 %), zusätzlich
+Dezember ≥ −2 % und beim Quantil-NN Herbst-Überdeckung 95 % ≥ 0,90; unter mehreren zulässigen gewinnt der größere
+Mittelwert aus Sommer- und Herbstgewinn. GW zweiseitig mit Holm über 4 Vergleiche je Modell und Tagesmenge. Beschreibend
+(ohne Entscheidung): Tage mit veraltetem EXAA (Alter ≥ 2) gegen frische Tage. LEAR bekommt dieselbe Information erst, wenn
+eine NN-Variante übernommen wird (Fairness-Regel).
+
+**Läufe:** auf Tejas Mac (`python scripts/analysis/nn_d1_12_exaa_age.py run`, dann `evaluate`), Ergebnisse
+`results/nn_backtest/D-1_12/[point/]exaa_age/V0–V4/`, Auswertung `reports/nn_tuning/D-1_12_exaa_age.json`. Stand 15.12.:
+nicht gelaufen. Rauchtest Cloud (1 Seed, 13.–15.12. und 08.06.): läuft fehlerfrei, keine Bewertung.
+
 ## 6. Entscheidungen
 
 | Nr. | Inhalt | Datum / wer | Begründung | Status |
@@ -782,13 +834,16 @@ ca. 05:30 noch auf dem alten Zeitplan):
    Logger ist zurückgestellt (Teja 09.12.: „schauen wir dann“). DWD-Abruffehler (rc ≠ 0) als Flag melden.
 4. **E8 entscheiden** je Cut-off, Regel vorab (bei 12: Ensemble 19,08 vs. SQRA-Median 18,26 vs. EXAA-naiv 18,55, n = 31).
 5. **Hypothese B formal testen** (Tagesdifferenzen der Verbesserungen, einseitig, mit n); Testplan für 07–09 festlegen.
-6. **Variante `level="exaa"`** bei 12: Nichtübernahme mit Teja bestätigen.
+6. **Variante `level="exaa"`** bei 12: neu registriert als V1 in 5.9 (15.12.); Entscheidung nach dem Mac-Lauf.
 7. **LEAR-Teil der Windvarianten** (D-1_08 a/p) ist nicht gelaufen; nach dem NN-Ergebnis entbehrlich, aber in der
    Präregistrierung vorgesehen — Entscheidung dokumentieren.
 8. **E5:** EPS-Historie extrahieren, dann Ablation. **E6:** Wochenlast-Logger auswerten (`log_week_load.py --report`).
 9. **GW-Implementierung prüfen** (viele p = 1,0, Abweichung zum t-Test).
-10. **Arena-Tracks:** Für den Liefertag 09.12. haben D-3 (06.12.), D-2 (07.12.), D-1_09 und D-1_12 (08.12.) über
-    dieselben drei Accounts eingereicht; ob die Arena sie über den Einreichzeitpunkt trennt, ist ungeprüft.
+10. **Arena-Tracks** (geklärt 15.12., Abgleich über die Arena-API, Skript noch nicht im Repo): je Track zählt die letzte
+    gültige Abgabe vor 12:00 − Offset (Offsets 0/60/…/300 min = Tracks 12 bis 07 Uhr); D-3/D-2 haben keine eigenen Tracks
+    und erscheinen in allen Tracks, solange nichts Späteres kommt. Liefertage 07.–12.12.: 216 von 216 Track-Werten
+    (3 Accounts × 2 Challenges × 6 Tracks × 6 Tage) gleich den lokalen Payloads (max. Abweichung 0,0). Arena-Wertung =
+    Mittel der Tages-RMSE.
 11. **Live-Auswertung** 10.12.–10.01. über alle Cut-offs (welcher Account wann mit welchem Rückfall; Marker und
     `fallback_*.json` enthalten die Herkunft).
 12. Cache-Test `test_train_and_live_tables_differ_only_in_weather` auf der VM ausführen; SQRA-Neuberechnung D-1_07

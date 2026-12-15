@@ -131,11 +131,19 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
     for c in ("gas", "gas_chg7", "gas_rel28"):
         if c in f:
             out[c] = f[c]
+    if "exaa_lag0" in f:  # D-1_12 optimisation (15.12.2026): age of the EXAA result, SDAC-EXAA spread of D-1
+        from pipeline.features import exaa as fx
+
+        out["exaa_age"] = fx.auction_age(days)
+        out["exaa_stale"] = (out["exaa_age"] >= 2).astype(float)
+        mtu0 = out.index.get_level_values(1).to_numpy().astype(int) - 1
+        out["exspread1"] = out["price_lag1"].to_numpy() - fx.exaa_previous_day(days, mtu0)
+        out["exspread1_daymean"] = out["exspread1"].groupby(level="delivery_date").transform("mean")
     out["price"] = f["price"]
     return out.loc[days >= TRAIN_START]
 
 
-OPTIONAL = ("level_week", "level_workday", "trend_", "gas", "dwind_", "eve_")
+OPTIONAL = ("level_week", "level_workday", "trend_", "gas", "dwind_", "eve_", "exaa_age", "exaa_stale", "exspread")
 
 
 def feature_columns(frame: pd.DataFrame, cfg=None) -> list[str]:
@@ -149,6 +157,10 @@ def feature_columns(frame: pd.DataFrame, cfg=None) -> list[str]:
         cols += ["eve_ws_land", "eve_ws_off", "eve_dws_land", "eve_dws_off"]
     if cfg is not None and getattr(cfg, "peak", False):
         cols += [c for c in frame.columns if c.endswith("_daymax")]
+    if cfg is not None and getattr(cfg, "exaa_age", False):
+        cols += ["exaa_age", "exaa_stale"]
+    if cfg is not None and getattr(cfg, "exaa_spread", False):
+        cols += ["exspread1", "exspread1_daymean"]
     gas = getattr(cfg, "gas", "") if cfg is not None else ""
     if gas:
         cols += {"level": ["gas"], "level+chg": ["gas", "gas_chg7"], "rel": ["gas_rel28"]}[gas]
@@ -164,6 +176,12 @@ def apply_config(frame: pd.DataFrame, cfg) -> tuple[pd.DataFrame, list[str]]:
     elif getattr(cfg, "level", "d") == "week":
         frame = frame.copy()
         frame["level"] = frame["level_week"]
+    elif getattr(cfg, "level", "d") == "exaa_fresh":
+        # D-1_12 (15.12.2026): EXAA of D as the anchor only when the auction is one day old, else the SDAC level
+        if "exaa_lag0_daymean" not in frame or "exaa_age" not in frame:
+            raise ValueError("Config level='exaa_fresh' needs a D-1_12 feature table (exaa_lag0)")
+        frame = frame.copy()
+        frame["level"] = np.where(frame["exaa_age"] == 1, frame["exaa_lag0_daymean"], frame["level"])
     elif getattr(cfg, "level", "d") == "exaa":
         # most recent EXAA day: D itself at D-1_12 (exaa_lag0, 08.12.2026), else D-1 (exaa_lag1, D-2)
         src = next((c for c in ("exaa_lag0_daymean", "exaa_lag1_daymean") if c in frame), None)
@@ -176,7 +194,7 @@ def apply_config(frame: pd.DataFrame, cfg) -> tuple[pd.DataFrame, list[str]]:
 
 
 # Columns that are not rescaled (dummies, sin/cos).
-UNSCALED_PREFIX = ("dow_", "holiday", "mtu_sin", "mtu_cos")
+UNSCALED_PREFIX = ("dow_", "holiday", "mtu_sin", "mtu_cos", "exaa_stale")
 PRICE_LIKE = ("price_lag", "trend_", "exaa_lag")
 
 

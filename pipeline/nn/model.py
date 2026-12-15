@@ -14,6 +14,10 @@ Tuning options (Config fields):
   published day (column `level`), i.e. model y - L; L itself stays an input.
 - target="ratio": target and price inputs as ratio to the level (y / L), L floored at RATIO_FLOOR.
 - level="week": L = mean daily price of the 7 last published days instead of the last day only.
+- level="exaa_fresh" (D-1_12, 15.12.2026): L = daily mean EXAA price of D when the EXAA auction is one day old
+  (exaa_age == 1), else the last published SDAC day (stale EXAA on Sundays, Mondays, after Austrian holidays).
+- exaa_age=True (D-1_12, 15.12.2026): inputs exaa_age (days between EXAA auction and delivery day) and exaa_stale
+  (exaa_age >= 2); exaa_spread=True: inputs exspread1 / exspread1_daymean = SDAC(D-1) - EXAA(D-1) per MTU / daily mean.
 - trend=True: add the daily mean prices of D-lead-1 .. D-lead-3 and the price of the same MTU on D-14.
 - holdout="random": 28 randomly drawn days of the window as early-stopping hold-out;
   holdout="none": fixed `epochs`, no hold-out.
@@ -56,6 +60,7 @@ class Config:
     weight_decay: float = 1e-4
     target: str = "abs"          # "abs" | "level" (y - L) | "ratio" (y / L)
     level: str = "d"             # "d" (last published day) | "week" (7 last published days) | "exaa" (EXAA D-1, D-2)
+    #                              | "exaa_fresh" (EXAA of D if exaa_age == 1, else "d"; D-1_12)
     trend: bool = False          # extra inputs: daily means D-lead-1..-3, same MTU on D-14
     gas: str = ""                # "" | "level" (gas) | "level+chg" (gas, gas_chg7) | "rel" (gas_rel28); variable 18
     holdout: str = "last"        # "last" | "random" | "none"
@@ -74,9 +79,21 @@ class Config:
     amp_scale: bool = False      # point: rescale the intraday profile around the daily mean (factor from hold-out)
     level_shrink: bool = False   # point: shrink the daily mean towards the level anchor (factor from hold-out)
     peak_weight: float = 0.0     # training weight 1 + peak_weight for slots at or above their day's 90th percentile
+    # D-1_12 optimisation (15.12.2026, scripts/analysis/nn_d1_12_exaa_age.py; off by default)
+    exaa_age: bool = False       # extra inputs exaa_age, exaa_stale (age of the EXAA auction result)
+    exaa_spread: bool = False    # extra inputs exspread1, exspread1_daymean (SDAC - EXAA of D-1)
 
     def as_dict(self) -> dict:
-        return asdict(self)
+        d = asdict(self)
+        # fields added on 15.12.2026 are left out while at their default, so the config dicts stored with
+        # prefit models before that date still compare equal (pipeline/operational/live_cutoff.py)
+        for k in _OMIT_AT_DEFAULT:
+            if d[k] is False:
+                del d[k]
+        return d
+
+
+_OMIT_AT_DEFAULT = ("exaa_age", "exaa_spread")
 
 
 def _robust(x: np.ndarray) -> tuple[float, float]:

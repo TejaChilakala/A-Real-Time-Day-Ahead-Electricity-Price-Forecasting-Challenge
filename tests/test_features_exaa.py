@@ -63,3 +63,33 @@ def test_live_level_exaa_falls_back_without_exaa_columns():
     assert without_exaa(cfg, with_exaa) == cfg
     if cfg.level == "exaa":
         assert without_exaa(cfg, _frame()).level == "d"
+
+
+# --- EXAA age and previous-day spread (D-1_12 optimisation, 15.12.2026) ---
+
+def test_auction_age_weekdays_and_holidays():
+    days = pd.date_range("2026-12-07", "2026-12-31")
+    age = dict(zip(days.strftime("%m-%d"), fx.auction_age(days)))
+    assert age["12-08"] == 1 and age["12-12"] == 1  # Tue..Sat after a working day
+    assert age["12-09"] == 2  # 08.12. is an Austrian holiday (Maria Empfaengnis): cleared on Mon 07.12.
+    assert age["12-13"] == 2 and age["12-14"] == 3  # Sunday, Monday from the Friday auction
+    assert age["12-25"] == 1  # auction Thu 24.12. (assumed working day)
+    assert age["12-26"] == 2 and age["12-27"] == 3 and age["12-28"] == 4  # 25./26.12. holidays
+    assert fx.auction_age([]).shape == (0,)
+
+
+def test_exaa_previous_day_matches_canonical_table():
+    m = fx.exaa_canonical()
+    d = m.index[10:12]
+    days = pd.DatetimeIndex([d[1], d[1]])
+    got = fx.exaa_previous_day(days, np.array([0, 50]))
+    assert np.allclose(got, m.loc[d[0]].to_numpy()[[0, 50]], equal_nan=True)
+    assert np.isnan(fx.exaa_previous_day(pd.DatetimeIndex(["1990-01-02"]), np.array([0])))[0]
+
+
+def test_new_nn_options_are_off_by_default_and_omitted_in_as_dict():
+    from pipeline.nn.model import Config
+
+    d = Config().as_dict()
+    assert "exaa_age" not in d and "exaa_spread" not in d  # stored prefit configs keep matching
+    assert Config(exaa_age=True).as_dict()["exaa_age"] is True
