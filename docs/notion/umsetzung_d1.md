@@ -579,7 +579,7 @@ Mischungen, RMSE pro Tag (Gewinn ggü. B2):
 | B4 (Q0 + LEAR + EXAA)/3 | 17,02 | +3,8 % | 33,55 | +9,1 % | 26,02 / 13,23 |
 | B5 (P0 + LEAR + EXAA)/3 | 17,29 | +2,3 % | 34,61 | +6,3 % | 26,36 / 13,46 |
 | **B6 wie B4, an stale-Tagen ohne EXAA** | **16,78** | **+5,2 %** | **33,37** | **+9,6 %** | 25,22 / 13,23 |
-| B7 (LEAR + EXAA)/2 | 17,26 | +2,5 % | 34,27 | +7,2 % | 26,89 / – |
+| B7 (LEAR + EXAA)/2 | 17,26 | +2,5 % | 34,27 | +7,2 % | 26,89 / 13,19 |
 
 B3–B7 erfüllen die Regel, B6 ist in beiden Zeiträumen am besten (GW gegen B2 Herbst p = 0,20, Holm 1,0). Die
 Mischungen nutzen noch P0, nicht P4 → Runde 2. Dezember-Niveau (33–43) ist deutlich höher als im Herbst; die ersten
@@ -617,6 +617,20 @@ Montagen 07./14.12. (B6 36,5 / 54,2) bestimmt; an den übrigen 10 Tagen liegt B6
 
 `scripts/analysis/nn_d1_12_night3.py`: Q5 = Q2 (`level="exaa_smooth"`) ohne CQR (`conformal=False`), gegen Q0, Regel
 wie 5.10; zusätzlich beschreibend B6 mit dem Q5-Median. Ergebnis `reports/nn_tuning/D-1_12_night3.json`.
+
+**Ergebnis Runde 3 (rc = 0).** Q5 Pinball Herbst 4,187 (+2,2 % ggü. Q0, GW p = 0,95), Überdeckung 50/95 % 0,442/0,924,
+Dezember 10,414 (−10,1 %, Überdeckung 95 % 0,894) → nicht zulässig, **Q0 bleibt**. Die Dezember-Breiten sind auch ohne
+CQR riesig (95 %: 482 €/MWh; am 04.12. im Mittel 5 309 €/MWh): Ursache ist also nicht die Kalibrierung, sondern das
+Residualziel auf dem EXAA-Anker an Extremtagen (03.–05.12.). Für die Quantile bleibt der Tagesmittel-Anker (V4).
+B6 mit Q5-Median: Herbst 16,95, Dezember 33,48 (B6 mit Q0: 16,78 / 33,37).
+
+**Stand nach der Nacht (Empfehlung, wartet auf Tejas OK, nichts live geändert):**
+- Punkt-NN (Account dryButter): P6 = V4 + `level="exaa_smooth"` ohne Bias-Shift; Herbst 20,29 (V4) → 18,29, Dezember
+  42,71 → 34,39. Eigenständig weiter schlechter als B6 (Herbst 16,78).
+- Quantil-NN: V4 (Q0) unverändert.
+- Ensemble (Account EnergyMaxxer): B6 = (Quantil-Median + LEAR Ø3 + EXAA-naiv)/3, an Tagen mit veraltetem EXAA
+  (Alter ≥ 2) (Quantil-Median + LEAR Ø3)/2; Herbst 17,70 (heutige Struktur B2) → 16,78 (+5,2 %), Dezember 36,92 → 33,37.
+- Alle Gewinne in Runde 1–3 sind nach Holm nicht signifikant; In-Sample-Charakter, der Live-Test entscheidet.
 
 ## 6. Entscheidungen
 
