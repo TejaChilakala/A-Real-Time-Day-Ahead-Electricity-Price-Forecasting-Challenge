@@ -71,9 +71,11 @@ def run_dir(kind: str, v: str) -> Path:
     return REPO / "results" / "nn_backtest" / CUTOFF / ("point/night" if kind == "point" else "night") / v
 
 
-def run(jobs: int) -> None:
+def run(jobs: int, only: list[str] | None = None) -> None:
     for kind, b, variants in (("point", P0, POINT), ("quantile", Q0, QUANT)):
         for v, over in variants.items():
+            if only and v not in only:
+                continue
             out = run_dir(kind, v)
             if (out / "meta.json").exists():
                 print(f"skip {kind} {v} (done)", flush=True)
@@ -185,8 +187,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("step", choices=["run", "evaluate"])
     ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--variants", nargs="*", help="run only these variants, e.g. P0 Q0")
     a = ap.parse_args(argv)
-    run(a.jobs) if a.step == "run" else evaluate()
+    run(a.jobs, a.variants) if a.step == "run" else evaluate()
 
 
 if __name__ == "__main__":
