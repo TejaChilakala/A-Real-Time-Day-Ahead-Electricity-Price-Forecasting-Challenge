@@ -1,0 +1,49 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261214180004
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-1_07 -Jobs 2 -Prefit
+Process ID: 5752
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-15 03:00, cutoff D-1_07, submit=False, prefit=True, prepare=False, finalize=False, jobs=2, waited for the lock 0 s
+code version 6c00f095
+...............................................                                                                  [100%]
+47 passed in 40.72s
+[    0.0s] start {'cutoff': 'D-1_07', 'run_date': '2026-12-15', 'target': '2026-12-16', 'jobs': 2}
+[sdac] lade 2026-12-05_2026-12-15
+[sdac] 42604 Werte → data\training\entsoe\day_ahead_prices_DE_LU_sdac.csv; fehlende Tage 0, unvollständige Tage 0
+Manifest: data\training\entsoe\manifest_prices.json
+[   25.1s] fetch prices {'returncode': 0}
+20261214_03: exists leads=0 0.0 s
+20261214_06: exists leads=0 0.0 s
+20261215_03: not-yet leads=0 0.0 s files missing on server: {'u_10m': 27, 'v_10m': 27, 'aswdir_s': 105, 'aswdifd_s': 105
+, 'vmax_10m': 27, 't_2m': 27}
+20261215_06: not-yet leads=0 0.0 s files missing on server: {'u_10m': 27, 'v_10m': 27, 'aswdir_s': 105, 'aswdifd_s': 105
+, 'vmax_10m': 27, 't_2m': 27}
+[   30.4s] fetch ICON-D2 (DWD) {'returncode': 1, 'fetched_at': '2026-12-15T03:01:20+01:00'}
+wrote C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\the_gas_day_index.csv: 439 gas days 2025-10-01..2026-12-14
+, missing 1
+appended 23 preliminary rows to C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\preliminary_log.csv
+[   38.6s] fetch gas {'rc_final': 0, 'rc_preliminary': 0}
+[   72.0s] features {'n_days': 414}
+[   72.4s] history {'calib_days': 60, 'missing': 0}
+[  981.3s] prefit LEAR {'windows': [56, 112, 364], 'kept': [], 'seconds': 906.5}
+[ 1059.9s] prefit NN point {'seconds': 78.6, 'best_epochs': [26, 31, 27, 25, 36], 'n_train_rows': 34560}
+[ 1076.0s] prefit NN quantile {'seconds': 16.1, 'best_epochs': [9, 5, 8, 6, 6], 'n_train_rows': 34560}
+FLAGS: none
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261214181847
+**********************
