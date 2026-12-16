@@ -10,5 +10,18 @@
   "dropout": 0.1,
   "dwind": true,
   "gas": "level"
- }
+ },
+ "live_config": {
+  "target": "level",
+  "weight_decay": 0.001,
+  "loss": "mse",
+  "bias_shift": false,
+  "dropout": 0.1,
+  "dwind": true,
+  "gas": "level",
+  "level": "exaa_smooth",
+  "exaa_age": true,
+  "exaa_spread": true
+ },
+ "live_config_source": "Teja 16.12.2026: P6 of scripts/analysis/nn_d1_12_night2.py (V4 + level exaa_smooth, without bias_shift; docs 5.10-5.11)"
 }
