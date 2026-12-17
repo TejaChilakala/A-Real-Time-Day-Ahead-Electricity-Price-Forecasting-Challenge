@@ -653,6 +653,37 @@ B6 mit Q5-Median: Herbst 16,95, Dezember 33,48 (B6 mit Q0: 16,78 / 33,37).
   wie im Backtest. Beobachtung (vorbestehend): beim Replay holt `resolve_targets` die Arena-Frist des nächsten offenen
   Liefertags (17.12.); die Payload-Dateien eines Replays sind deshalb nicht wörtlich zu nehmen, live passt es.
 
+### 5.14 Ensemble-Gewichte und Tage mit veraltetem EXAA (17.12., vorab registriert, keine Variante übernommen)
+
+Anlass: Live-Vergleich mit den Seminar-Accounts 10.–17.12. (n = 8, 12-Uhr-Track, Arena-Zeitreihen): RMSE/Tag utqkf 13,90,
+Spotmarket_Club 14,05, Eiser 15,44, EXAA-naiv 15,53, EnergyFox 15,93, Jacks 16,21, BigG 17,68, uiyyx 20,34,
+EnergyMaxxer 21,31, dryButter 27,72 (EnergyMaxxer/dryButter noch alte Modelle; B6/P6 ab Liefertag 18.12.).
+Literatur (Abstracts/Bibliografie geprüft, Volltexte nicht abrufbar): Nowotarski et al. (2014, Energy Econ. 46) — CLS-Gewichte
+robust, Gleichgewichtung gut solange kein Modell dominiert; Marcjasz, Uniejewski & Weron (2020, Energies 13, 1667) —
+Schrumpfen auf ein dominantes naives Signal; Ziel, Steinert & Husmann (2015, Energy Econ. 51) — EXAA als Prädiktor für EPEX DE;
+Marcjasz, Serafin & Weron (2018, Energies 11, 2364) — leistungsabhängige Gewichte.
+
+Gewichte (`scripts/analysis/ensemble_d1_12_weights.py` → `reports/nn_tuning/D-1_12_ensemble_weights.json`; Gewichte für
+Tag D nur aus Tagen ≤ D−1 desselben Regimes; RMSE/Tag, Herbst 01.10.–30.11. n = 61, Dezember 01.–14.12. n = 14):
+
+| Variante | Herbst | Dezember |
+|---|---|---|
+| B6 (Referenz) | 16,30 | 33,37 |
+| W1 Schrumpfen auf EXAA, w rollierend 28 frische Tage | 16,44 | 32,69 |
+| W2 wie W1, 56 Tage | 16,37 | 32,96 |
+| W3 CLS (Q, L, E), 28 Tage; stale CLS (Q, L) | 16,46 | 32,79 |
+| W4 inverse MSE, 28 Tage | 16,33 | 33,19 |
+| W5 fest 0,5 EXAA + 0,5 (Q + L)/2 | 16,34 | 32,68 |
+| W6 CLS mit Punkt-NN P6 als 4. Mitglied | 16,73 | 32,91 |
+
+Keine Variante zulässig (Herbst ≥ +2 % verfehlt); im Dezember sind alle EXAA-lastigeren Varianten 1–2 % besser.
+Beschreibend: Gewicht des EXAA-Preises an frischen Tagen Herbst optimal 1/3–0,5 (13,23–13,22), Dezember 1,0 (34,50 vs. 37,64).
+
+Veraltete Tage (`scripts/analysis/ensemble_d1_12_stale.py` → `reports/nn_tuning/D-1_12_ensemble_stale.json`, n = 27 / 5):
+R0 = (Q + L)/2 25,22 / 25,67; S1 EXAA + Tagesmittel-Spread von D−1 28,21 / 36,65; S2 (Q + L + S1)/3 25,52 / 26,43;
+S3 0,5 R0 + 0,5 S1 25,96 / 28,20 → keine zulässig, **B6 bleibt unverändert**. Folgerung: mit den vorhandenen Mitgliedern
+ist die Kombination ausgereizt; Verbesserungen müssen aus besseren Mitgliedern kommen (5.15).
+
 ## 6. Entscheidungen
 
 | Nr. | Inhalt | Datum / wer | Begründung | Status |
