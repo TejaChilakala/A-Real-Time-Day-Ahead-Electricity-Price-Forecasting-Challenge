@@ -632,6 +632,27 @@ B6 mit Q5-Median: Herbst 16,95, Dezember 33,48 (B6 mit Q0: 16,78 / 33,37).
   (Alter ≥ 2) (Quantil-Median + LEAR Ø3)/2; Herbst 17,70 (heutige Struktur B2) → 16,78 (+5,2 %), Dezember 36,92 → 33,37.
 - Alle Gewinne in Runde 1–3 sind nach Holm nicht signifikant; In-Sample-Charakter, der Live-Test entscheidet.
 
+### 5.13 Live-Umsetzung D-1_12 (Teja 16.12.2026: „bereite P6 und B6 live vor“; Branch `claude/optimization`, noch nicht auf `main`)
+
+- Punkt-NN (Account dryButter): `live_config` in `reports/nn_tuning/D-1_12_point.json` = P6.
+- Quantil-NN: `live_config` in `reports/nn_tuning/D-1_12.json` = V4 (Teil von B6; ändert auch die Quantil-Einreichung
+  von dryButter und, über den Quantil-Mittelwert mit SQRA, von EnergyMaxxer).
+- Ensemble-Punkt (EnergyMaxxer): B6 in `pipeline/operational/live_cutoff.py` (`B6_CUTOFFS = {"D-1_12"}`,
+  `ensemble_point_b6`): (Quantil-NN-Median + LEAR Ø3 + EXAA-Preis je Viertelstunde)/3, bei EXAA-Alter ≥ 2
+  (Quantil-NN-Median + LEAR Ø3)/2. LEAR Ø3 = Mittel der drei (begrenzten) LEAR-Fenster des Laufs, nicht der SQRA-Median.
+  Die Ensemble-Quantile bleiben der quantilweise Mittelwert aus SQRA und Quantil-NN. Andere Cut-offs unverändert.
+- Rückfälle: EXAA-Preis einer Viertelstunde fehlt (bei D-1_12 greift vorher schon R0) oder LEAR-Mittel unvollständig →
+  alte Ensemble-Regel (SQRA-Median + Punkt-NN)/2 mit Flag; Quantil-NN fällt aus → keine Ensemble-Punktprognose (wie bisher);
+  Vortags-Spread des Prognosetags fehlt → NN ohne die zwei Spread-Merkmale (`pipeline/nn/live.without_spread`, wie dwind).
+  Die Nachtmodelle (`--prefit`) übernehmen die neue Konfiguration automatisch (gleiche `tuned_config`).
+- Tests: `tests/test_live_b6.py` (5 Tests: B6 frisch/veraltet, fehlendes EXAA/LEAR, Spread-Rückfall).
+- Probelauf 17.12. (Cloud, ohne Einreichung, Ausgaben im Scratchpad; SQRA durch einen Platzhalter ersetzt, weil
+  `remodels` in der Cloud nicht installierbar ist, B6 nutzt SQRA nicht): Replay Run 14.12. → Liefertag 15.12. (Alter 1,
+  B6 aus drei Bestandteilen, Mittel 166,3) und Run 13.12. → 14.12. (Montag, Alter 3, B6 ohne EXAA). Für 14.12. sind
+  Punkt-NN, Quantil-Median und LEAR-Mittel bitgleich mit dem Backtest (max. Differenz 0,0); RMSE P6 65,43, B6 54,23
+  wie im Backtest. Beobachtung (vorbestehend): beim Replay holt `resolve_targets` die Arena-Frist des nächsten offenen
+  Liefertags (17.12.); die Payload-Dateien eines Replays sind deshalb nicht wörtlich zu nehmen, live passt es.
+
 ## 6. Entscheidungen
 
 | Nr. | Inhalt | Datum / wer | Begründung | Status |
