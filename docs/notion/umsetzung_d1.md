@@ -450,6 +450,209 @@ Folge: alle Modelle bleiben bei 10 m (E4). Die Varianten-Cut-offs `D-1_0<h>{a,w,
 live nutzt weder Open-Meteo noch `wind120`. Vorbehalt: Verhältnis B ist auf dem Wetter der Herbst-Testtage angepasst,
 ein Vorteil von `w` im Herbst wäre eher überschätzt.
 
+### 5.9 Optimierung D-1_12: EXAA-Alter, EXAA-Niveau, Vortags-Spread (vorab registriert 15.12., Branch `claude/optimization`)
+
+Ziel (Teja 15.12.): D-1_12 ist das Flaggschiff und wird zuerst optimiert; Ziel RMSE pro Tag < 10 im Challenge-Zeitraum.
+
+**Motivation** (Live-Analyse 15.12., Arena-Daten und Backtest-Dateien; die Auswerteskripte liegen noch nicht im Repo,
+Zahlen daher im Sinne der Konventionen vorläufig):
+- Live D-1_12, Liefertage 10.–15.12. (n = 6), Mittel der Tages-RMSE (= Arena-Wertung, nachgerechnet): EXAA-naiv 18,41,
+  BigG (SQRA) 20,18, EnergyMaxxer (Ensemble) 23,13, dryButter (NN) 27,85. Ohne Montag 14.12. (n = 5): EXAA-naiv 9,22,
+  BigG 12,18, EnergyMaxxer 13,99, dryButter 17,78.
+- Montag 14.12.: EXAA-Preis aus der Freitagsauktion, Tagesmittel 256 gegenüber SDAC 200; RMSE BigG 60,19, dryButter 78,19.
+- Backtest Herbst (n = 91, je Wochentag n = 13), Punkt-NN RMSE pro Tag: Montag 37,76, Di–Fr 12,9–14,7;
+  mit `level="exaa"` Montag 36,77, gesamt 21,26 → 20,53. Das EXAA-Niveau allein hilft den Montagen kaum.
+- Tagesspread SDAC − EXAA-Preis am Montag gegen den Sonntag: r = 0,48, Steigung 0,84 (n = 63); Sonntag gegen Samstag
+  r = 0,43; Dienstag 0,24, Mittwoch −0,08.
+
+**Neue Merkmale** (`pipeline/nn/features.py`, `pipeline/features/exaa.py`; nur NN, nur wenn `exaa_lag0` vorhanden ist,
+d. h. D-1_12; Standard aus, `Config.as_dict` lässt die neuen Schalter im Standard weg, damit gespeicherte Nachtmodelle
+weiter passen):
+
+| Schalter | Eingänge | Bedeutung |
+| --- | --- | --- |
+| `exaa_age=True` | `exaa_age`, `exaa_stale` | Tage zwischen Auktion und Liefertag (Di–Sa 1, So 2, Mo 3, nach Feiertagen mehr); Dummy Alter ≥ 2 |
+| `exaa_spread=True` | `exspread1`, `exspread1_daymean` | SDAC(D-1) − EXAA-Preis(D-1) je Viertelstunde und Tagesmittel; zum Cut-off bekannt |
+| `level="exaa_fresh"` | – | Niveau = EXAA-Tagesmittel von D, wenn Alter = 1, sonst SDAC-Tagesmittel D-1 |
+
+Auktionskalender (`exaa.auction_age`): Auktion an österreichischen Werktagen (Mo–Fr, kein Feiertag laut `holidays.Austria`),
+die letzte Auktion ≤ D-1 deckt D. **Annahme, ungeprüft** (exaa.at aus der Cloud nicht erreichbar): Der Werktag vor einem
+Feiertag versteigert alle Tage bis zum nächsten Werktag; 24.12. und 31.12. zählen als Werktage. Beispiele: 09.12.2026 Alter 2
+(08.12. Feiertag AT), 26.12. 2, 27.12. 3, 28.12. 4. Tests: `tests/test_features_exaa.py`.
+
+**Varianten** (je Punkt- und Quantil-NN, Basis = `final_config` aus `reports/nn_tuning/D-1_12[_point].json`):
+
+| Variante | Inhalt |
+| --- | --- |
+| V0 | aktuelle Konfiguration |
+| V1 | V0 + `level="exaa"` |
+| V2 | V1 + `exaa_age` |
+| V3 | V2 + `exaa_spread` |
+| V4 | V3, aber `level="exaa_fresh"` |
+
+**Regel** (vor jedem Ergebnis, `scripts/analysis/nn_d1_12_exaa_age.py`): Tagesmengen Sommer 05.06.–31.08.2026 (n = 88,
+bisher für keine D-1_12-Entscheidung benutzt), Herbst 01.09.–30.11. (n = 91, gesehen), Dezember 01.–14.12. (n = 14, Kontrolle,
+teils live gesehen). Übernahme live, wenn (Sommer ≥ +2 % und Herbst ≥ −2 %) oder (Herbst ≥ +2 % und Sommer ≥ −2 %), zusätzlich
+Dezember ≥ −2 % und beim Quantil-NN Herbst-Überdeckung 95 % ≥ 0,90; unter mehreren zulässigen gewinnt der größere
+Mittelwert aus Sommer- und Herbstgewinn. GW zweiseitig mit Holm über 4 Vergleiche je Modell und Tagesmenge. Beschreibend
+(ohne Entscheidung): Tage mit veraltetem EXAA (Alter ≥ 2) gegen frische Tage. LEAR bekommt dieselbe Information erst, wenn
+eine NN-Variante übernommen wird (Fairness-Regel).
+
+**Läufe:** auf Tejas Mac (`python scripts/analysis/nn_d1_12_exaa_age.py run`, dann `evaluate`), Ergebnisse
+`results/nn_backtest/D-1_12/[point/]exaa_age/V0–V4/`, Auswertung `reports/nn_tuning/D-1_12_exaa_age.json` (Mac-Lauf,
+Commit `4e007e5`). Sommer n = 86: 19./20.06. fehlen in allen Läufen (Lücke der Trainingstabelle).
+
+**Ergebnis** (Gewinn gegenüber V0; Punkt RMSE pro Tag, Quantil Pinball pro Tag; GW zweiseitig, Holm über 4 Vergleiche):
+
+| Modell | Variante | Sommer | Herbst | Dezember | GW Herbst p (Holm) | Regel |
+| --- | --- | --- | --- | --- | --- | --- |
+| Punkt-NN | V1 | −1,74 % | +3,45 % | +21,8 % | 0,54 (1,0) | ja |
+| Punkt-NN | V2 | −0,42 % | +3,72 % | +17,1 % | 0,56 (1,0) | ja |
+| Punkt-NN | V3 | −1,60 % | +3,11 % | +16,4 % | 0,31 (0,92) | ja |
+| Punkt-NN | **V4** | +0,74 % | +4,08 % | +11,0 % | 0,039 (0,16) | **ja, gewählt** |
+| Quantil-NN | V1 | +3,18 % | −0,26 % | +11,9 % | 1,0 (1,0) | ja |
+| Quantil-NN | V2 | +4,92 % | +2,47 % | +9,5 % | 0,82 (1,0) | ja |
+| Quantil-NN | V3 | +4,23 % | +0,72 % | +7,8 % | 0,99 (1,0) | ja |
+| Quantil-NN | **V4** | +4,81 % | +4,40 % | +9,3 % | 0,052 (0,21) | **ja, gewählt** |
+
+Absolut: Punkt-NN V0 → V4 Sommer 18,28 → 18,15, Herbst 21,24 → 20,38, Dezember 48,05 → 42,77; Quantil-NN Pinball Sommer
+3,86 → 3,68, Herbst 4,47 → 4,27, Dezember 10,46 → 9,49; Überdeckung 50/95 % Herbst V4 0,479/0,942 (V0 0,471/0,943),
+Breite 95 % 86,6 → 77,5. Kein Vergleich ist nach Holm signifikant.
+
+Veraltetes EXAA (Alter ≥ 2) gegen frische Tage, gepoolt über alle drei Mengen (59 / 132 Tage): Punkt-NN V0 25,42 / 20,29,
+V4 24,12 / 19,62; Quantil-NN V0 5,45 / 4,27, V4 5,18 / 4,03. Die Lücke zwischen veralteten und frischen Tagen bleibt
+fast gleich: Die neuen Merkmale verbessern beide Tagesarten etwas, lösen das Montagsproblem aber nicht (Herbst Montag
+Punkt-NN 37,8 → 36,7, n = 13). Liefertag 14.12. (Montag): Punkt-NN 74,7 → 69,0, Quantil-Median 58,4 → 49,4, EXAA-naiv 64,3.
+
+Einordnung gegen Benchmarks (beschreibend, `scripts/analysis/nn_d1_12_exaa_age.py` liefert nur die NN-Zahlen; Rest aus
+den Backtest-Dateien nachgerechnet, Skript folgt): Herbst EXAA-naiv 18,67, LEAR Ø3 17,84, Quantil-NN-Median V4 18,51,
+Punkt-NN V4 20,38, (Quantil-Median V4 + LEAR Ø3 + EXAA-naiv)/3 17,01. Das Punkt-NN bleibt schlechter als EXAA-naiv,
+im Sommer deutlich (18,15 gegen 15,51).
+
+Auffällig, ungeprüft: Liefertag 09.12. (Alter 2 wegen Feiertag 08.12. in AT) verschlechtert sich mit V4 (Punkt 18,3 → 34,2),
+EXAA-naiv trifft den Tag aber gut (10,5). Möglich ist, dass die EXAA am 08.12. doch eine Auktion hatte und die
+Kalenderannahme dort falsch ist; mit dem EXAA-Handelskalender prüfen.
+
+Entscheidung live: offen, wartet auf Tejas OK (Regel wählt V4 für beide NNs).
+
+### 5.10 Nachtrunde D-1_12 (vorab registriert 15.12., Cloud, Herbst + Dezember)
+
+Teja 15.12.: über Nacht weitere Versionen testen, zur Zeitersparnis nur 01.09.–14.12.2026 (Herbst n = 91 gesehen,
+Dezember n = 14). Liste und Regel vor jedem Ergebnis in `scripts/analysis/nn_d1_12_night.py` (Docstring):
+Basis V4 aus 5.9; Punkt-NN P1 ohne Bias-Shift, P2 ohne Bias-Shift und Dropout, P3 Residualziel y − EXAA-Preis je
+Viertelstunde (`level="exaa_mtu"`), P4 dasselbe mit geglättetem EXAA (`level="exaa_smooth"`), P5 `half_life=90`;
+Quantil-NN Q1 `exaa_mtu`, Q2 `exaa_smooth`, Q3 `half_life=90`; Einreichungsmischungen B0–B7 aus Punkt-NN,
+Quantil-Median, LEAR Ø3 (Dezember aus einem LEAR-Lauf 03.–14.12. in der Cloud, `results/cutoff_backtest/D-1_12/dec`)
+und EXAA-naiv. Regel: Herbst ≥ +2 % und Dezember ≥ −2 %, Quantil zusätzlich Überdeckung 95 % ≥ 0,90; Mischungen
+gegen B2 (Struktur des Live-Ensembles). Ergebnis: `reports/nn_tuning/D-1_12_night.json`. Keine Live-Änderung ohne Teja.
+
+**Ergebnis (Lauf 15.12. abends, Cloud, alle Läufe rc = 0; `reports/nn_tuning/D-1_12_night.json`).** Alle Tage gesehen,
+In-Sample-Charakter; kein Vergleich nach Holm signifikant.
+
+Punkt-NN, RMSE pro Tag (Gewinn ggü. P0 = V4):
+
+| Variante | Herbst (n = 91) | Gewinn | GW p (Holm) | Dezember (n = 14) | Gewinn | Herbst stale (n = 27) / frisch (n = 64) |
+|---|---|---|---|---|---|---|
+| P0 V4 | 20,29 | – | – | 42,71 | – | 28,60 / 16,79 |
+| P1 ohne Bias-Shift | 19,90 | +2,0 % | 0,92 (1,0) | 42,75 | −0,1 % | 28,51 / 16,26 |
+| P2 ohne Bias-Shift, Dropout 0 | 20,95 | −3,2 % | 0,18 (0,71) | 42,17 | +1,3 % | 29,80 / 17,22 |
+| P3 Residual y − EXAA | 19,26 | +5,1 % | 0,90 (1,0) | 35,43 | +17,0 % | 28,65 / 15,31 |
+| **P4 Residual, EXAA geglättet** | **18,71** | **+7,8 %** | 0,46 (1,0) | **35,46** | **+17,0 %** | 27,44 / 15,03 |
+| P5 `half_life=90` | 21,01 | −3,5 % | 0,046 (0,23) | 42,71 | 0,0 % | 29,78 / 17,31 |
+
+Zulässig P3, P4 (P1 knapp unter +2 %) → Regel wählt **P4**. Der Gewinn kommt fast nur von Tagen mit frischem EXAA
+(16,79 → 15,03); an Tagen mit veraltetem EXAA kaum (28,60 → 27,44).
+
+Quantil-NN, Pinball pro Tag: Q0 4,279 (Herbst) / 9,461 (Dezember); Q1 −0,2 % / −11,3 %, Q2 +2,4 % / −10,2 %,
+Q3 −1,6 % / −3,3 % → **keine Variante zulässig, Q0 bleibt**. Auffällig: Q1/Q2 haben im Dezember 95-%-Breiten von
+544 bzw. 482 €/MWh (Q0 121) bei Überdeckung 0,90/0,89; das Residualziel bläht die konforme Kalibrierung (CQR) auf
+einzelnen Dezembertagen auf. Ursache nicht untersucht.
+
+Mischungen, RMSE pro Tag (Gewinn ggü. B2):
+
+| Mischung | Herbst (n = 91) | ggü. B2 | Dezember (n = 14) | ggü. B2 | Herbst stale / frisch |
+|---|---|---|---|---|---|
+| B0 Punkt-NN | 20,29 | −14,7 % | 42,71 | −15,7 % | 28,60 / 16,79 |
+| B1 Quantil-Median | 18,52 | −4,6 % | 38,16 | −3,4 % | 26,62 / 15,10 |
+| B2 (P0 + LEAR)/2 | 17,70 | – | 36,92 | – | 25,97 / 14,21 |
+| B3 (Q0 + LEAR)/2 | 17,09 | +3,5 % | 35,04 | +5,1 % | 25,22 / 13,66 |
+| B4 (Q0 + LEAR + EXAA)/3 | 17,02 | +3,8 % | 33,55 | +9,1 % | 26,02 / 13,23 |
+| B5 (P0 + LEAR + EXAA)/3 | 17,29 | +2,3 % | 34,61 | +6,3 % | 26,36 / 13,46 |
+| **B6 wie B4, an stale-Tagen ohne EXAA** | **16,78** | **+5,2 %** | **33,37** | **+9,6 %** | 25,22 / 13,23 |
+| B7 (LEAR + EXAA)/2 | 17,26 | +2,5 % | 34,27 | +7,2 % | 26,89 / 13,19 |
+
+B3–B7 erfüllen die Regel, B6 ist in beiden Zeiträumen am besten (GW gegen B2 Herbst p = 0,20, Holm 1,0). Die
+Mischungen nutzen noch P0, nicht P4 → Runde 2. Dezember-Niveau (33–43) ist deutlich höher als im Herbst; die ersten
+Dezembertage hatten große Fehler bei allen Modellen.
+
+### 5.11 Nachtrunde 2 D-1_12 (vorab registriert 15.12. nach Runde 1, vor jedem Ergebnis)
+
+Liste und Regel im Docstring von `scripts/analysis/nn_d1_12_night2.py`: Punkt-NN auf Basis P4: P6 ohne Bias-Shift,
+P7 `level="exaa_smooth_fresh"` (geglätteter EXAA-Anker nur bei eintägigem EXAA, sonst SDAC-Niveau; neue Option in
+`pipeline/nn/features.py`); Mischungen mit P4 gegen B6: C1 (P4 + LEAR)/2, C2 (P4 + LEAR + EXAA)/3,
+C3 (Q0 + P4 + LEAR + EXAA)/4, C4 wie C3 ohne EXAA an stale-Tagen. Regel wie 5.10. Ergebnis
+`reports/nn_tuning/D-1_12_night2.json`.
+
+**Ergebnis Runde 2 (15.12. abends, rc = 0).** RMSE pro Tag:
+
+| Variante | Herbst (n = 91) | ggü. Referenz | GW p | Dezember (n = 14) | ggü. Referenz | Herbst stale / frisch |
+|---|---|---|---|---|---|---|
+| P4 (Referenz) | 18,71 | – | – | 35,46 | – | 27,44 / 15,03 |
+| **P6 = P4 ohne Bias-Shift** | **18,29** | **+2,3 %** | 0,18 | **34,39** | **+3,0 %** | 27,24 / 14,51 |
+| P7 `exaa_smooth_fresh` | 20,01 | −6,9 % | 0,46 | 39,49 | −11,4 % | 30,90 / 15,41 |
+| B6 (Referenz) | 16,78 | – | – | 33,37 | – | 25,22 / 13,23 |
+| C1 (P4 + LEAR)/2 | 17,34 | −3,3 % | 0,29 | 35,09 | −5,2 % | 26,03 / 13,67 |
+| C2 (P4 + LEAR + EXAA)/3 | 17,29 | −3,0 % | 0,75 | 34,24 | −2,6 % | 26,64 / 13,34 |
+| C3 (Q0 + P4 + LEAR + EXAA)/4 | 17,14 | −2,1 % | 0,94 | 33,60 | −0,7 % | 26,08 / 13,37 |
+| C4 wie C3, stale ohne EXAA | 16,98 | −1,2 % | 0,37 | 33,29 | +0,2 % | 25,53 / 13,37 |
+
+Punkt-NN: Regel wählt **P6** (P4 ohne Bias-Shift). P7 ist schlechter, vor allem an stale-Tagen (30,90): das SDAC-Niveau
+als Anker an diesen Tagen ist schlechter als der alte EXAA-Preis. Mischungen: keine schlägt B6, **B6 bleibt**; das
+bessere Punkt-NN bringt der Mischung nichts, weil der Quantil-Median schon die Rolle des NN übernimmt.
+
+Dezember je Tag (beschreibend): der Mittelwert wird von 03./04.12. (Tagesmittel 558 / 491 €/MWh; B6 160 / 82) und den
+Montagen 07./14.12. (B6 36,5 / 54,2) bestimmt; an den übrigen 10 Tagen liegt B6 bei 7,9–18,4.
+
+### 5.12 Nachtrunde 3 D-1_12 (vorab registriert nach Runde 2, vor jedem Ergebnis)
+
+`scripts/analysis/nn_d1_12_night3.py`: Q5 = Q2 (`level="exaa_smooth"`) ohne CQR (`conformal=False`), gegen Q0, Regel
+wie 5.10; zusätzlich beschreibend B6 mit dem Q5-Median. Ergebnis `reports/nn_tuning/D-1_12_night3.json`.
+
+**Ergebnis Runde 3 (rc = 0).** Q5 Pinball Herbst 4,187 (+2,2 % ggü. Q0, GW p = 0,95), Überdeckung 50/95 % 0,442/0,924,
+Dezember 10,414 (−10,1 %, Überdeckung 95 % 0,894) → nicht zulässig, **Q0 bleibt**. Die Dezember-Breiten sind auch ohne
+CQR riesig (95 %: 482 €/MWh; am 04.12. im Mittel 5 309 €/MWh): Ursache ist also nicht die Kalibrierung, sondern das
+Residualziel auf dem EXAA-Anker an Extremtagen (03.–05.12.). Für die Quantile bleibt der Tagesmittel-Anker (V4).
+B6 mit Q5-Median: Herbst 16,95, Dezember 33,48 (B6 mit Q0: 16,78 / 33,37).
+
+**Stand nach der Nacht (Empfehlung, wartet auf Tejas OK, nichts live geändert):**
+- Punkt-NN (Account dryButter): P6 = V4 + `level="exaa_smooth"` ohne Bias-Shift; Herbst 20,29 (V4) → 18,29, Dezember
+  42,71 → 34,39. Eigenständig weiter schlechter als B6 (Herbst 16,78).
+- Quantil-NN: V4 (Q0) unverändert.
+- Ensemble (Account EnergyMaxxer): B6 = (Quantil-Median + LEAR Ø3 + EXAA-naiv)/3, an Tagen mit veraltetem EXAA
+  (Alter ≥ 2) (Quantil-Median + LEAR Ø3)/2; Herbst 17,70 (heutige Struktur B2) → 16,78 (+5,2 %), Dezember 36,92 → 33,37.
+- Alle Gewinne in Runde 1–3 sind nach Holm nicht signifikant; In-Sample-Charakter, der Live-Test entscheidet.
+
+### 5.13 Live-Umsetzung D-1_12 (Teja 16.12.2026: „bereite P6 und B6 live vor“; Branch `claude/optimization`, noch nicht auf `main`)
+
+- Punkt-NN (Account dryButter): `live_config` in `reports/nn_tuning/D-1_12_point.json` = P6.
+- Quantil-NN: `live_config` in `reports/nn_tuning/D-1_12.json` = V4 (Teil von B6; ändert auch die Quantil-Einreichung
+  von dryButter und, über den Quantil-Mittelwert mit SQRA, von EnergyMaxxer).
+- Ensemble-Punkt (EnergyMaxxer): B6 in `pipeline/operational/live_cutoff.py` (`B6_CUTOFFS = {"D-1_12"}`,
+  `ensemble_point_b6`): (Quantil-NN-Median + LEAR Ø3 + EXAA-Preis je Viertelstunde)/3, bei EXAA-Alter ≥ 2
+  (Quantil-NN-Median + LEAR Ø3)/2. LEAR Ø3 = Mittel der drei (begrenzten) LEAR-Fenster des Laufs, nicht der SQRA-Median.
+  Die Ensemble-Quantile bleiben der quantilweise Mittelwert aus SQRA und Quantil-NN. Andere Cut-offs unverändert.
+- Rückfälle: EXAA-Preis einer Viertelstunde fehlt (bei D-1_12 greift vorher schon R0) oder LEAR-Mittel unvollständig →
+  alte Ensemble-Regel (SQRA-Median + Punkt-NN)/2 mit Flag; Quantil-NN fällt aus → keine Ensemble-Punktprognose (wie bisher);
+  Vortags-Spread des Prognosetags fehlt → NN ohne die zwei Spread-Merkmale (`pipeline/nn/live.without_spread`, wie dwind).
+  Die Nachtmodelle (`--prefit`) übernehmen die neue Konfiguration automatisch (gleiche `tuned_config`).
+- Tests: `tests/test_live_b6.py` (5 Tests: B6 frisch/veraltet, fehlendes EXAA/LEAR, Spread-Rückfall).
+- Probelauf 17.12. (Cloud, ohne Einreichung, Ausgaben im Scratchpad; SQRA durch einen Platzhalter ersetzt, weil
+  `remodels` in der Cloud nicht installierbar ist, B6 nutzt SQRA nicht): Replay Run 14.12. → Liefertag 15.12. (Alter 1,
+  B6 aus drei Bestandteilen, Mittel 166,3) und Run 13.12. → 14.12. (Montag, Alter 3, B6 ohne EXAA). Für 14.12. sind
+  Punkt-NN, Quantil-Median und LEAR-Mittel bitgleich mit dem Backtest (max. Differenz 0,0); RMSE P6 65,43, B6 54,23
+  wie im Backtest. Beobachtung (vorbestehend): beim Replay holt `resolve_targets` die Arena-Frist des nächsten offenen
+  Liefertags (17.12.); die Payload-Dateien eines Replays sind deshalb nicht wörtlich zu nehmen, live passt es.
+
 ## 6. Entscheidungen
 
 | Nr. | Inhalt | Datum / wer | Begründung | Status |
@@ -782,13 +985,16 @@ ca. 05:30 noch auf dem alten Zeitplan):
    Logger ist zurückgestellt (Teja 09.12.: „schauen wir dann“). DWD-Abruffehler (rc ≠ 0) als Flag melden.
 4. **E8 entscheiden** je Cut-off, Regel vorab (bei 12: Ensemble 19,08 vs. SQRA-Median 18,26 vs. EXAA-naiv 18,55, n = 31).
 5. **Hypothese B formal testen** (Tagesdifferenzen der Verbesserungen, einseitig, mit n); Testplan für 07–09 festlegen.
-6. **Variante `level="exaa"`** bei 12: Nichtübernahme mit Teja bestätigen.
+6. **Variante `level="exaa"`** bei 12: neu registriert als V1 in 5.9 (15.12.); Entscheidung nach dem Mac-Lauf.
 7. **LEAR-Teil der Windvarianten** (D-1_08 a/p) ist nicht gelaufen; nach dem NN-Ergebnis entbehrlich, aber in der
    Präregistrierung vorgesehen — Entscheidung dokumentieren.
 8. **E5:** EPS-Historie extrahieren, dann Ablation. **E6:** Wochenlast-Logger auswerten (`log_week_load.py --report`).
 9. **GW-Implementierung prüfen** (viele p = 1,0, Abweichung zum t-Test).
-10. **Arena-Tracks:** Für den Liefertag 09.12. haben D-3 (06.12.), D-2 (07.12.), D-1_09 und D-1_12 (08.12.) über
-    dieselben drei Accounts eingereicht; ob die Arena sie über den Einreichzeitpunkt trennt, ist ungeprüft.
+10. **Arena-Tracks** (geklärt 15.12., Abgleich über die Arena-API, Skript noch nicht im Repo): je Track zählt die letzte
+    gültige Abgabe vor 12:00 − Offset (Offsets 0/60/…/300 min = Tracks 12 bis 07 Uhr); D-3/D-2 haben keine eigenen Tracks
+    und erscheinen in allen Tracks, solange nichts Späteres kommt. Liefertage 07.–12.12.: 216 von 216 Track-Werten
+    (3 Accounts × 2 Challenges × 6 Tracks × 6 Tage) gleich den lokalen Payloads (max. Abweichung 0,0). Arena-Wertung =
+    Mittel der Tages-RMSE.
 11. **Live-Auswertung** 10.12.–10.01. über alle Cut-offs (welcher Account wann mit welchem Rückfall; Marker und
     `fallback_*.json` enthalten die Herkunft).
 12. Cache-Test `test_train_and_live_tables_differ_only_in_weather` auf der VM ausführen; SQRA-Neuberechnung D-1_07

@@ -49,6 +49,43 @@ def exaa_canonical() -> pd.DataFrame:
     return m
 
 
+def auction_age(days) -> np.ndarray:
+    """Days between the EXAA auction that cleared each delivery day and the delivery day itself (D-1_12, 15.12.2026).
+
+    EXAA auctions on working days only (docs/notion/datenquellen.md: "werktags", Friday clears Saturday to Monday);
+    Austrian public holidays as non-working days follow datenquellen.md section 14 (holidays AT for EXAA gaps). Rule used here (ASSUMPTION, not checked against the EXAA
+    trading calendar): delivery day D is cleared by the latest Austrian working day <= D-1, i.e. the working day
+    before a holiday also clears every day up to the next working day. 24.12. and 31.12. count as working days.
+    Typical values: Tue-Sat 1, Sun 2, Mon 3; e.g. Sun 27.12.2026 4 (auction Thu 24.12.).
+    """
+    import holidays
+
+    days = pd.DatetimeIndex(days).normalize()
+    if len(days) == 0:
+        return np.zeros(0, dtype=float)
+    years = range(days.min().year - 1, days.max().year + 1)
+    at = holidays.Austria(years=years)
+    out = np.empty(len(days), dtype=float)
+    cache: dict = {}
+    for i, d in enumerate(days):
+        if d not in cache:
+            a = d - pd.Timedelta(days=1)
+            while a.dayofweek >= 5 or a.date() in at:
+                a -= pd.Timedelta(days=1)
+            cache[d] = float((d - a).days)
+        out[i] = cache[d]
+    return out
+
+
+def exaa_previous_day(days, mtu0: np.ndarray) -> np.ndarray:
+    """EXAA price of the same canonical MTU on the day before each delivery day (NaN where missing)."""
+    m = exaa_canonical()
+    pm = m.to_numpy()
+    pos = {d: i for i, d in enumerate(m.index)}
+    rows = np.array([pos.get(x, -1) for x in pd.DatetimeIndex(days) - pd.Timedelta(days=1)])
+    return np.where(rows >= 0, pm[np.maximum(rows, 0), mtu0], np.nan)
+
+
 def add_exaa(frame: pd.DataFrame, cutoff: str) -> pd.DataFrame:
     """Insert exaa_lag<k> columns (before `price`) for the cut-off's EXAA lags; unchanged frame otherwise."""
     lags = exaa_lags(cutoff)
