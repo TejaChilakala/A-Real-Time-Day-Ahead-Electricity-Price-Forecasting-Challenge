@@ -1,0 +1,153 @@
+{
+ "steps": [
+  {
+   "step": "start",
+   "t_s": 0.0,
+   "cutoff": "D-1_08",
+   "run_date": "2026-12-18",
+   "target": "2026-12-19",
+   "jobs": 2
+  },
+  {
+   "step": "fetch prices",
+   "t_s": 17.9,
+   "returncode": 0
+  },
+  {
+   "step": "fetch ICON-D2 (DWD)",
+   "t_s": 21.1,
+   "returncode": 1,
+   "fetched_at": "2026-12-18T07:06:10+01:00"
+  },
+  {
+   "step": "fetch week load",
+   "t_s": 28.1,
+   "returncode": 0
+  },
+  {
+   "step": "fetch gas",
+   "t_s": 37.0,
+   "rc_final": 0,
+   "rc_preliminary": 0
+  },
+  {
+   "step": "inputs ok",
+   "t_s": 65.3,
+   "weather_run": "20261218_03"
+  },
+  {
+   "step": "features",
+   "t_s": 65.3,
+   "n_days": 418
+  },
+  {
+   "step": "history",
+   "t_s": 65.6,
+   "calib_days": 60,
+   "missing": 0
+  },
+  {
+   "step": "LEAR source",
+   "t_s": 194.6,
+   "prefit": [
+    56,
+    112,
+    364
+   ],
+   "fitted_now": []
+  },
+  {
+   "step": "LEAR target",
+   "t_s": 194.6,
+   "windows": [
+    56,
+    112,
+    364
+   ],
+   "sklearn_convergence_warnings": 0
+  },
+  {
+   "step": "SQRA",
+   "t_s": 200.0,
+   "q_mean": 142.44,
+   "width95": 126.67
+  },
+  {
+   "step": "NN point",
+   "t_s": 202.4,
+   "mean": 107.91,
+   "source": "prefit",
+   "config_from": "D-1_08",
+   "best_epochs": [
+    38,
+    43,
+    49,
+    39,
+    59
+   ],
+   "n_train_rows": 33888,
+   "seed_sd_mean": 10.8
+  },
+  {
+   "step": "NN",
+   "t_s": 202.7,
+   "q_mean": 126.77,
+   "width95": 123.07,
+   "source": "prefit",
+   "config_from": "D-1_08",
+   "best_epochs": [
+    5,
+    5,
+    4,
+    5,
+    5
+   ],
+   "n_train_rows": 33888,
+   "seed_sd_mean": 2.27
+  },
+  {
+   "step": "payloads",
+   "t_s": 203.4,
+   "deadline_point": "2026-12-18 12:00:00+01:00",
+   "deadline_quantile": "2026-12-18 12:00:00+01:00",
+   "quantiles": [
+    0.025,
+    0.25,
+    0.5,
+    0.75,
+    0.975
+   ]
+  },
+  {
+   "step": "submitted ensemble point",
+   "t_s": 203.6,
+   "response": "{'submission_id': 270595, 'submission_ids': [270595], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-18T06:09:1"
+  },
+  {
+   "step": "submitted ensemble quantile",
+   "t_s": 203.7,
+   "response": "{'submission_id': 270596, 'submission_ids': [270596], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-18T06:09:1"
+  },
+  {
+   "step": "submitted sqra point",
+   "t_s": 203.8,
+   "response": "{'submission_id': 270597, 'submission_ids': [270597], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-18T06:09:1"
+  },
+  {
+   "step": "submitted sqra quantile",
+   "t_s": 203.9,
+   "response": "{'submission_id': 270598, 'submission_ids': [270598], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-18T06:09:1"
+  },
+  {
+   "step": "submitted nn point",
+   "t_s": 204.1,
+   "response": "{'submission_id': 270599, 'submission_ids': [270599], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-18T06:09:1"
+  },
+  {
+   "step": "submitted nn quantile",
+   "t_s": 204.2,
+   "response": "{'submission_id': 270600, 'submission_ids': [270600], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-18T06:09:1"
+  }
+ ],
+ "flags": []
+}
