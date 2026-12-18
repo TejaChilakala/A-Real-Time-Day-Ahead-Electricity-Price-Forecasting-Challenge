@@ -624,3 +624,4 @@ fetched_at_utc,fetched_at_berlin,status,revision,created,first_day,last_day,n_da
 2026-12-18T08:07:02+00:00,2026-12-18T09:07:02+01:00,"error: ENTSO-E nicht erreichbar nach 3 Versuchen: {'documentType': 'A65', 'processType': 'A31', 'outBiddingZone_Domain': '10Y1001A1001A82H', 'periodStart': '202612162300', 'periodEnd': '202612282300'}"
 2026-12-18T08:37:03+00:00,2026-12-18T09:37:03+01:00,ok,1,2026-12-18T08:37:18Z,2026-12-17,2026-12-20,4
 2026-12-18T09:07:03+00:00,2026-12-18T10:07:03+01:00,ok,1,2026-12-18T09:07:14Z,2026-12-17,2026-12-27,11
+2026-12-18T09:37:03+00:00,2026-12-18T10:37:03+01:00,ok,1,2026-12-18T09:37:15Z,2026-12-17,2026-12-27,11
