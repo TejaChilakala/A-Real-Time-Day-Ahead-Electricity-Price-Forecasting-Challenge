@@ -41,6 +41,17 @@ QH_START = pd.Timestamp("2025-10-01", tz="Europe/Berlin")
 ENERGY_CHARTS = "https://api.energy-charts.info/price"
 
 
+def fillable_gaps(days_missing: list[str], now: pd.Timestamp | None = None) -> list[str]:
+    """Missing SDAC delivery days that energy-charts may fill: from the start of the 15-minute market up to and
+    including today (Berlin). Today's prices come from yesterday's 12:00 auction and are the d-1 lag of the D-1
+    cut-offs; excluding today (bug until 19.12.2026) left those cut-offs without prices when ENTSO-E lacked the day.
+    Tomorrow is never filled from here (its auction may not have happened yet)."""
+    now = now if now is not None else pd.Timestamp.now(tz="Europe/Berlin")
+    tomorrow = now.tz_convert("Europe/Berlin").normalize() + pd.Timedelta(days=1)
+    return [d for d in days_missing
+            if QH_START <= pd.Timestamp(d).tz_localize("Europe/Berlin") < tomorrow]
+
+
 def fill_from_energy_charts(df: pd.DataFrame, days: list[str]) -> pd.DataFrame:
     """SDAC-Tage, die bei ENTSO-E fehlen, aus energy-charts.info (Fraunhofer ISE, Daten SMARD/BNetzA,
     CC BY 4.0) ergänzen. Geprüft am 01.12.2026: 193 gemeinsame Viertelstunden um den 21.11.2026
@@ -53,17 +64,29 @@ def fill_from_energy_charts(df: pd.DataFrame, days: list[str]) -> pd.DataFrame:
         a = pd.Timestamp(day).tz_localize("Europe/Berlin")
         b = (pd.Timestamp(day) + pd.Timedelta(days=1)).tz_localize("Europe/Berlin")
         path = raw_dir / f"{day}.json.gz"
-        if path.exists():
+        expected = int((b - a) / pd.Timedelta(minutes=15))  # 92/96/100 quarter hours (DST days)
+        cached = path.exists()
+        if cached:
             doc = json.loads(gzip.decompress(path.read_bytes()))
         else:
-            r = requests.get(ENERGY_CHARTS, params={"bzn": "DE-LU", "start": a.isoformat(), "end": b.isoformat()}, timeout=60)
-            r.raise_for_status()
-            doc = r.json()
-            raw_dir.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(gzip.compress(json.dumps(doc).encode()))
+            try:
+                r = requests.get(ENERGY_CHARTS, params={"bzn": "DE-LU", "start": a.isoformat(), "end": b.isoformat()},
+                                 timeout=60)
+                r.raise_for_status()
+                doc = r.json()
+            except Exception as e:  # fallback source only: never let it break the ENTSO-E fetch
+                print(f"  WARNUNG: energy-charts für {day} nicht abrufbar: {e}", flush=True)
+                continue
         ts = pd.to_datetime(doc["unix_seconds"], unit="s", utc=True)
         part = pd.DataFrame({"timestamp_utc": ts, "price_eur_mwh": doc["price"]})
         part = part[(part.timestamp_utc >= a) & (part.timestamp_utc < b) & part.price_eur_mwh.notna()]
+        if len(part) != expected:
+            # incomplete day: neither cached (a partial answer must not stick forever) nor used
+            print(f"  WARNUNG: energy-charts für {day} unvollständig ({len(part)}/{expected}), nicht ergänzt", flush=True)
+            continue
+        if not cached:
+            raw_dir.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(gzip.compress(json.dumps(doc).encode()))
         rows.append(part)
     if not rows:
         return df
@@ -174,13 +197,12 @@ def main() -> None:
         df = fetch_series(name, args.start, args.end, args.refresh)
         filled = []
         if name == "sdac":
-            gaps = [d for d in coverage(df, args.start, args.end, name)["days_missing"]
-                    if pd.Timestamp(d).tz_localize("Europe/Berlin") >= QH_START
-                    and pd.Timestamp(d).tz_localize("Europe/Berlin") < pd.Timestamp.now(tz="Europe/Berlin").normalize()]
+            gaps = fillable_gaps(coverage(df, args.start, args.end, name)["days_missing"])
             if gaps:
                 df = fill_from_energy_charts(df, gaps)
-                filled = gaps
-                print(f"  [sdac] bei ENTSO-E fehlend, aus energy-charts ergänzt: {gaps}")
+                ec = df[df.get("source", pd.Series("entsoe", index=df.index)) == "energy-charts"]
+                filled = sorted(set(ec.timestamp_berlin.astype(str).str[:10]) & set(gaps))
+                print(f"  [sdac] bei ENTSO-E fehlend: {gaps}; aus energy-charts ergänzt: {filled}")
         out = OUT / f"day_ahead_prices_DE_LU_{name}.csv"
         out.parent.mkdir(parents=True, exist_ok=True)
         start = args.start
