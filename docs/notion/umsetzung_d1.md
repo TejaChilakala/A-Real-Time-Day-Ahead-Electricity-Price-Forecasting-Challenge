@@ -704,6 +704,7 @@ wird in der Arbeit so berichtet. Das heutige D-1_10 (09 + Last) bleibt nur als b
 | EXAA (12) | EXAA von D fehlt | Hauptlauf wartet, Wiederholung → R0 auf 11 (statt „nur NN ohne EXAA“ wie bei D-2) | `forecast` |
 | Nachtmodell | Trainingszeilen nachts ≠ am Cut-off | neu fitten nur, wenn jetzt + 1,5 × erwartete Fit-Dauer vor der Wiederholung (Hauptlauf) bzw. 5 min vor der Frist (letzte Chance) endet, sonst Nachtmodell mit Flag. Erwartet: LEAR 900 s (gemessen 853–878 s, n = 3), NN Punkt 80 s, Quantil 20 s | `refit_allowed`, `schedule.can_refit` |
 | D-1_10 (Phase 1) | immer | nur R0: Payload von 09 (sonst 08, 07, D-2) | `schedule.FALLBACK_ONLY` |
+| SDAC-Lag | SDAC-Tag (d-1 = Lauftag) fehlt bei ENTSO-E | Ergänzung aus energy-charts im Preisabruf, nur vollständige Tage (92/96/100 MTU), nie der Folgetag; fehlt er auch dort → R0 (seit 19.12., 7.9) | `fetch_entsoe_prices.fillable_gaps`, `fill_from_energy_charts` |
 
 - R0 kopiert die Vorgänger-Payload nach `results/live/<cut-off>/<D>/payload_<m>_<k>.json`; `fallback_<m>_<k>.json` und
   der Marker `submitted_<m>_<k>.json` (`fallback_from`, `fallback_reason`) dokumentieren die Herkunft. Eine eigene
@@ -950,6 +951,47 @@ ca. 05:30 noch auf dem alten Zeitplan):
   der letzten 2 Tage, Gas vorläufig → final) ist ungeprüft. Wiederholt sich das täglich, arbeiten 11 und 12 live mit
   einem Nachtmodell, dem der jüngste Datenstand fehlt.
 - Konsolenläufe neben Tasks waren die Fehlerquelle dieser Nacht; ab dem Fix koordiniert die Sperre beide.
+
+### 7.9 Live-Tag 19.12.2026 (Liefertag 20.12.): SDAC von D-1 fehlte bei ENTSO-E
+
+**Ablauf** (VM-Logs `results/live/vm_logs/D-1_0*_2026-12-19_*.log`):
+- ENTSO-E lieferte die SDAC-Preise des Liefertags 19.12. (Auktion 18.12., 12:00) nicht. Schon das Nachttraining
+  (03:00) meldete `SDAC fehlt an ['2026-12-19']`; um 06:00 zusätzlich Gateway-Timeouts (HTTP 599,
+  `uu-gateway-router/connectTimeout`). Um 07:05 und 08:15 antwortete ENTSO-E normal (Dezember bis 18.12., derselbe
+  Key holte die Wochenlast mit 878 Werten), der 19.12. fehlte weiter. Kein 401/403/429 im Log, also kein Key- oder Limitproblem.
+- Folge: `price_lag1` (d-1) und beim NN der Niveau-Anker der Zielzeile 20.12. fehlten → `target 2026-12-20 has incomplete
+  inputs: price lags`. Hauptläufe ohne Einreichung, Wiederholungen mit R0:
+
+| Cut-off | Hauptlauf | Wiederholung | eingereicht (R0) | Arena-IDs |
+| --- | --- | --- | --- | --- |
+| D-1_07 | 06:00 wartet | 06:15 | Payloads von D-2 | 273626–273631 |
+| D-1_08 | 07:05 wartet | 07:20 | Payloads von 07 (= D-2) | 273712–273717 |
+| D-1_09 | 08:15 wartet | 08:30 | Payloads von 08 (= D-2) | 274018–274023 |
+
+- Das Nachttraining lief trotzdem ohne Flag durch: Tage ohne realisierten Preis fallen in `daily_matrix` still weg,
+  also wurde nur bis 18.12. trainiert (D-1_07: 418 statt 419 Merkmalstage). Bei der Prognose ist der 19.12. dagegen
+  Eingang der Zielzeile und nicht weglassbar.
+
+**Ursache im Code:** Der energy-charts-Rückfall in `scripts/data/fetch_entsoe_prices.py` (seit 01.12. wegen 21.11.)
+füllte nur Tage *vor* dem Lauftag. Für D-3/D-2 reicht das (Lags in der Vergangenheit), für D-1 ist der Lag d-1 der
+Lauftag selbst. energy-charts hatte den 19.12. vollständig (96/96 Viertelstunden, Mittel 132,08 €/MWh, abgefragt 08:30).
+
+**Fix** (`8b533f6d`, auf `main` seit 19.12. ca. 08:50, Teja OK): (1) Ergänzung bis einschließlich Lauftag, nie der Folgetag
+(`fillable_gaps`); (2) ein energy-charts-Tag wird nur übernommen und zwischengespeichert, wenn er vollständig ist
+(92/96/100 MTU), damit keine Teilantwort im Cache bleibt; (3) ein Fehler bei energy-charts bricht den ENTSO-E-Abruf nicht ab.
+Liefert ENTSO-E den Tag später, ersetzen dessen Werte beim nächsten Abruf die energy-charts-Werte.
+Tests: `tests/test_sdac_energy_charts_fill.py` (5, bestanden). Simulation mit echter energy-charts-Antwort und der Preisdatei
+von `main` (ENTSO-E ohne 19.12.): 19.12. mit 96 Werten ergänzt, 20.12. nicht, 21.11. weiter aus dem Cache; danach
+`price_lag1` der Zielzeile 20.12. bei D-1_09 bis _12 vollständig (Zielzeile 09 ohne Lücke). Nicht auf der VM vorab getestet.
+
+**Live-Nachweis D-1_10:** D10_RESULT
+
+**Für die Auswertung:** Liefertag 20.12. ist in den Tracks 07, 08 und 09 R0 (D-2-Payloads). In der Hypothese-A-Auswertung
+„wie eingereicht“ ist der Schritt 07 → 08 → 09 an diesem Tag null; kennzeichnen.
+
+**Offen:** Das Nachttraining sollte einen fehlenden letzten Trainingstag als Flag melden (ungebaut). Übereinstimmung
+energy-charts = ENTSO-E ist nur an 193 Viertelstunden um den 21.11. geprüft (`fetch_entsoe_prices.py`, Docstring);
+für den 19.12. nachprüfen, sobald ENTSO-E den Tag liefert.
 
 ## 8. Limitationen
 

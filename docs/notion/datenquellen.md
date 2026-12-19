@@ -197,6 +197,8 @@ REST-API ohne Key (<code>api.energy-charts.info</code>): Day-Ahead-Preise vieler
 
 <b>Zu prüfen:</b> Woher diese Prognose stammt und wann sie veröffentlicht wird. Läge eine Wind-/PV-Prognose vor 12:00 vor, wäre das die einzige direkte Erneuerbaren-Prognose vor Gate Closure. Für die Spotpreise lizenziert Energy-Charts selbst Daten der Börse.
 
+<b>Im Einsatz als Rückfall für SDAC-Preise</b> (seit 01.12.2026, erweitert 19.12.2026): fehlt ein Liefertag bei ENTSO-E, ergänzt <code>scripts/data/fetch_entsoe_prices.py</code> ihn aus <code>/price?bzn=DE-LU</code> (bis einschließlich Lauftag, nur vollständige Tage, Spalte <code>source=energy-charts</code>). Fälle: 21.11. und 19.12.2026. Details: <code>umsetzung_d1.md</code> Abschnitt 7.9.
+
 ## 14. Kalender
 
 Paket <code>holidays</code> für deutsche und österreichische Feiertage (DE für das Preisverhalten, AT für EXAA-Ausfälle), dazu Wochentag, Monat, Sommer-/Winterzeit. Immer verfügbar, für jeden Cut-off.
