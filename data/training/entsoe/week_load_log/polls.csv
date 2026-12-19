@@ -669,3 +669,4 @@ fetched_at_utc,fetched_at_berlin,status,revision,created,first_day,last_day,n_da
 	xmlns=""urn:iec62325.351:tc57wg16:451-1:acknowledgementdocument:7:0"">
 	<mRID>928edb4b-883a-4</mRID>
 	<c"
+2026-12-19T06:07:03+00:00,2026-12-19T07:07:03+01:00,ok,1,2026-12-19T06:07:21Z,2026-12-18,2026-12-27,10
