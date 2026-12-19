@@ -1,0 +1,239 @@
+{
+ "steps": [
+  {
+   "step": "start",
+   "t_s": 0.0,
+   "cutoff": "D-2",
+   "run_date": "2026-12-19",
+   "target": "2026-12-21",
+   "jobs": 2
+  },
+  {
+   "step": "fetch prices",
+   "t_s": 20.0,
+   "returncode": 0
+  },
+  {
+   "step": "fetch EXAA",
+   "t_s": 40.0,
+   "returncode": 0,
+   "fetched_at": "2026-12-19T11:30:18+01:00",
+   "delivery_day": "2026-12-20",
+   "complete": true
+  },
+  {
+   "step": "fetch IFS",
+   "t_s": 42.7,
+   "start": "2026-12-19",
+   "end": "2026-12-19",
+   "rc_oper": 0,
+   "rc_ens": 0
+  },
+  {
+   "step": "fetch gas",
+   "t_s": 55.5,
+   "rc_final": 0,
+   "rc_preliminary": 0
+  },
+  {
+   "step": "inputs ok",
+   "t_s": 55.5,
+   "ifs_run": "2026-12-19"
+  },
+  {
+   "step": "features",
+   "t_s": 59.0,
+   "n_days": 440
+  },
+  {
+   "step": "EXAA check",
+   "t_s": 59.0,
+   "target_complete": true
+  },
+  {
+   "step": "history",
+   "t_s": 59.2,
+   "calib_days": 60,
+   "missing": 0
+  },
+  {
+   "step": "LEAR source",
+   "t_s": 201.6,
+   "prefit": [
+    56,
+    112,
+    364
+   ],
+   "fitted_now": []
+  },
+  {
+   "step": "LEAR target",
+   "t_s": 201.6,
+   "windows": [
+    56,
+    112,
+    364
+   ],
+   "sklearn_convergence_warnings": 0
+  },
+  {
+   "step": "SQRA",
+   "t_s": 207.0,
+   "q_mean": 225.77,
+   "width95": 204.64
+  },
+  {
+   "step": "NN point",
+   "t_s": 257.4,
+   "mean": 246.26,
+   "source": "fitted now",
+   "config_from": "D-2",
+   "config": {
+    "hidden": [
+     128,
+     64
+    ],
+    "dropout": 0.1,
+    "weight_decay": 0.001,
+    "target": "level",
+    "level": "d",
+    "trend": false,
+    "gas": "level",
+    "holdout": "last",
+    "holdout_days": 28,
+    "epochs": 30,
+    "half_life": null,
+    "conformal": false,
+    "loss": "mse",
+    "dwind": true,
+    "bias_shift": true,
+    "cq_blocks": "",
+    "cq_asym": false,
+    "evening": false,
+    "peak": false,
+    "amp_scale": false,
+    "level_shrink": false,
+    "peak_weight": 0.0
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "fit_s": 48.0,
+   "best_epochs": [
+    17,
+    16,
+    10,
+    22,
+    15
+   ],
+   "n_train_rows": 34944,
+   "seed_sd_mean": 14.51
+  },
+  {
+   "step": "NN",
+   "t_s": 271.1,
+   "q_mean": 224.94,
+   "width95": 265.9,
+   "source": "fitted now",
+   "config_from": "D-2",
+   "config": {
+    "hidden": [
+     128,
+     64
+    ],
+    "dropout": 0.0,
+    "weight_decay": 0.001,
+    "target": "level",
+    "level": "exaa",
+    "trend": true,
+    "gas": "level",
+    "holdout": "last",
+    "holdout_days": 28,
+    "epochs": 30,
+    "half_life": null,
+    "conformal": true,
+    "loss": "pinball",
+    "dwind": true,
+    "bias_shift": false,
+    "cq_blocks": "",
+    "cq_asym": false,
+    "evening": false,
+    "peak": false,
+    "amp_scale": false,
+    "level_shrink": false,
+    "peak_weight": 0.0
+   },
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "fit_s": 13.3,
+   "best_epochs": [
+    5,
+    2,
+    5,
+    7,
+    4
+   ],
+   "n_train_rows": 34944,
+   "seed_sd_mean": 6.69
+  },
+  {
+   "step": "payloads",
+   "t_s": 271.9,
+   "deadline_point": "2026-12-19 12:00:00+01:00",
+   "deadline_quantile": "2026-12-19 12:00:00+01:00",
+   "quantiles": [
+    0.025,
+    0.25,
+    0.5,
+    0.75,
+    0.975
+   ]
+  },
+  {
+   "step": "submitted ensemble point",
+   "t_s": 272.1,
+   "response": "{'submission_id': 274953, 'submission_ids': [274953], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-19T10:34:1"
+  },
+  {
+   "step": "submitted ensemble quantile",
+   "t_s": 272.2,
+   "response": "{'submission_id': 274954, 'submission_ids': [274954], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-19T10:34:1"
+  },
+  {
+   "step": "submitted sqra point",
+   "t_s": 272.3,
+   "response": "{'submission_id': 274955, 'submission_ids': [274955], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-19T10:34:1"
+  },
+  {
+   "step": "submitted sqra quantile",
+   "t_s": 272.5,
+   "response": "{'submission_id': 274956, 'submission_ids': [274956], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-19T10:34:1"
+  },
+  {
+   "step": "submitted nn point",
+   "t_s": 272.7,
+   "response": "{'submission_id': 274957, 'submission_ids': [274957], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-19T10:34:1"
+  },
+  {
+   "step": "submitted nn quantile",
+   "t_s": 272.8,
+   "response": "{'submission_id': 274958, 'submission_ids': [274958], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-19T10:34:1"
+  }
+ ],
+ "flags": [
+  "LEAR 56: prefit training rows changed; night model used (no time to refit before 11:40)",
+  "LEAR 112: prefit training rows changed; night model used (no time to refit before 11:40)",
+  "LEAR 364: prefit training rows changed; night model used (no time to refit before 11:40)",
+  "NN point: prefit model does not match (config or training rows); fit now",
+  "NN quantile: prefit model does not match (config or training rows); fit now"
+ ]
+}
