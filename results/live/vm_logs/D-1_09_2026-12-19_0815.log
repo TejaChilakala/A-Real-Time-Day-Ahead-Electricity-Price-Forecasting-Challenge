@@ -1,0 +1,51 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261218231505
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-1_09 -Submit
+Process ID: 13788
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-19 08:15, cutoff D-1_09, submit=True, prefit=False, prepare=False, finalize=False, jobs=2, waited for the lock 0 s
+code version 98207486
+...............................................                                                                  [100%]
+47 passed in 38.63s
+[sdac] 42892 Werte → data\training\entsoe\day_ahead_prices_DE_LU_sdac.csv; fehlende Tage 1, unvollständige Tage 0
+  WARNUNG: SDAC fehlt an ['2026-12-19'] …
+Manifest: data\training\entsoe\manifest_prices.json
+[   19.6s] fetch prices {'returncode': 0}
+20261218_03: exists leads=0 0.0 s
+20261218_06: exists leads=0 0.0 s
+20261219_03: exists leads=0 0.0 s
+20261219_06: ok leads=27 29.2 s
+[   50.0s] fetch ICON-D2 (DWD) {'returncode': 0, 'fetched_at': '2026-12-19T08:16:38+01:00'}
+[week_DE_LU] lade 2026-12-01_2026-12-20
+[week_DE_LU] 878 Werte → data\training\entsoe\load_week_DE_LU.csv
+  Typen/Auflösung: A60/1440min, A61/1440min
+  fehlende Tage 7, unvollständige Tag/Typ-Kombinationen 0
+Manifest: data\training\entsoe\manifest_load.json
+[   72.5s] fetch week load {'returncode': 0}
+wrote C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\the_gas_day_index.csv: 444 gas days 2025-10-01..2026-12-18
+, missing 0
+appended 4 preliminary rows to C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\preliminary_log.csv
+[   80.2s] fetch gas {'rc_final': 0, 'rc_preliminary': 0}
+[  113.2s] inputs ok {'weather_run': '20261219_06'}
+[  113.2s] features {'n_days': 419}
+[  113.5s] input missing {'reason': 'target 2026-12-20 has incomplete inputs: price lags'}
+[  113.5s] R0 wait {'final_attempt': False}
+FLAGS: ['target 2026-12-20 has incomplete inputs: price lags: nothing submitted, waiting for the retry']
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261218231742
+**********************
