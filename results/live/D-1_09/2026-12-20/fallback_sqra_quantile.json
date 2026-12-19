@@ -1,0 +1,5 @@
+{
+  "fallback_from": "D-1_08",
+  "fallback_reason": "target 2026-12-20 has incomplete inputs: price lags",
+  "source_file": "results\\live\\D-1_08\\2026-12-20\\payload_sqra_quantile.json"
+}
