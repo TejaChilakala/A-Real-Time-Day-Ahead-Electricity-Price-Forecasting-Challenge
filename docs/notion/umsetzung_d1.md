@@ -984,7 +984,7 @@ Tests: `tests/test_sdac_energy_charts_fill.py` (5, bestanden). Simulation mit ec
 von `main` (ENTSO-E ohne 19.12.): 19.12. mit 96 Werten ergänzt, 20.12. nicht, 21.11. weiter aus dem Cache; danach
 `price_lag1` der Zielzeile 20.12. bei D-1_09 bis _12 vollständig (Zielzeile 09 ohne Lücke). Nicht auf der VM vorab getestet.
 
-**Live-Nachweis D-1_10:** D10_RESULT
+**Live-Nachweis D-1_10:** erfolgreich. Die VM zog `main` mit dem Fix (Code `2c7162c6` enthält `8b533f6d`). Die Vorbereitung 09:05 ergänzte den 19.12. (Preisdatei: 96 Zeilen `source=energy-charts`), baute 419 Merkmalstage und trainierte LEAR (873 s) und NN neu, weil sich die Trainingszeilen gegenüber der Nacht geändert hatten (fertig ca. 09:23). Abschluss 09:53: eigene Prognose, keine Flags, alle 6 Payloads ohne `fallback_from` eingereicht (Arena-IDs 274530–274535; SQRA-Mittel 190,76, Breite 95 % 149,74; NN-Punkt-Mittel 169,37 €/MWh). Nebenbefund: JAO `maxnetpos` meldete für den Liefertag 19.12. einen Fehler („fehlend 1“), MaxBex für den 20.12. kam vollständig; ohne Auswirkung auf diesen Lauf (keine Flags), Ursache ungeprüft.
 
 **Für die Auswertung:** Liefertag 20.12. ist in den Tracks 07, 08 und 09 R0 (D-2-Payloads). In der Hypothese-A-Auswertung
 „wie eingereicht“ ist der Schritt 07 → 08 → 09 an diesem Tag null; kennzeichnen.
