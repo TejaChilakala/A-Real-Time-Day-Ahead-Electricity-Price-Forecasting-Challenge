@@ -5,12 +5,14 @@
     "file": "data\\training\\entsoe\\load_day_DE_LU.csv",
     "delivery_days": [
       "2025-10-01",
-      "2026-12-20"
+      "2026-12-21"
     ],
-    "fetched_at_utc": "2026-12-19T10:22:15+00:00",
+    "fetched_at_utc": "2026-12-20T03:55:47+00:00",
     "rows": 42820,
-    "days_requested": 446,
-    "days_missing": [],
+    "days_requested": 447,
+    "days_missing": [
+      "2026-12-21"
+    ],
     "days_incomplete": [],
     "types": {
       "A04/15min": {
@@ -26,12 +28,14 @@
     "file": "data\\training\\entsoe\\load_day_FR.csv",
     "delivery_days": [
       "2025-10-01",
-      "2026-12-20"
+      "2026-12-21"
     ],
-    "fetched_at_utc": "2026-12-19T10:22:32+00:00",
+    "fetched_at_utc": "2026-12-20T03:56:03+00:00",
     "rows": 42820,
-    "days_requested": 446,
-    "days_missing": [],
+    "days_requested": 447,
+    "days_missing": [
+      "2026-12-21"
+    ],
     "days_incomplete": [],
     "types": {
       "A04/15min": {
@@ -47,12 +51,14 @@
     "file": "data\\training\\entsoe\\load_day_NL.csv",
     "delivery_days": [
       "2025-10-01",
-      "2026-12-20"
+      "2026-12-21"
     ],
-    "fetched_at_utc": "2026-12-19T10:22:52+00:00",
+    "fetched_at_utc": "2026-12-20T03:56:20+00:00",
     "rows": 42820,
-    "days_requested": 446,
-    "days_missing": [],
+    "days_requested": 447,
+    "days_missing": [
+      "2026-12-21"
+    ],
     "days_incomplete": [],
     "types": {
       "A04/15min": {
@@ -68,18 +74,18 @@
     "file": "data\\training\\entsoe\\load_day_AT.csv",
     "delivery_days": [
       "2025-10-01",
-      "2026-12-20"
+      "2026-12-21"
     ],
-    "fetched_at_utc": "2026-12-19T10:23:13+00:00",
-    "rows": 42820,
-    "days_requested": 446,
+    "fetched_at_utc": "2026-12-20T03:56:35+00:00",
+    "rows": 42916,
+    "days_requested": 447,
     "days_missing": [],
     "days_incomplete": [],
     "types": {
       "A04/15min": {
         "first": "2025-10-01 00:00:00+02:00",
-        "last": "2026-12-20 23:45:00+01:00",
-        "n": 42820
+        "last": "2026-12-21 23:45:00+01:00",
+        "n": 42916
       }
     }
   },
@@ -91,7 +97,7 @@
       "2025-10-01",
       "2026-12-21"
     ],
-    "fetched_at_utc": "2026-12-20T03:37:19+00:00",
+    "fetched_at_utc": "2026-12-20T03:56:54+00:00",
     "rows": 880,
     "days_requested": 447,
     "days_missing": [
