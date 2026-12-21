@@ -199,9 +199,26 @@ def _run_chunk(args):
     return fc, rt, coef[["forecast_day", "mtu", "n_nonzero", "alpha"]], sel
 
 
+def exaa_matrix(Y: pd.DataFrame) -> pd.DataFrame:
+    """EXAA price of the delivery day per canonical MTU, aligned to Y (rows = delivery days, columns = MTU 0..95)."""
+    from pipeline.features import exaa as fx
+    m = fx.exaa_canonical()
+    e = m.reindex(pd.DatetimeIndex(Y.index.tz_localize(None).normalize()))
+    e.index = Y.index
+    e.columns = Y.columns
+    return e
+
+
 def run_lear(cutoff: str, days: pd.DatetimeIndex, window: int, jobs: int, use_week_load: bool,
-             use_gas: bool | None = None):
+             use_gas: bool | None = None, residual_exaa: bool = False):
+    """residual_exaa (D-1_12 optimisation 21.12.2026, Ziel et al. 2015): LEAR is fitted on SDAC - EXAA price of the same
+    MTU and the EXAA price is added back (LASSO shrinks towards 0, i.e. towards passing the EXAA price through).
+    The clip then acts on the residual range of the training window."""
     X, Y = daily_matrix(cutoff, use_week_load, use_gas=use_gas)
+    E = None
+    if residual_exaa:
+        E = exaa_matrix(Y)
+        Y = Y - E
     X_live = daily_matrix(cutoff, use_week_load, use_gas=use_gas, live=True)[0] if icon_d1.is_d1(cutoff) else None
     days = pd.DatetimeIndex([d for d in days if d in X.index and (X_live is None or d in X_live.index)])
     chunks = [days[i::jobs] for i in range(jobs)]
@@ -209,6 +226,11 @@ def run_lear(cutoff: str, days: pd.DatetimeIndex, window: int, jobs: int, use_we
         lead = fb.CUTOFFS[cutoff].lead_days
         parts = list(ex.map(_run_chunk, [(X, Y, c, window, lead, X_live) for c in chunks if len(c)]))
     fc = pd.concat([p[0] for p in parts]).sort_index()
+    if E is not None:
+        d = pd.DatetimeIndex(fc.index.get_level_values(0))
+        d = d.tz_localize(TZ) if d.tz is None else d.tz_convert(TZ)
+        e = E.reindex(d.normalize()).to_numpy()[np.arange(len(fc)), fc.index.get_level_values(1).to_numpy().astype(int) - 1]
+        fc = fc.assign(y_pred=fc["y_pred"].to_numpy() + e, y_true=fc["y_true"].to_numpy() + e)
     rt = pd.concat([p[1] for p in parts])
     coef = pd.concat([p[2] for p in parts])
     sel = pd.concat([p[3] for p in parts])
@@ -318,6 +340,8 @@ def main(argv=None):
     ap.add_argument("--gas", action=argparse.BooleanOptionalAction, default=None,
                     help="include the gas day index as a daily column (default: LEAR_GAS)")
     ap.add_argument("--clip-saved", action="store_true", help="clip saved LEAR forecasts and redo SQRA only")
+    ap.add_argument("--residual-exaa", action="store_true",
+                    help="fit on SDAC - EXAA price of the same MTU and add EXAA back (D-1_12, 21.12.2026)")
     a = ap.parse_args(argv)
     if a.clip_saved:
         clip_saved(a.cutoff, OUT / a.cutoff / a.out_tag if a.out_tag else OUT / a.cutoff)
@@ -329,13 +353,13 @@ def main(argv=None):
     gas = LEAR_GAS if a.gas is None else a.gas
     a.week_load = a.week_load or a.cutoff in icon_d1.WEEK_LOAD  # D-1_08/09 (E2, 06.12.2026)
     meta = {"cutoff": a.cutoff, "days": [start, end], "week_load": a.week_load, "gas": gas,
-            "dwind": a.cutoff in LEAR_DWIND, "members": {}}
+            "dwind": a.cutoff in LEAR_DWIND, "residual_exaa": a.residual_exaa, "members": {}}
     if (out / "meta.json").exists():  # partial rerun (e.g. --members 364): keep the other members' info
         meta["members"] = {int(k): v for k, v in json.loads((out / "meta.json").read_text()).get("members", {}).items()}
     members = []
     for w in map(int, a.members.split(",")):
         t0 = time.perf_counter()
-        fc, rt, coef, sel, shape = run_lear(a.cutoff, days, w, a.jobs, a.week_load, gas)
+        fc, rt, coef, sel, shape = run_lear(a.cutoff, days, w, a.jobs, a.week_load, gas, a.residual_exaa)
         fc.to_csv(out / f"lear_d{w}.csv")
         (out / f"lear_d{w}_raw.csv").unlink(missing_ok=True)  # stale raw file of an earlier run
         coef.to_csv(out / f"lear_d{w}_coef.csv", index=False)
