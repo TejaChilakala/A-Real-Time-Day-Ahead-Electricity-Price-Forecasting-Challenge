@@ -85,18 +85,21 @@ class Config:
     # D-1_12 optimisation (15.12.2026, scripts/analysis/nn_d1_12_exaa_age.py; off by default)
     exaa_age: bool = False       # extra inputs exaa_age, exaa_stale (age of the EXAA auction result)
     exaa_spread: bool = False    # extra inputs exspread1, exspread1_daymean (SDAC - EXAA of D-1)
+    # D-1_12 NN round 4 (21.12.2026, scripts/analysis/nn_d1_12_round4.py; off by default)
+    exaa_ctx: bool = False       # extra inputs exaa_ctx_*: EXAA price of D at MTU -2..+2 and its daily max/min
+    window: int = 364            # training window in delivery days (backtest; live uses 364)
 
     def as_dict(self) -> dict:
         d = asdict(self)
         # fields added on 15.12.2026 are left out while at their default, so the config dicts stored with
         # prefit models before that date still compare equal (pipeline/operational/live_cutoff.py)
-        for k in _OMIT_AT_DEFAULT:
-            if d[k] is False:
+        for k, default in _OMIT_AT_DEFAULT.items():
+            if d[k] == default:
                 del d[k]
         return d
 
 
-_OMIT_AT_DEFAULT = ("exaa_age", "exaa_spread")
+_OMIT_AT_DEFAULT = {"exaa_age": False, "exaa_spread": False, "exaa_ctx": False, "window": 364}
 
 
 def _robust(x: np.ndarray) -> tuple[float, float]:

@@ -57,7 +57,7 @@ def forecast_day(args):
     f, cols, target, lead, seeds, cfg, *rest = args
     f_live = rest[0] if rest and rest[0] is not None else f
     days = pd.DatetimeIndex(f.index.get_level_values("delivery_date"))
-    tr = training_mask(days, target, lead) & f["price"].notna().to_numpy()
+    tr = training_mask(days, target, lead, getattr(cfg, "window", WINDOW)) & f["price"].notna().to_numpy()
     te_idx = f_live.index[f_live.index.get_level_values("delivery_date") == target]
     X, y = f.loc[tr, cols], f.loc[tr, "price"].to_numpy()
     qcols = ["y_pred"] if cfg.loss == "mse" else QCOLS

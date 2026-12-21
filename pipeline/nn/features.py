@@ -139,11 +139,19 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
         mtu0 = out.index.get_level_values(1).to_numpy().astype(int) - 1
         out["exspread1"] = out["price_lag1"].to_numpy() - fx.exaa_previous_day(days, mtu0)
         out["exspread1_daymean"] = out["exspread1"].groupby(level="delivery_date").transform("mean")
+        # round 4 (21.12.2026): EXAA context of the same day (neighbouring MTUs, daily max/min)
+        e = pd.Series(np.asarray(f["exaa_lag0"], dtype=float), index=out.index)
+        g = e.groupby(level="delivery_date")
+        for k in (-2, -1, 1, 2):
+            out[f"exaa_ctx_{'m' if k < 0 else 'p'}{abs(k)}"] = g.shift(-k).fillna(e).to_numpy()
+        out["exaa_ctx_max"] = g.transform("max").to_numpy()
+        out["exaa_ctx_min"] = g.transform("min").to_numpy()
     out["price"] = f["price"]
     return out.loc[days >= TRAIN_START]
 
 
-OPTIONAL = ("level_week", "level_workday", "trend_", "gas", "dwind_", "eve_", "exaa_age", "exaa_stale", "exspread")
+OPTIONAL = ("level_week", "level_workday", "trend_", "gas", "dwind_", "eve_", "exaa_age", "exaa_stale", "exspread",
+            "exaa_ctx_")
 
 
 def feature_columns(frame: pd.DataFrame, cfg=None) -> list[str]:
@@ -161,6 +169,8 @@ def feature_columns(frame: pd.DataFrame, cfg=None) -> list[str]:
         cols += ["exaa_age", "exaa_stale"]
     if cfg is not None and getattr(cfg, "exaa_spread", False):
         cols += ["exspread1", "exspread1_daymean"]
+    if cfg is not None and getattr(cfg, "exaa_ctx", False):
+        cols += ["exaa_ctx_m2", "exaa_ctx_m1", "exaa_ctx_p1", "exaa_ctx_p2", "exaa_ctx_max", "exaa_ctx_min"]
     gas = getattr(cfg, "gas", "") if cfg is not None else ""
     if gas:
         cols += {"level": ["gas"], "level+chg": ["gas", "gas_chg7"], "rel": ["gas_rel28"]}[gas]
