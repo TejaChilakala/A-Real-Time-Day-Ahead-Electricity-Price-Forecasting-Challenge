@@ -148,7 +148,7 @@ def main(argv=None):
     fits = pd.DataFrame([x for r in res for x in r[2]])
     fits.to_csv(out / "fits.csv", index=False)
     meta = {"cutoff": a.cutoff, "days": [start, end], "n_days": len(days), "n_features": len(cols),
-            "features": cols, "seeds": list(tuple(range(a.seeds))), "window": WINDOW,
+            "features": cols, "seeds": list(tuple(range(a.seeds))), "window": getattr(cfg, "window", WINDOW),
             "wall_s": round(time.perf_counter() - t0, 1),
             "fit_s_median": float(fits.runtime_s.median()), "best_epoch_median": float(fits.best_epoch.median()),
             "config": cfg.as_dict(), "exaa": a.exaa, "feature_commit": fb._git_commit()}
