@@ -43,7 +43,7 @@ Doku (`docs/notion/`, Index `docs/notion/README.md`):
   Grundlage für die Seminararbeit. Zahlen in der Doku nur aus Skripten im Repo (reproduzierbar).
 - Abbildungen: PNG/SVG unter `reports/` ablegen und in der Doku per Pfad verlinken (kein Upload); Kennzahlen als JSON daneben.
 - Seit 02.12.: D-3 und D-2 werden hier in Claude Code komplett gebaut (Merkmale, LEAR/SQRA, NN, Live-Ablauf),
-  Schritt für Schritt. Arbeitsbranch `data_processing`.
+  Schritt für Schritt. Arbeitsbranch D-1: `claude/d-1` (live läuft nur `main`).
 - Erst den Plan erklären, dann nach Tejas OK ausführen. Teja schreibt keinen Code selbst, prüft aber und muss alles
   erklären können: Entscheidungen kurz begründen.
 - Ungeprüftes als ungeprüft kennzeichnen. Keine Zahlen erfinden, Ergebnisse nur aus tatsächlich ausgeführten Läufen berichten.
@@ -351,7 +351,7 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
   0,48/0,94, Breite 95 % 141–143. Nachbarn: 07 -> 08 Punkt +1,6 % (GW p = 0,86), Quantil −1,4 % (p = 0,65);
   08 -> 09 Winter (n = 37) Punkt −0,2 %, Quantil −0,7 % (p = 1,0). Nulltest erfüllt: 08 und 09 an Sommertagen bitgleich.
   Konfiguration von D-2 übernommen, die auf denselben Herbsttagen ausgewählt wurde -> In-Sample-Charakter, Live-Test zählt.
-- Live D-1 (07.12., Branch `claude/d-1`, noch nicht auf `main`): `scripts/data/fetch_icon_d2_dwd.py` holt ICON-D2 03/06 UTC
+- Live D-1 (07.12. gebaut, seit 08./09.12. auf `main` und live): `scripts/data/fetch_icon_d2_dwd.py` holt ICON-D2 03/06 UTC
   von DWD Open Data (v1-Pfad, ca. 50 s je Lauf) im LSDF-Format (`extract_lsdf_icon_d2.write_run`, Manifest `folder=dwd-opendata`);
   `live_cutoff --cutoff D-1_07|08|09`: Abruf SDAC, Gas, DWD (Lauf R und R-1), Wochenlast (08/09); Trainings- und Live-Tabelle,
   Zielzeile aus der Live-Tabelle (LEAR `X_live`, NN `f_live`), Rückfall Live-Lauf 06 -> 03 UTC mit Flag, Frist 07/08/09 Uhr,
@@ -365,7 +365,9 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 - Rückfälle D-1 (Teja 09.12., `umsetzung_d1.md` 7.2, `tests/test_live_fallbacks.py`): R0 = fehlt die eigene neue
   Information, reicht die Wiederholung die Payloads des nächsten Vorgängers ein (D-2 → 07 → … → 12), der Hauptlauf
   wartet; R2 = MaxBex (11/12) und Day-Ahead-Last (12) vom Vortag; Wetter 06 → 03 → 00 UTC; Nachtmodell statt Neufit,
-  wenn die Zeit bis zur Wiederholung bzw. Frist nicht reicht. Phase 3: Wochenlast fehlt → Cut-off ohne Wochenlast (R1).
+  wenn die Zeit bis zur Wiederholung bzw. Frist nicht reicht. Phase 3: Wochenlast fehlt → Cut-off ohne Wochenlast (R1), offen.
+- Live-Bilanz bis 22.12. (`umsetzung_d1.md` 7.9): D-1_10 mit eigenem Modell 13/13 Liefertage ohne Rückfall; D-1_12 um 11:20
+  an 11/11 Tagen vom Hauptlauf mit EXAA eingereicht (11:27–11:29). Übergabe-Notizen (VM-Worktree, Stash, Mac): `umsetzung_d1.md` 9.
 
 ## Auswertung
 
