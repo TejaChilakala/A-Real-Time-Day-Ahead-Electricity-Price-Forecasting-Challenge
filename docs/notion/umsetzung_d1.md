@@ -684,6 +684,31 @@ R0 = (Q + L)/2 25,22 / 25,67; S1 EXAA + Tagesmittel-Spread von D−1 28,21 / 36,
 S3 0,5 R0 + 0,5 S1 25,96 / 28,20 → keine zulässig, **B6 bleibt unverändert**. Folgerung: mit den vorhandenen Mitgliedern
 ist die Kombination ausgereizt; Verbesserungen müssen aus besseren Mitgliedern kommen (5.15).
 
+### 5.15 NN-Runde 4 (22.12., vorab registriert `e4708ef2`, Cloud, 01.09.–14.12.)
+
+Skript `scripts/analysis/nn_d1_12_round4.py` -> `reports/nn_tuning/D-1_12_round4.json`. Neue Optionen (Standard aus,
+live unverändert): `Config(exaa_ctx=True)` = EXAA-Preis des Liefertags an MTU −2..+2 und EXAA-Tagesmax./-min.;
+`Config(window=N)` = Trainingsfenster N Liefertage (Backtest). Regel wie 5.10–5.12 (Herbst >= +2 %, Dezember >= −2 %,
+Quantil zusätzlich Überdeckung 95 % >= 0,90).
+
+| Variante | Referenz | Herbst (n = 91) | Δ | Dezember (n = 14) | Δ | GW Holm Herbst |
+|---|---|---|---|---|---|---|
+| N1 P6 + EXAA-Kontext | P6 18,29 | 18,33 | −0,2 % | 32,98 | +4,1 % | 1,0 |
+| N2 P6, Fenster 182 | P6 18,29 | 18,56 | −1,5 % | 35,01 | −1,8 % | 1,0 |
+| Q6 V4 + EXAA-Kontext (Pinball) | Q0 4,279 | 4,430 | −3,5 % | 8,188 | +13,5 % | 0,60 |
+| Q7 V4, Fenster 182 (Pinball) | Q0 4,279 | 4,608 | −7,7 % | 9,708 | −2,6 % | 0,0003 |
+| **N5 (P6 + Quantil-Median)/2** | P6 18,29 | **17,75** | **+2,9 %** | **33,53** | **+2,5 %** | 0,26 |
+| B6 mit Q6-Median | B6 16,78 | 17,02 | −1,4 % | 33,06 | +0,9 % | 1,0 |
+| B6 mit Q7-Median | B6 16,78 | 17,07 | −1,7 % | 33,50 | −0,4 % | 1,0 |
+
+- Zulässig ist nur **N5** (dryButter-Punkt = Mittel aus P6 und Quantil-NN-Median V4), nicht signifikant (GW p = 0,26).
+  Vor der Registrierung war N5 nachträglich gesehen worden (gleiche Zahlen), deshalb nur schwacher Beleg.
+- Der EXAA-Kontext hilft im Dezember (Punkt +4,1 %, Quantil +13,5 %), schadet im Herbst; Q6 verbreitert die
+  Intervalle stark (Dezember 95-%-Breite 175,5 vs. 120,6). Kürzeres Fenster überall schlechter (Q7 signifikant):
+  die lange Historie hilft trotz Niveauverschiebung.
+- Die Ensemble-Mitglieder bleiben (P6 als Punkt-NN, V4 als Quantil-NN, B6 unverändert). Live-Umstellung von dryButter
+  auf N5 nur nach OK von Teja.
+
 ## 6. Entscheidungen
 
 | Nr. | Inhalt | Datum / wer | Begründung | Status |

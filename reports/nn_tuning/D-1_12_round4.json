@@ -1,0 +1,333 @@
+{
+ "rules": "D-1_12 NN round 4, 22.12.2026 (list and rule fixed before any round-4 result).\n\nLive since 18.12.: point NN P6 (dryButter point), quantile NN V4 = Q0 (dryButter quantiles, B6 member).\nLive 18.-21.12. (n = 4): P6 10.75 vs EXAA-naive 10.68; quantile median with weekend level errors (+8.6, +11.9, -11.0).\n\nNN variants (Cloud, 5 seeds, days 01.09.-14.12.2026):\n    N1  P6 + exaa_ctx      EXAA price of D at MTU -2..+2 and EXAA daily max/min as extra inputs\n    N2  P6 + window=182    training window 182 instead of 364 delivery days\n    Q6  Q0 + exaa_ctx\n    Q7  Q0 + window=182\nBlends (no training):\n    N5  dryButter point = (P6 + Q0 median)/2, vs P6\n        (post hoc before this list: autumn +3.0 %, December +2.5 %; now tested under the rule)\n    B6q6 / B6q7  B6 with Q6 / Q7 median instead of Q0 median, vs B6 (only informative if Q6/Q7 is eligible)\nRule (as rounds 1-3): eligible if autumn gain >= +2 % and December gain >= -2 % vs the reference\n(P6 for N1/N2/N5, Q0 for Q6/Q7 with autumn 95 % coverage >= 0.90, B6 for B6q*); larger autumn gain wins.\nPoint: RMSE per day; quantile: pinball per day; GW two-sided, Holm per comparison family and day set;\ndays with stale EXAA (auction age >= 2) reported separately. In-sample character (seen days); the live test decides.\nNo live change without Teja's OK.\n\nOutput: reports/nn_tuning/D-1_12_round4.json",
+ "sets": {
+  "autumn": [
+   "2026-09-01",
+   "2026-11-30"
+  ],
+  "december": [
+   "2026-12-01",
+   "2026-12-14"
+  ]
+ },
+ "point": {
+  "autumn": {
+   "P6": {
+    "n_days": 91,
+    "loss_mean": 18.289,
+    "gain": 0.0
+   },
+   "N1": {
+    "n_days": 91,
+    "loss_mean": 18.329,
+    "gain": -0.0022,
+    "gw_two_sided_p": 0.6324,
+    "gw_holm_p": 1.0
+   },
+   "N2": {
+    "n_days": 91,
+    "loss_mean": 18.564,
+    "gain": -0.015,
+    "gw_two_sided_p": 0.9847,
+    "gw_holm_p": 1.0
+   },
+   "stale_vs_fresh": {
+    "stale": {
+     "n_days": 27,
+     "P6": 27.24,
+     "N1": 27.336,
+     "N2": 27.793
+    },
+    "fresh": {
+     "n_days": 64,
+     "P6": 14.512,
+     "N1": 14.53,
+     "N2": 14.67
+    }
+   }
+  },
+  "december": {
+   "P6": {
+    "n_days": 14,
+    "loss_mean": 34.387,
+    "gain": 0.0
+   },
+   "N1": {
+    "n_days": 14,
+    "loss_mean": 32.976,
+    "gain": 0.041,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "N2": {
+    "n_days": 14,
+    "loss_mean": 35.01,
+    "gain": -0.0181,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "stale_vs_fresh": {
+    "stale": {
+     "n_days": 5,
+     "P6": 34.236,
+     "N1": 33.674,
+     "N2": 35.69
+    },
+    "fresh": {
+     "n_days": 9,
+     "P6": 34.47,
+     "N1": 32.588,
+     "N2": 34.632
+    }
+   }
+  },
+  "eligible": {},
+  "choice": "P6"
+ },
+ "quantile": {
+  "autumn": {
+   "Q0": {
+    "n_days": 91,
+    "loss_mean": 4.279,
+    "gain": 0.0,
+    "coverage_50": 0.481,
+    "coverage_95": 0.942,
+    "width_50": 20.89,
+    "width_95": 77.58
+   },
+   "Q6": {
+    "n_days": 91,
+    "loss_mean": 4.43,
+    "gain": -0.0353,
+    "coverage_50": 0.474,
+    "coverage_95": 0.945,
+    "width_50": 22.43,
+    "width_95": 84.94,
+    "gw_two_sided_p": 0.5981,
+    "gw_holm_p": 0.5981
+   },
+   "Q7": {
+    "n_days": 91,
+    "loss_mean": 4.608,
+    "gain": -0.0768,
+    "coverage_50": 0.456,
+    "coverage_95": 0.943,
+    "width_50": 22.21,
+    "width_95": 79.01,
+    "gw_two_sided_p": 0.0002,
+    "gw_holm_p": 0.0003
+   },
+   "stale_vs_fresh": {
+    "stale": {
+     "n_days": 27,
+     "Q0": 6.164,
+     "Q6": 6.214,
+     "Q7": 6.584
+    },
+    "fresh": {
+     "n_days": 64,
+     "Q0": 3.484,
+     "Q6": 3.678,
+     "Q7": 3.775
+    }
+   }
+  },
+  "december": {
+   "Q0": {
+    "n_days": 14,
+    "loss_mean": 9.461,
+    "gain": 0.0,
+    "coverage_50": 0.442,
+    "coverage_95": 0.937,
+    "width_50": 30.8,
+    "width_95": 120.6
+   },
+   "Q6": {
+    "n_days": 14,
+    "loss_mean": 8.188,
+    "gain": 0.1346,
+    "coverage_50": 0.441,
+    "coverage_95": 0.918,
+    "width_50": 42.26,
+    "width_95": 175.53,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "Q7": {
+    "n_days": 14,
+    "loss_mean": 9.708,
+    "gain": -0.0261,
+    "coverage_50": 0.496,
+    "coverage_95": 0.885,
+    "width_50": 36.15,
+    "width_95": 124.85,
+    "gw_two_sided_p": 0.5649,
+    "gw_holm_p": 1.0
+   },
+   "stale_vs_fresh": {
+    "stale": {
+     "n_days": 5,
+     "Q0": 6.697,
+     "Q6": 8.6,
+     "Q7": 8.491
+    },
+    "fresh": {
+     "n_days": 9,
+     "Q0": 10.997,
+     "Q6": 7.959,
+     "Q7": 10.384
+    }
+   }
+  },
+  "eligible": {},
+  "choice": "Q0"
+ },
+ "dryButter_point_blend": {
+  "autumn": {
+   "P6": {
+    "n_days": 91,
+    "rmse_mean": 18.289,
+    "gain": 0.0
+   },
+   "N5": {
+    "n_days": 91,
+    "rmse_mean": 17.753,
+    "gain": 0.0293,
+    "gw_two_sided_p": 0.2578,
+    "gw_holm_p": 0.2578
+   },
+   "stale_vs_fresh": {
+    "n_stale": 27,
+    "stale": {
+     "P6": 27.24,
+     "N5": 26.15,
+     "B6": 25.22,
+     "B6q6": 25.23,
+     "B6q7": 25.61
+    },
+    "fresh": {
+     "P6": 14.51,
+     "N5": 14.21,
+     "B6": 13.23,
+     "B6q6": 13.55,
+     "B6q7": 13.47
+    }
+   }
+  },
+  "december": {
+   "P6": {
+    "n_days": 14,
+    "rmse_mean": 34.387,
+    "gain": 0.0
+   },
+   "N5": {
+    "n_days": 14,
+    "rmse_mean": 33.529,
+    "gain": 0.025,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "stale_vs_fresh": {
+    "n_stale": 5,
+    "stale": {
+     "P6": 34.24,
+     "N5": 25.75,
+     "B6": 25.67,
+     "B6q6": 34.76,
+     "B6q7": 28.25
+    },
+    "fresh": {
+     "P6": 34.47,
+     "N5": 37.85,
+     "B6": 37.64,
+     "B6q6": 32.11,
+     "B6q7": 36.42
+    }
+   }
+  },
+  "eligible": {
+   "N5": 0.0293
+  },
+  "choice": "N5"
+ },
+ "ensemble_blend": {
+  "autumn": {
+   "B6": {
+    "n_days": 91,
+    "rmse_mean": 16.783,
+    "gain": 0.0
+   },
+   "B6q6": {
+    "n_days": 91,
+    "rmse_mean": 17.016,
+    "gain": -0.0138,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "B6q7": {
+    "n_days": 91,
+    "rmse_mean": 17.071,
+    "gain": -0.0171,
+    "gw_two_sided_p": 0.7714,
+    "gw_holm_p": 1.0
+   },
+   "stale_vs_fresh": {
+    "n_stale": 27,
+    "stale": {
+     "P6": 27.24,
+     "N5": 26.15,
+     "B6": 25.22,
+     "B6q6": 25.23,
+     "B6q7": 25.61
+    },
+    "fresh": {
+     "P6": 14.51,
+     "N5": 14.21,
+     "B6": 13.23,
+     "B6q6": 13.55,
+     "B6q7": 13.47
+    }
+   }
+  },
+  "december": {
+   "B6": {
+    "n_days": 14,
+    "rmse_mean": 33.365,
+    "gain": 0.0
+   },
+   "B6q6": {
+    "n_days": 14,
+    "rmse_mean": 33.06,
+    "gain": 0.0092,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "B6q7": {
+    "n_days": 14,
+    "rmse_mean": 33.503,
+    "gain": -0.0041,
+    "gw_two_sided_p": 0.826,
+    "gw_holm_p": 1.0
+   },
+   "stale_vs_fresh": {
+    "n_stale": 5,
+    "stale": {
+     "P6": 34.24,
+     "N5": 25.75,
+     "B6": 25.67,
+     "B6q6": 34.76,
+     "B6q7": 28.25
+    },
+    "fresh": {
+     "P6": 34.47,
+     "N5": 37.85,
+     "B6": 37.64,
+     "B6q6": 32.11,
+     "B6q7": 36.42
+    }
+   }
+  },
+  "eligible": {},
+  "choice": "B6"
+ }
+}
