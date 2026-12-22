@@ -379,6 +379,19 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 - Giacomini-White-Test auf Tagesverlusten, Holm-Korrektur für die vorab festgelegten Vergleiche.
 - Vorhandene Werkzeuge: `evaluation/` (MAE, Kupiec, GW-Test, Pinball), `run_full_evaluation.py`.
 
+## Monitor und Benachrichtigung (Branch `claude/notifyapp`, Details `docs/notion/umsetzung_d1.md` 7.5, offene Punkte 9.13)
+
+- Web-App (GitHub Pages, `webapp/index.html`, Daten `webapp/build_data.py` -> `data.js`, nur Standardbibliothek):
+  baut bei jedem VM-Push auf `main` (`.github/workflows/pages.yml`, Build und Deploy getrennt); App lädt neuen Stand
+  selbst (`version.json`), Kopfzeile zeigt Alter und „veraltet“. Tabs: Übersicht, Läufe, Logs, Prognosen (Zeitraum,
+  Cut-offs, Modelle, Benchmarks, Zoom, Kennzahlen), Auswertung (Informationsgewinn, Hypothese A/B).
+- Ampel einheitlich für Mail, Push und App (`pipeline/operational/run_status.py`): grün = normal (Training Prio 2,
+  Abgabe 3), gelb = Warnung, Auftrag erfüllt (Prio 4), rot = fehlgeschlagen oder Frist verpasst (Prio 5).
+  Teja 11.12.: Neufit ohne Nachtmodell gelb, sonst Neufit grün; R0 bei D-1_10 Phase 1 grün; letzte Wiederholung mit
+  nur 2/6 rot; kein Fristwächter. R0-Läufe pushen nicht (Teja 11.12.). Nie `notify.py` ohne `--dry-run` testen.
+- Live-Auswertung `scripts/analysis/live_eval.py` -> `reports/live_eval/summary.json`, dieselbe Rechnung in der App;
+  bis Ende Live-Test nur beschreibend (Stand 22.12.: n = 16 Liefertage).
+
 ## Energy Arena
 
 - API `https://api.energy-arena.org`, Header `X-API-Key`. Challenges: ID 2 Punkt (bewertet mit RMSE), ID 8 Quantile.

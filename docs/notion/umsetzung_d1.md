@@ -818,8 +818,20 @@ wird in der Arbeit so berichtet. Das heutige D-1_10 (09 + Last) bleibt nur als b
   - GW ohne scipy: `GW_loss` (multivariate, τ = 1) auf einer Verlustreihe hat zwei Regressoren, die χ²(2)-Überlebens-
     funktion ist exp(−x/2); Gleichheit mit `evaluation_core.GW_loss` an 6 Zufallsreihen geprüft (Abweichung < 1e-9).
     GW braucht ≥ 4 Tage; bei n < 20 markiert die App „beschreibend“ (Anzeigemarke, keine Testregel).
-  - Stand 11.12. abends (Liefertage mit Ist 07.–11.12., davon 2 mit allen acht Cut-offs, A/B n = 1): alles nur
-    beschreibend; Zahlen nicht in die Arbeit übernehmen, bevor der Live-Test abgeschlossen ist.
+  - Stand 22.12. (`reports/live_eval/summary.json`, Liefertage mit Ist 07.–22.12., n = 16; alle acht Cut-offs an 13
+    Tagen; A ab 11.12.: n = 11–12, B: n = 12), alles beschreibend (n < 20), Zahlen nicht in die Arbeit übernehmen,
+    bevor der Live-Test abgeschlossen ist:
+
+    | Punkt-NN, wie eingereicht | n | RMSE/Tag vorher → nachher | Gewinn | Tage besser | GW p | Holm p |
+    | --- | --- | --- | --- | --- | --- | --- |
+    | 09 → 10 MaxBex | 11 | 36,16 → 33,13 | +8,4 % | 55 % | 1,000 | 1,000 |
+    | 10 → 11 Day-Ahead-Last | 12 | 32,03 → 33,92 | −5,9 % | 42 % | 0,543 | 1,000 |
+    | 11 → 12 EXAA | 12 | 33,92 → 19,58 | +42,3 % | 83 % | 0,484 | 1,000 |
+
+    B (n = 12): Ø d Punkt −3,78 €/MWh, Quantil −0,18 (beide gegen die Richtung von B), GW einseitig p = 1,0.
+    Kontrolle EXAA-Schritt Punkt-NN: `GW_loss` mit numpy gleich der stdlib-Fassung (0,2422 / 1,0, einseitig je Richtung),
+    gepaarter t-Test auf Tages-MSE p = 0,257 — trotz 42 % Gewinn und 10 von 12 besseren Tagen nicht signifikant
+    (Offener Punkt 9).
 - **Gesundheitscheck ohne Fehlalarm durch Lastrevisionen** (11.12.2026, Teja OK). `test_late_feature_columns_nested`
   verglich die gespeicherten Live-Tabellen von D-1_09 bis D-1_12 auf allen gemeinsamen Tagen ab 01.11. Die Tabellen
   entstehen aber zu verschiedenen Zeiten (D-1_11 10:30, D-1_12 11:00/11:30), und ENTSO-E revidiert die neueste
@@ -1008,16 +1020,28 @@ ca. 05:30 noch auf dem alten Zeitplan):
 7. **LEAR-Teil der Windvarianten** (D-1_08 a/p) ist nicht gelaufen; nach dem NN-Ergebnis entbehrlich, aber in der
    Präregistrierung vorgesehen — Entscheidung dokumentieren.
 8. **E5:** EPS-Historie extrahieren, dann Ablation. **E6:** Wochenlast-Logger auswerten (`log_week_load.py --report`).
-9. **GW-Implementierung prüfen** (viele p = 1,0, Abweichung zum t-Test).
+9. **GW-Implementierung prüfen** (viele p = 1,0, Abweichung zum t-Test). Live bestätigt (22.12., n = 12): EXAA-Schritt
+   Punkt-NN +42,3 %, 10 von 12 Tagen besser, GW zweiseitig p = 0,484, t-Test p = 0,257. Die stdlib-GW in
+   `live_eval.py` ist identisch mit `evaluation_core.GW_loss`; offen ist also die Testwahl (Instrument d_{t−1} kostet
+   bei n = 12 Macht), nicht die Rechnung. Vor der Endauswertung mit Teja klären (Designentscheidung).
 10. **Arena-Tracks** (geklärt 15.12., Abgleich über die Arena-API, Skript noch nicht im Repo): je Track zählt die letzte
     gültige Abgabe vor 12:00 − Offset (Offsets 0/60/…/300 min = Tracks 12 bis 07 Uhr); D-3/D-2 haben keine eigenen Tracks
     und erscheinen in allen Tracks, solange nichts Späteres kommt. Liefertage 07.–12.12.: 216 von 216 Track-Werten
     (3 Accounts × 2 Challenges × 6 Tracks × 6 Tage) gleich den lokalen Payloads (max. Abweichung 0,0). Arena-Wertung =
     Mittel der Tages-RMSE.
 11. **Live-Auswertung** 10.12.–10.01. über alle Cut-offs (welcher Account wann mit welchem Rückfall; Marker und
-    `fallback_*.json` enthalten die Herkunft).
+    `fallback_*.json` enthalten die Herkunft). Teilweise gebaut (11.12.): `scripts/analysis/live_eval.py` (Benchmarks,
+    A, B, Informationsgewinn; 7.5). Offen: Rückfälle außer R0 (R2, älterer Wetterlauf, Nachtmodell) stehen nur in den
+    `run_log.json`, nicht in den Payloads, und sind in der Sensitivität „ohne R0-Tage“ noch nicht ausgeschlossen;
+    Quantil-Benchmark nicht festgelegt; Endauswertung mit numpy/scipy-Fassung gegenprüfen.
 12. Cache-Test `test_train_and_live_tables_differ_only_in_weather` auf der VM ausführen; SQRA-Neuberechnung D-1_07
     dokumentieren; Merkmals-Commit von LEAR D-1_11 Fenster 364 (397 Zeilen) prüfen.
+13. **Monitor-App / Benachrichtigung** (Branch `claude/notifyapp`, Stand 22.12.): `cc86d1e` (Live-Auswertung, Tab
+    „Auswertung“, Benchmarks) und dieser Doku-Stand liegen auf `claude/notifyapp`, auf `main` erst nach Tejas OK.
+    Ungeprüft: Zoom-Regler per Touch am Handy; Pages-Deploy-Fehlerquote seit der Aufteilung in Build/Deploy (vorher 7 von
+    47 Läufen) nicht ausgezählt; `data.js` wächst mit allen Payloads (22.12.: 1,99 MB, 19 Liefertage), bis 10.01. ca.
+    4 MB — bei Ladeproblemen am Handy Prognosen auf die letzten Wochen begrenzen. Fristwächter (eigener Push kurz vor
+    der Frist) von Teja am 11.12. abgelehnt; hängende oder nie gestartete Läufe zeigt nur die App rot.
 
 ## 10. Abweichungen zu anderen Dokumenten (zu bereinigen)
 
