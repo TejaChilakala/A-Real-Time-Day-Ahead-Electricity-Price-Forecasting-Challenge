@@ -361,7 +361,9 @@ Analyse: `scripts/analysis/explore_ifs_d3_d2.py` -> `reports/ifs_d3_d2/`. Achtun
 - Optimierung D-1_12 (Branch `claude/optimization`, 15.–17.12., `docs/notion/umsetzung_d1.md` 5.9–5.13): Quantil-NN V4
   (`level="exaa_fresh"`, EXAA-Alter, Vortags-Spread), Punkt-NN P6 (V4 + `level="exaa_smooth"`, ohne Bias-Shift),
   Ensemble-Punkt B6 = (Quantil-Median + LEAR Ø3 + EXAA)/3, bei EXAA-Alter ≥ 2 ohne EXAA. Backtest Herbst RMSE/Tag:
-  B6 16,78 vs. heutige Struktur 17,70; Probelauf bitgleich mit Backtest. Live erst nach Merge auf `main` (Teja OK).
+  B6 16,78 vs. heutige Struktur 17,70; Probelauf bitgleich mit Backtest. Live seit Liefertag 18.12. (`main` 432bbd4).
+  Runde 4 (22.12., 5.15): EXAA-Kontext und 182-Tage-Fenster nicht zulässig; nur N5 = dryButter-Punkt (P6 + Quantil-Median)/2
+  zulässig (Herbst +2,9 %, GW p = 0,26), Teja 22.12.: dokumentiert, noch nicht umgesetzt.
 - Rückfälle D-1 (Teja 09.12., `umsetzung_d1.md` 7.2, `tests/test_live_fallbacks.py`): R0 = fehlt die eigene neue
   Information, reicht die Wiederholung die Payloads des nächsten Vorgängers ein (D-2 → 07 → … → 12), der Hauptlauf
   wartet; R2 = MaxBex (11/12) und Day-Ahead-Last (12) vom Vortag; Wetter 06 → 03 → 00 UTC; Nachtmodell statt Neufit,

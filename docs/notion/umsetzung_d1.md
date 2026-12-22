@@ -706,8 +706,14 @@ Quantil zusätzlich Überdeckung 95 % >= 0,90).
 - Der EXAA-Kontext hilft im Dezember (Punkt +4,1 %, Quantil +13,5 %), schadet im Herbst; Q6 verbreitert die
   Intervalle stark (Dezember 95-%-Breite 175,5 vs. 120,6). Kürzeres Fenster überall schlechter (Q7 signifikant):
   die lange Historie hilft trotz Niveauverschiebung.
-- Die Ensemble-Mitglieder bleiben (P6 als Punkt-NN, V4 als Quantil-NN, B6 unverändert). Live-Umstellung von dryButter
-  auf N5 nur nach OK von Teja.
+- Die Ensemble-Mitglieder bleiben (P6 als Punkt-NN, V4 als Quantil-NN, B6 unverändert).
+- **Entscheidung Teja 22.12.:** N5 wird dokumentiert, aber **noch nicht umgesetzt**; dryButter reicht weiter P6 ein.
+  Umsetzung wäre klein (Punkt-Payload des NN-Accounts = Mittel aus P6 und Quantil-Median, Rückfall P6 allein, wenn
+  das Quantil-NN fehlt), kein neues Training.
+- Nächste Ansätze (nicht registriert): NN mit Tagesvektor-Ausgabe (96 Viertelstunden gemeinsam, Marcjasz, Lago &
+  Weron), Merkmal „Wetteränderung seit der EXAA-Auktion“ für Tage mit veraltetem EXAA, Residual-LEAR auf SDAC − EXAA
+  (Code `cutoff_backtest --residual-exaa` fertig, Vorab-Skript `scripts/analysis/lear_residual_d1_12.py`, Volllauf
+  am 21.12. wegen Laufzeit abgebrochen, ca. 3 h Cloud).
 
 ## 6. Entscheidungen
 
@@ -728,6 +734,8 @@ Quantil zusätzlich Überdeckung 95 % >= 0,90).
 | – | Tausch 10 ↔ 11 (10 = MaxBex, 11 = Day-Ahead-Last) | 09.12., Teja | MaxBex 09:50–09:52 verfügbar, Last erst bis 10:00 fällig | Phase 2 |
 | – | Wochenlast fehlt bei 09–12: Cut-off ohne Wochenlast rechnen (R1) statt Rückfall auf 07 | 09.12., Teja | 07 hätte auch das neuere Wetter und die späten Informationen nicht | Phase 3 |
 | – | D-1_10/11/12: je Schritt genau eine neue Information, 06-UTC-Lauf (D-1_10 im Sommer 03 UTC), kein 09-UTC-Lauf bei 12:00 | 08.12., Teja (Docstring `icon_d1.py`) | Ablation für Hypothese A, sauberer EXAA-Schritt für B | umgesetzt |
+| – | D-1_12: Quantil-NN V4, Punkt-NN P6, Ensemble-Punkt B6 live (5.9–5.13) | 16./17.12., Teja | vorab registrierte Runden, Herbst B6 16,78 vs. 17,70 | umgesetzt, live ab Liefertag 18.12. |
+| – | D-1_12: dryButter-Punkt N5 = (P6 + Quantil-Median)/2 (5.15) | 22.12., Teja | einzige zulässige Variante der Runde 4 (Herbst +2,9 %, Dezember +2,5 %, GW p = 0,26) | dokumentiert, **nicht umgesetzt** |
 | – | MaxBex erst ab 11:00 (statt ab 10:00 wie am 02.12. entschieden) | nicht dokumentiert (nur Code, Begründung „published ~10:45“) | widerspricht der Messung 09:50–09:52 | aufgelöst 09.12.: Tausch 10 ↔ 11 (Phase 2) |
 
 ## 7. Live-Betrieb (KIT-VM, Stand 09.12.2026)
@@ -1055,6 +1063,9 @@ ca. 05:30 noch auf dem alten Zeitplan):
     `fallback_*.json` enthalten die Herkunft).
 12. Cache-Test `test_train_and_live_tables_differ_only_in_weather` auf der VM ausführen; SQRA-Neuberechnung D-1_07
     dokumentieren; Merkmals-Commit von LEAR D-1_11 Fenster 364 (397 Zeilen) prüfen.
+13. **D-1_12 N5** (5.15): live umsetzen ja/nein (Teja 22.12.: noch nicht).
+14. **EXAA-Feiertagskalender** 24.12.–02.01. prüfen: `auction_age` nimmt ungeprüft an, dass an österreichischen
+    Feiertagen keine Auktion stattfindet und 24./31.12. Werktage sind; steuert B6 (EXAA ja/nein) und NN-Eingänge.
 
 ## 10. Abweichungen zu anderen Dokumenten (zu bereinigen)
 
