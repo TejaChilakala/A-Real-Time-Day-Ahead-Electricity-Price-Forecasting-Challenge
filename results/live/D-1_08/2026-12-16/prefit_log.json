@@ -1,0 +1,83 @@
+{
+ "steps": [
+  {
+   "step": "start",
+   "t_s": 0.0,
+   "cutoff": "D-1_08",
+   "run_date": "2026-12-15",
+   "target": "2026-12-16",
+   "jobs": 2
+  },
+  {
+   "step": "fetch prices",
+   "t_s": 29.9,
+   "returncode": 0
+  },
+  {
+   "step": "fetch ICON-D2 (DWD)",
+   "t_s": 35.3,
+   "returncode": 1,
+   "fetched_at": "2026-12-15T03:20:14+01:00"
+  },
+  {
+   "step": "fetch week load",
+   "t_s": 68.7,
+   "returncode": 0
+  },
+  {
+   "step": "fetch gas",
+   "t_s": 77.6,
+   "rc_final": 0,
+   "rc_preliminary": 0
+  },
+  {
+   "step": "features",
+   "t_s": 105.1,
+   "n_days": 414
+  },
+  {
+   "step": "history",
+   "t_s": 105.5,
+   "calib_days": 60,
+   "missing": 0
+  },
+  {
+   "step": "prefit LEAR",
+   "t_s": 975.9,
+   "windows": [
+    56,
+    112,
+    364
+   ],
+   "kept": [],
+   "seconds": 868.3
+  },
+  {
+   "step": "prefit NN point",
+   "t_s": 1077.8,
+   "seconds": 101.8,
+   "best_epochs": [
+    49,
+    47,
+    36,
+    28,
+    38
+   ],
+   "n_train_rows": 33888
+  },
+  {
+   "step": "prefit NN quantile",
+   "t_s": 1091.8,
+   "seconds": 14.0,
+   "best_epochs": [
+    5,
+    6,
+    4,
+    5,
+    6
+   ],
+   "n_train_rows": 33888
+  }
+ ],
+ "flags": []
+}

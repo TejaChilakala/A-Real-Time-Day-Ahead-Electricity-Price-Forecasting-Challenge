@@ -1,0 +1,51 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261215000504
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-1_10 -Prepare
+Process ID: 11900
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-15 09:05, cutoff D-1_10, submit=False, prefit=False, prepare=True, finalize=False, jobs=2, waited for the lock 0 s
+code version d55eaee0
+...............................................                                                                  [100%]
+47 passed in 42.16s
+[maxnetpos 11/12     3s] 2026-12-15, Fehler bisher: 0
+  FEHLER "None of [Index(['timestamp_utc'], dtype='str')] are in the [columns]"
+[maxnetpos 12/12     4s] 2026-12-16, Fehler bisher: 1
+maxnetpos: 10585 Zeilen, 5 Spalten, fehlend 1, unvollständig 0
+  Spalten DE: ['minALDE', 'minDE', 'maxALDE', 'maxDE']
+fertig: C:\Users\ukgmb\Documents\dayahead\data\training\jao
+[   24.4s] fetch MaxBex {'returncode': 0, 'fetched_at': '2026-12-15T09:06:16+01:00', 'delivery_day': '2026-12-16', 'comp
+lete': False}
+[week_DE_LU] lade 2026-12-01_2026-12-16
+[week_DE_LU] 870 Werte → data\training\entsoe\load_week_DE_LU.csv
+  Typen/Auflösung: A60/1440min, A61/1440min
+  fehlende Tage 7, unvollständige Tag/Typ-Kombinationen 0
+Manifest: data\training\entsoe\manifest_load.json
+[   47.8s] fetch week load {'returncode': 0}
+wrote C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\the_gas_day_index.csv: 440 gas days 2025-10-01..2026-12-14
+, missing 0
+appended 5 preliminary rows to C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\preliminary_log.csv
+[   55.8s] fetch gas {'rc_final': 0, 'rc_preliminary': 0}
+[   91.2s] features {'n_days': 415}
+[   91.6s] history {'calib_days': 60, 'missing': 0}
+[   94.1s] prefit LEAR {'windows': [], 'kept': [56, 112, 364], 'seconds': 0.2}
+[   94.3s] prefit NN point {'kept': True}
+[   94.5s] prefit NN quantile {'kept': True}
+FLAGS: none
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261215000727
+**********************

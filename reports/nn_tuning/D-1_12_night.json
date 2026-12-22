@@ -1,0 +1,436 @@
+{
+ "rules": "D-1_12 night round 15./16.12.2026: NN variants on top of V4 and submission blends (list and rule fixed\n15.12.2026 before any result; Teja: test overnight, autumn to December only to save time).\n\nBase = V4 of scripts/analysis/nn_d1_12_exaa_age.py (level=\"exaa_fresh\", exaa_age, exaa_spread), rerun here on the\nsame days so that every comparison uses identical days and code.\n\nPoint NN (base P0 = V4 point):\n    P1  without bias_shift                              (bias shift +1.40 on average, November bias -3.57)\n    P2  without bias_shift and without dropout          (= the quantile-NN training setup, whose median beat the point NN)\n    P3  level=\"exaa_mtu\": residual target y - EXAA price of the same MTU\n    P4  level=\"exaa_smooth\": as P3 with a centred 3-MTU mean of the EXAA price\n    P5  half_life=90 (exponential sample weights, recent days count more)\nQuantile NN (base Q0 = V4 quantile):\n    Q1  level=\"exaa_mtu\"     Q2  level=\"exaa_smooth\"     Q3  half_life=90\n\nSubmission blends (no training; point forecast = mean of the members; LEAR = mean of the 3 LEAR windows,\nresults/cutoff_backtest/D-1_12 plus the December run in .../dec; EXAA = EXAA-naive):\n    B0  point NN V4 (P0)                       B1  quantile-NN median V4 (Q0)\n    B2  (P0 + LEAR)/2   (structure of the live ensemble, with LEAR instead of the SQRA median)\n    B3  (Q0 median + LEAR)/2                   B4  (Q0 median + LEAR + EXAA)/3\n    B5  (P0 + LEAR + EXAA)/3                   B6  as B4, but (Q0 median + LEAR)/2 on stale-EXAA days (age >= 2)\n    B7  (LEAR + EXAA)/2\n\nDays: 01.09.-14.12.2026 (n = 105): autumn 01.09.-30.11. (n = 91, seen) and December 01.-14.12. (n = 14, partly seen live).\nRules (fixed before any result):\n- NN variant eligible if autumn gain >= +2 % and December gain >= -2 % vs P0/Q0; quantile also autumn coverage 95 %\n  >= 0.90; among eligible the larger autumn gain wins. Point: RMSE per day; quantile: pinball per day.\n  GW two-sided, Holm over the 5 (point) / 3 (quantile) comparisons per day set.\n- Blends: RMSE per day vs B0 (point NN) and vs B2 (live ensemble structure); same 2 % rule vs B2, reported with GW\n  (Holm over B3-B7). Blend days = days with all members (autumn n = 91; December only where LEAR exists).\n- Everything here is in-sample in character (autumn seen, configuration chosen on it); the live test decides.\n  No live change without Teja's OK.\nOutput: reports/nn_tuning/D-1_12_night.json",
+ "sets": {
+  "autumn": [
+   "2026-09-01",
+   "2026-11-30"
+  ],
+  "december": [
+   "2026-12-01",
+   "2026-12-14"
+  ]
+ },
+ "point": {
+  "autumn": {
+   "P0": {
+    "n_days": 91,
+    "loss_mean": 20.294,
+    "gain": 0.0
+   },
+   "P1": {
+    "n_days": 91,
+    "loss_mean": 19.896,
+    "gain": 0.0196,
+    "gw_two_sided_p": 0.9172,
+    "gw_holm_p": 1.0
+   },
+   "P2": {
+    "n_days": 91,
+    "loss_mean": 20.951,
+    "gain": -0.0323,
+    "gw_two_sided_p": 0.1783,
+    "gw_holm_p": 0.7134
+   },
+   "P3": {
+    "n_days": 91,
+    "loss_mean": 19.264,
+    "gain": 0.0508,
+    "gw_two_sided_p": 0.896,
+    "gw_holm_p": 1.0
+   },
+   "P4": {
+    "n_days": 91,
+    "loss_mean": 18.712,
+    "gain": 0.078,
+    "gw_two_sided_p": 0.4578,
+    "gw_holm_p": 1.0
+   },
+   "P5": {
+    "n_days": 91,
+    "loss_mean": 21.007,
+    "gain": -0.0351,
+    "gw_two_sided_p": 0.0457,
+    "gw_holm_p": 0.2287
+   },
+   "stale_vs_fresh": {
+    "stale": {
+     "n_days": 27,
+     "P0": 28.603,
+     "P1": 28.507,
+     "P2": 29.803,
+     "P3": 28.646,
+     "P4": 27.438,
+     "P5": 29.776
+    },
+    "fresh": {
+     "n_days": 64,
+     "P0": 16.789,
+     "P1": 16.263,
+     "P2": 17.216,
+     "P3": 15.306,
+     "P4": 15.031,
+     "P5": 17.308
+    }
+   }
+  },
+  "december": {
+   "P0": {
+    "n_days": 14,
+    "loss_mean": 42.706,
+    "gain": 0.0
+   },
+   "P1": {
+    "n_days": 14,
+    "loss_mean": 42.747,
+    "gain": -0.001,
+    "gw_two_sided_p": 0.3121,
+    "gw_holm_p": 1.0
+   },
+   "P2": {
+    "n_days": 14,
+    "loss_mean": 42.171,
+    "gain": 0.0125,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "P3": {
+    "n_days": 14,
+    "loss_mean": 35.433,
+    "gain": 0.1703,
+    "gw_two_sided_p": 0.5684,
+    "gw_holm_p": 1.0
+   },
+   "P4": {
+    "n_days": 14,
+    "loss_mean": 35.46,
+    "gain": 0.1697,
+    "gw_two_sided_p": 0.7377,
+    "gw_holm_p": 1.0
+   },
+   "P5": {
+    "n_days": 14,
+    "loss_mean": 42.714,
+    "gain": -0.0002,
+    "gw_two_sided_p": 0.5854,
+    "gw_holm_p": 1.0
+   },
+   "stale_vs_fresh": {
+    "stale": {
+     "n_days": 5,
+     "P0": 35.819,
+     "P1": 36.007,
+     "P2": 34.823,
+     "P3": 31.473,
+     "P4": 36.069,
+     "P5": 38.416
+    },
+    "fresh": {
+     "n_days": 9,
+     "P0": 46.531,
+     "P1": 46.491,
+     "P2": 46.253,
+     "P3": 37.633,
+     "P4": 35.121,
+     "P5": 45.101
+    }
+   }
+  },
+  "eligible": {
+   "P3": 0.0508,
+   "P4": 0.078
+  },
+  "choice": "P4"
+ },
+ "quantile": {
+  "autumn": {
+   "Q0": {
+    "n_days": 91,
+    "loss_mean": 4.279,
+    "gain": 0.0,
+    "coverage_50": 0.481,
+    "coverage_95": 0.942,
+    "width_50": 20.89,
+    "width_95": 77.58
+   },
+   "Q1": {
+    "n_days": 91,
+    "loss_mean": 4.289,
+    "gain": -0.0023,
+    "coverage_50": 0.494,
+    "coverage_95": 0.947,
+    "width_50": 19.93,
+    "width_95": 103.8,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "Q2": {
+    "n_days": 91,
+    "loss_mean": 4.177,
+    "gain": 0.024,
+    "coverage_50": 0.486,
+    "coverage_95": 0.945,
+    "width_50": 19.51,
+    "width_95": 91.23,
+    "gw_two_sided_p": 0.9411,
+    "gw_holm_p": 1.0
+   },
+   "Q3": {
+    "n_days": 91,
+    "loss_mean": 4.348,
+    "gain": -0.016,
+    "coverage_50": 0.452,
+    "coverage_95": 0.942,
+    "width_50": 20.38,
+    "width_95": 75.49,
+    "gw_two_sided_p": 0.5979,
+    "gw_holm_p": 1.0
+   },
+   "stale_vs_fresh": {
+    "stale": {
+     "n_days": 27,
+     "Q0": 6.164,
+     "Q1": 6.353,
+     "Q2": 6.289,
+     "Q3": 6.098
+    },
+    "fresh": {
+     "n_days": 64,
+     "Q0": 3.484,
+     "Q1": 3.418,
+     "Q2": 3.286,
+     "Q3": 3.609
+    }
+   }
+  },
+  "december": {
+   "Q0": {
+    "n_days": 14,
+    "loss_mean": 9.461,
+    "gain": 0.0,
+    "coverage_50": 0.442,
+    "coverage_95": 0.937,
+    "width_50": 30.8,
+    "width_95": 120.6
+   },
+   "Q1": {
+    "n_days": 14,
+    "loss_mean": 10.533,
+    "gain": -0.1133,
+    "coverage_50": 0.503,
+    "coverage_95": 0.899,
+    "width_50": 39.43,
+    "width_95": 543.56,
+    "gw_two_sided_p": 0.8018,
+    "gw_holm_p": 1.0
+   },
+   "Q2": {
+    "n_days": 14,
+    "loss_mean": 10.427,
+    "gain": -0.1021,
+    "coverage_50": 0.496,
+    "coverage_95": 0.891,
+    "width_50": 41.52,
+    "width_95": 481.65,
+    "gw_two_sided_p": 0.8305,
+    "gw_holm_p": 1.0
+   },
+   "Q3": {
+    "n_days": 14,
+    "loss_mean": 9.772,
+    "gain": -0.0329,
+    "coverage_50": 0.435,
+    "coverage_95": 0.915,
+    "width_50": 29.8,
+    "width_95": 116.76,
+    "gw_two_sided_p": 0.9958,
+    "gw_holm_p": 1.0
+   },
+   "stale_vs_fresh": {
+    "stale": {
+     "n_days": 5,
+     "Q0": 6.697,
+     "Q1": 8.369,
+     "Q2": 8.469,
+     "Q3": 7.678
+    },
+    "fresh": {
+     "n_days": 9,
+     "Q0": 10.997,
+     "Q1": 11.735,
+     "Q2": 11.515,
+     "Q3": 10.936
+    }
+   }
+  },
+  "eligible": {},
+  "choice": "Q0"
+ },
+ "blends": {
+  "autumn": {
+   "B0": {
+    "n_days": 91,
+    "rmse_mean": 20.294,
+    "gain_vs_B0": 0.0,
+    "gain_vs_B2": -0.1465
+   },
+   "B1": {
+    "n_days": 91,
+    "rmse_mean": 18.518,
+    "gain_vs_B0": 0.0875,
+    "gain_vs_B2": -0.0462
+   },
+   "B2": {
+    "n_days": 91,
+    "rmse_mean": 17.701,
+    "gain_vs_B0": 0.1278,
+    "gain_vs_B2": 0.0
+   },
+   "B3": {
+    "n_days": 91,
+    "rmse_mean": 17.089,
+    "gain_vs_B0": 0.1579,
+    "gain_vs_B2": 0.0346,
+    "gw_vs_B2_p": 0.6859,
+    "gw_vs_B2_holm_p": 1.0
+   },
+   "B4": {
+    "n_days": 91,
+    "rmse_mean": 17.021,
+    "gain_vs_B0": 0.1613,
+    "gain_vs_B2": 0.0384,
+    "gw_vs_B2_p": 1.0,
+    "gw_vs_B2_holm_p": 1.0
+   },
+   "B5": {
+    "n_days": 91,
+    "rmse_mean": 17.29,
+    "gain_vs_B0": 0.148,
+    "gain_vs_B2": 0.0232,
+    "gw_vs_B2_p": 1.0,
+    "gw_vs_B2_holm_p": 1.0
+   },
+   "B6": {
+    "n_days": 91,
+    "rmse_mean": 16.783,
+    "gain_vs_B0": 0.173,
+    "gain_vs_B2": 0.0519,
+    "gw_vs_B2_p": 0.2034,
+    "gw_vs_B2_holm_p": 1.0
+   },
+   "B7": {
+    "n_days": 91,
+    "rmse_mean": 17.257,
+    "gain_vs_B0": 0.1496,
+    "gain_vs_B2": 0.0251,
+    "gw_vs_B2_p": 1.0,
+    "gw_vs_B2_holm_p": 1.0
+   },
+   "stale_vs_fresh": {
+    "n_stale": 27,
+    "stale": {
+     "B0": 28.6,
+     "B1": 26.62,
+     "B2": 25.97,
+     "B3": 25.22,
+     "B4": 26.02,
+     "B5": 26.36,
+     "B6": 25.22,
+     "B7": 26.89
+    },
+    "fresh": {
+     "B0": 16.79,
+     "B1": 15.1,
+     "B2": 14.21,
+     "B3": 13.66,
+     "B4": 13.23,
+     "B5": 13.46,
+     "B6": 13.23,
+     "B7": 13.19
+    }
+   }
+  },
+  "december": {
+   "B0": {
+    "n_days": 14,
+    "rmse_mean": 42.706,
+    "gain_vs_B0": 0.0,
+    "gain_vs_B2": -0.1568
+   },
+   "B1": {
+    "n_days": 14,
+    "rmse_mean": 38.161,
+    "gain_vs_B0": 0.1064,
+    "gain_vs_B2": -0.0337
+   },
+   "B2": {
+    "n_days": 14,
+    "rmse_mean": 36.918,
+    "gain_vs_B0": 0.1355,
+    "gain_vs_B2": 0.0
+   },
+   "B3": {
+    "n_days": 14,
+    "rmse_mean": 35.036,
+    "gain_vs_B0": 0.1796,
+    "gain_vs_B2": 0.051,
+    "gw_vs_B2_p": 1.0,
+    "gw_vs_B2_holm_p": 1.0
+   },
+   "B4": {
+    "n_days": 14,
+    "rmse_mean": 33.547,
+    "gain_vs_B0": 0.2145,
+    "gain_vs_B2": 0.0913,
+    "gw_vs_B2_p": 0.3294,
+    "gw_vs_B2_holm_p": 1.0
+   },
+   "B5": {
+    "n_days": 14,
+    "rmse_mean": 34.605,
+    "gain_vs_B0": 0.1897,
+    "gain_vs_B2": 0.0627,
+    "gw_vs_B2_p": 0.5898,
+    "gw_vs_B2_holm_p": 1.0
+   },
+   "B6": {
+    "n_days": 14,
+    "rmse_mean": 33.365,
+    "gain_vs_B0": 0.2187,
+    "gain_vs_B2": 0.0962,
+    "gw_vs_B2_p": 0.2648,
+    "gw_vs_B2_holm_p": 1.0
+   },
+   "B7": {
+    "n_days": 14,
+    "rmse_mean": 34.271,
+    "gain_vs_B0": 0.1975,
+    "gain_vs_B2": 0.0717,
+    "gw_vs_B2_p": 0.8538,
+    "gw_vs_B2_holm_p": 1.0
+   },
+   "stale_vs_fresh": {
+    "n_stale": 5,
+    "stale": {
+     "B0": 35.82,
+     "B1": 30.19,
+     "B2": 28.73,
+     "B3": 25.67,
+     "B4": 26.18,
+     "B5": 28.26,
+     "B6": 25.67,
+     "B7": 31.42
+    },
+    "fresh": {
+     "B0": 46.53,
+     "B1": 42.59,
+     "B2": 41.46,
+     "B3": 40.24,
+     "B4": 37.64,
+     "B5": 38.13,
+     "B6": 37.64,
+     "B7": 35.85
+    }
+   }
+  }
+ }
+}

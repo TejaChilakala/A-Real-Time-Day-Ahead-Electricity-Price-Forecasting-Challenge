@@ -58,6 +58,17 @@ def without_dwind(cfg: Config, compact: pd.DataFrame, target: pd.Timestamp | Non
     return replace(cfg, dwind=False)
 
 
+def without_spread(cfg: Config, compact: pd.DataFrame, target: pd.Timestamp | None) -> Config:
+    """EXAA-spread fallback (D-1_12, 16.12.2026): if SDAC(D-1) - EXAA(D-1) of the target day cannot be computed, the
+    model runs without the two spread inputs (exaa_age and the EXAA anchor stay)."""
+    if not cfg.exaa_spread or target is None:
+        return cfg
+    t = compact[pd.DatetimeIndex(compact.index.get_level_values(0)) == target]
+    if len(t) and t[["exspread1", "exspread1_daymean"]].notna().all().all():
+        return cfg
+    return replace(cfg, exaa_spread=False)
+
+
 def forecast(cutoff: str, frame: pd.DataFrame, target: pd.Timestamp, lead: int,
              kind: str = "quantile", frame_live: pd.DataFrame | None = None) -> tuple[pd.DataFrame, dict]:
     """Forecast for `target` (tz-naive day); info dict for the run log.
@@ -71,6 +82,7 @@ def forecast(cutoff: str, frame: pd.DataFrame, target: pd.Timestamp, lead: int,
     f = compact_frame(cutoff, frame=frame)
     f_live = compact_frame(cutoff, frame=frame_live) if frame_live is not None else f
     cfg = without_dwind(cfg, f_live, target)
+    cfg = without_spread(cfg, f_live, target)
     f, cols = apply_config(f, cfg)
     f_live = apply_config(f_live, cfg)[0] if frame_live is not None else f
     if (pd.DatetimeIndex(f_live.index.get_level_values(0)) == target).sum() == 0:

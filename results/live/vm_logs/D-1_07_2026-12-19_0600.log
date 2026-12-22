@@ -1,0 +1,51 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261218210005
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-1_07 -Submit
+Process ID: 13872
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-19 06:00, cutoff D-1_07, submit=True, prefit=False, prepare=False, finalize=False, jobs=2, waited for the lock 0 s
+code version 12215381
+...............................................                                                                  [100%]
+47 passed in 40.99s
+d310c703658a98d2b41","timestamp":"2026-12-19T05:01:24.158Z","type":"error","message":"Unexpected interruption of server
+); warte 20s
+  Versuch 3/5 fehlgeschlagen (HTTP 599: {"uuAppErrorMap":{"uu-gateway-router/connectTimeout":{"id":"2ba9988a2abe12624f01
+aca5df212edb","timestamp":"2026-12-19T05:01:49.322Z","type":"error","message":"Unable to access service within time limi
+); warte 30s
+[sdac] 42892 Werte → data\training\entsoe\day_ahead_prices_DE_LU_sdac.csv; fehlende Tage 1, unvollständige Tage 0
+  WARNUNG: SDAC fehlt an ['2026-12-19'] …
+Manifest: data\training\entsoe\manifest_prices.json
+[  189.8s] fetch prices {'returncode': 0}
+20261218_03: exists leads=0 0.0 s
+20261218_06: exists leads=0 0.0 s
+20261219_03: ok leads=27 28.8 s
+20261219_06: not-yet leads=0 0.0 s files missing on server: {'u_10m': 27, 'v_10m': 27, 'aswdir_s': 105, 'aswdifd_s': 105
+, 'vmax_10m': 27, 't_2m': 27}
+[  222.1s] fetch ICON-D2 (DWD) {'returncode': 1, 'fetched_at': '2026-12-19T06:04:33+01:00'}
+wrote C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\the_gas_day_index.csv: 444 gas days 2025-10-01..2026-12-18
+, missing 0
+appended 1 preliminary rows to C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\preliminary_log.csv
+[  231.3s] fetch gas {'rc_final': 0, 'rc_preliminary': 0}
+[  259.3s] inputs ok {'weather_run': '20261219_03'}
+[  259.3s] features {'n_days': 419}
+[  259.5s] input missing {'reason': 'target 2026-12-20 has incomplete inputs: price lags'}
+[  259.5s] R0 wait {'final_attempt': False}
+FLAGS: ['target 2026-12-20 has incomplete inputs: price lags: nothing submitted, waiting for the retry']
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261218210511
+**********************

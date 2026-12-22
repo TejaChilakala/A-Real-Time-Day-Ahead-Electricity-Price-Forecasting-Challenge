@@ -1,0 +1,95 @@
+{
+ "rules": "D-1_12 night round 3, 15./16.12.2026 (list and rule fixed after round 2, before any round-3 result).\n\nRound 1: quantile variants with the residual target (Q1 exaa_mtu, Q2 exaa_smooth) had autumn pinball -0.2 / +2.4 %\nbut December 95-% widths of 544 / 482 EUR/MWh (Q0 121), i.e. the conformal calibration (CQR) blew up.\nRound 3 tests one variant against Q0 (= V4 quantile):\n    Q5  Q2 (level=\"exaa_smooth\") without conformal calibration (conformal=False)\nRule (as round 1): eligible if autumn pinball gain >= +2 %, December >= -2 % and autumn coverage 95 % >= 0.90.\nBlend check (reported only, no decision): B6 with the Q5 median instead of the Q0 median.\nIn-sample in character (autumn seen); no live change without Teja's OK.\n\nOutput: reports/nn_tuning/D-1_12_night3.json",
+ "sets": {
+  "autumn": [
+   "2026-09-01",
+   "2026-11-30"
+  ],
+  "december": [
+   "2026-12-01",
+   "2026-12-14"
+  ]
+ },
+ "quantile": {
+  "autumn": {
+   "Q0": {
+    "n_days": 91,
+    "loss_mean": 4.279,
+    "gain": 0.0,
+    "coverage_50": 0.481,
+    "coverage_95": 0.942,
+    "width_50": 20.89,
+    "width_95": 77.58
+   },
+   "Q5": {
+    "n_days": 91,
+    "loss_mean": 4.187,
+    "gain": 0.0217,
+    "coverage_50": 0.442,
+    "coverage_95": 0.924,
+    "width_50": 17.78,
+    "width_95": 85.74,
+    "gw_two_sided_p": 0.9532,
+    "gw_holm_p": 0.9532
+   },
+   "stale_vs_fresh": {
+    "stale": {
+     "n_days": 27,
+     "Q0": 6.164,
+     "Q5": 6.32
+    },
+    "fresh": {
+     "n_days": 64,
+     "Q0": 3.484,
+     "Q5": 3.287
+    }
+   }
+  },
+  "december": {
+   "Q0": {
+    "n_days": 14,
+    "loss_mean": 9.461,
+    "gain": 0.0,
+    "coverage_50": 0.442,
+    "coverage_95": 0.937,
+    "width_50": 30.8,
+    "width_95": 120.6
+   },
+   "Q5": {
+    "n_days": 14,
+    "loss_mean": 10.414,
+    "gain": -0.1008,
+    "coverage_50": 0.444,
+    "coverage_95": 0.894,
+    "width_50": 39.54,
+    "width_95": 482.27,
+    "gw_two_sided_p": 0.8222,
+    "gw_holm_p": 0.8222
+   },
+   "stale_vs_fresh": {
+    "stale": {
+     "n_days": 5,
+     "Q0": 6.697,
+     "Q5": 8.436
+    },
+    "fresh": {
+     "n_days": 9,
+     "Q0": 10.997,
+     "Q5": 11.514
+    }
+   }
+  },
+  "eligible": {},
+  "choice": "Q0"
+ },
+ "blend_check": {
+  "B6_Q0": {
+   "autumn": 16.783,
+   "december": 33.365
+  },
+  "B6_Q5": {
+   "autumn": 16.945,
+   "december": 33.477
+  }
+ }
+}

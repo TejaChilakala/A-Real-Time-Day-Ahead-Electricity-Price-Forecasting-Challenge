@@ -10,5 +10,18 @@
   "trend": true,
   "gas": "level",
   "dwind": true
- }
+ },
+ "live_config": {
+  "target": "level",
+  "holdout": "last",
+  "weight_decay": 0.001,
+  "conformal": true,
+  "trend": true,
+  "gas": "level",
+  "dwind": true,
+  "level": "exaa_fresh",
+  "exaa_age": true,
+  "exaa_spread": true
+ },
+ "live_config_source": "Teja 16.12.2026: V4 of scripts/analysis/nn_d1_12_exaa_age.py (rule 5.9 docs/notion/umsetzung_d1.md); median used in ensemble point B6"
 }

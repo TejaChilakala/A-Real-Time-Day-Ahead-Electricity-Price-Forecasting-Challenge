@@ -17,7 +17,8 @@ Steps (each timed and logged to results/live/<cutoff>/<D>/run_log.json):
  7. ensemble quantile-wise mean of SQRA and NN quantiles, sorted
  8. payload per model (sqra, nn, ensemble), challenge 2 point / challenge 8 quantiles:
             sqra: SQRA median / SQRA quantiles; nn: point MLP (conditional mean, Arena scores RMSE) /
-            quantile MLP; ensemble: mean of SQRA median and point MLP / ensemble quantiles;
+            quantile MLP; ensemble: mean of SQRA median and point MLP (D-1_12 from 16.12.2026:
+            B6, see B6_CUTOFFS) / ensemble quantiles;
             saved as payload_<model>_<kind>.json; with --submit each model goes to its own Arena
             account (decision 04.12.2026: ensemble -> ENERGY_ARENA_API_KEY_ENSEMBLE, sqra ->
             ENERGY_ARENA_API_KEY_SQRA, nn -> ENERGY_ARENA_API_KEY_NN; keys from the environment or .env).
@@ -112,6 +113,31 @@ def env_value(name: str) -> str:
                 return val.strip().strip('"').strip("'")
     return ""
 QCOLS = ["q0.025", "q0.250", "q0.500", "q0.750", "q0.975"]
+
+
+# Ensemble point forecast B6 (Teja 16.12.2026, docs/notion/umsetzung_d1.md 5.10-5.12): mean of the quantile-NN median,
+# the mean of the 3 LEAR windows and the EXAA price of the same MTU; on days with a stale EXAA auction (age >= 2) without
+# EXAA. Other cut-offs keep the mean of the SQRA median and the point NN.
+B6_CUTOFFS = {"D-1_12"}
+
+
+def ensemble_point_b6(qn_median: pd.Series, lear_mean: pd.Series, target: pd.Timestamp) -> tuple[pd.Series, dict]:
+    """B6 for the target day (index delivery_date x mtu, 1-based MTU as in the forecasts). Raises ValueError if the
+    EXAA price of an MTU is missing (the caller then keeps the old ensemble rule and flags it)."""
+    lear_mean = lear_mean.reindex(qn_median.index)
+    if lear_mean.isna().any():
+        raise ValueError("B6: LEAR mean missing for some MTUs")
+    age = int(fx.auction_age(pd.DatetimeIndex([target]))[0])
+    if age >= 2:
+        return (qn_median + lear_mean) / 2, {"exaa_age": age, "members": "quantile-NN median + LEAR mean"}
+    m = fx.exaa_canonical()
+    mtu0 = qn_median.index.get_level_values(1).to_numpy().astype(int) - 1
+    if target not in m.index or mtu0.max() >= m.shape[1]:
+        raise ValueError(f"B6: EXAA price of {target.date()} not available per MTU")
+    exaa = pd.Series(m.loc[target].to_numpy()[mtu0], index=qn_median.index)
+    if exaa.isna().any():
+        raise ValueError(f"B6: EXAA price of {target.date()} incomplete")
+    return (qn_median + lear_mean + exaa) / 3, {"exaa_age": age, "members": "quantile-NN median + LEAR mean + EXAA"}
 
 
 def ensemble(a: pd.DataFrame, b: pd.DataFrame) -> pd.DataFrame:
@@ -455,6 +481,7 @@ def nn_frame(cutoff: str, frame: pd.DataFrame, kind: str, target: pd.Timestamp |
     compact = compact_frame(cutoff, frame=frame)
     compact_live = compact_frame(cutoff, frame=frame_live) if frame_live is not None else compact
     cfg = nn_live.without_dwind(cfg, compact_live, target)  # dwind fallback (only with a target, not in the prefit)
+    cfg = nn_live.without_spread(cfg, compact_live, target)  # EXAA spread fallback (D-1_12, 16.12.2026)
     f, cols = apply_config(compact, cfg)
     f_live = apply_config(compact_live, cfg)[0] if frame_live is not None else f
     return f, cols, cfg, source, f_live
@@ -912,6 +939,7 @@ def forecast(a, run: pd.Timestamp, target: pd.Timestamp, out: Path, lead: int, l
         selected = [m for m in selected if m == "nn"]
         need_lear = False
     q = None
+    lear_mean = None  # mean of the 3 LEAR windows for the target (ensemble point B6)
     if not need_lear:
         log.step("LEAR/SQRA skipped", models=selected)
     else:
@@ -963,6 +991,7 @@ def forecast(a, run: pd.Timestamp, target: pd.Timestamp, out: Path, lead: int, l
             q.to_csv(out / "sqra_forecast.csv")
             for w, m in zip(cb.MEMBERS, members):
                 m.loc[[target]].to_csv(out / f"lear_d{w}.csv")
+            lear_mean = pd.concat([m.loc[[target], "y_pred"] for m in members], axis=1).mean(axis=1)
             log.step("SQRA", q_mean=round(float(q["q0.500"].mean()), 2),
                      width95=round(float((q["q0.975"] - q["q0.025"]).mean()), 2))
 
@@ -985,7 +1014,15 @@ def forecast(a, run: pd.Timestamp, target: pd.Timestamp, out: Path, lead: int, l
         if q is not None:
             forecasts["ensemble"] = ensemble(q, qn)
             forecasts["ensemble"].to_csv(out / "ensemble_forecast.csv")
-        if "nn" in points and q is not None:
+        b6 = None
+        if a.cutoff in B6_CUTOFFS and q is not None and lear_mean is not None:
+            try:
+                b6, b6_info = ensemble_point_b6(qn["q0.500"], lear_mean, target)
+                points["ensemble"] = b6.rename("q0.500").to_frame()
+                log.step("ensemble point B6", mean=round(float(b6.mean()), 2), **b6_info)
+            except ValueError as exc:
+                log.flags.append(f"{exc}: ensemble point = mean of SQRA median and point NN")
+        if b6 is None and "nn" in points and q is not None:
             points["ensemble"] = q[["q0.500"]].assign(q0_nn=points["nn"]["q0.500"].reindex(q.index))
             points["ensemble"]["q0.500"] = points["ensemble"][["q0.500", "q0_nn"]].mean(axis=1)
         log.step("NN", q_mean=round(float(qn["q0.500"].mean()), 2),

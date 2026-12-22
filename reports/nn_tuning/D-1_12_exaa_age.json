@@ -1,0 +1,733 @@
+{
+ "rules": "D-1_12 NN variants V0-V4: EXAA age, EXAA level anchor, previous-day spread (list and rule fixed 15.12.2026\nbefore any result; Teja: \"EXAA Alter als Merkmal umsetzen, level exaa\").\n\nMotivation (live 10.-15.12.2026, n = 6; backtest autumn n = 91): our D-1_12 models fail on days whose EXAA price is\nstale (Monday 14.12.: EXAA from the Friday auction, daily mean 256 vs SDAC 200; RMSE BigG 60.2, dryButter 78.2).\nBacktest autumn, point NN RMSE per day Monday 37.8 vs 12.9-14.7 Tue-Fri; level=\"exaa\" alone barely changes Mondays\n(36.8). The EXAA age tells the network when the EXAA price is old; the previous-day spread SDAC - EXAA of D-1 gives the\ndirection (Monday spread vs Sunday spread: r = 0.48, slope 0.84, n = 63).\n\n    V0  current live configuration (reports/nn_tuning/D-1_12[_point].json final_config)    base\n    V1  V0 + level = daily mean EXAA price of D (Config level=\"exaa\")                       candidate\n    V2  V1 + EXAA age (exaa_age = days between auction and delivery day, exaa_stale = age >= 2)\n    V3  V2 + previous-day spread (exspread1 per MTU = SDAC(D-1) - EXAA(D-1), plus its daily mean)\n    V4  V3, but level = EXAA of D only if age == 1, else SDAC daily mean of D-1 (level=\"exaa_fresh\")\n\nAuction calendar (pipeline/features/exaa.auction_age): auction on Austrian working days (Mon-Fri, not a public holiday\nin holidays.Austria); the auction of the last working day <= D-1 covers D. ASSUMPTION, not verified (exaa.at not\nreachable from the cloud): the working day before a holiday clears all days up to the next working day; 24.12. and\n31.12. count as working days.\n\nRuns: delivery days 05.06.-14.12.2026, rolling 364-day window ending at D-1 (shorter before 26.10.2026 because the\nICON-D2 06 UTC history starts 26.10.2025), 5 seeds, results/nn_backtest/D-1_12/[point/]exaa_age/<V>/.\n\nEvaluation rules, fixed 15.12.2026 before any result:\n- day sets: summer 05.06.-31.08.2026 (n = 88; not used before for any D-1_12 decision), autumn 01.09.-30.11.2026\n  (n = 91; seen: D-1_12 configuration and the level=\"exaa\" run were looked at), December 01.-14.12.2026 (n = 14;\n  control, partly seen live);\n- criterion: point RMSE per day, quantile pinball per day (mean over days); gain = 1 - variant / V0;\n- a variant is eligible for LIVE if (summer gain >= 2 % and autumn gain >= -2 %) or (autumn gain >= 2 % and\n  summer gain >= -2 %), and December gain >= -2 %; quantile additionally autumn 95 % coverage >= 0.90;\n  among eligible variants the larger mean of summer and autumn gain wins; at most one change per model;\n- tests on daily losses vs V0 (point: daily MSE): GW two-sided (evaluation.evaluation_core.GW_loss), Holm over the\n  4 comparisons per model and day set; quantile also coverage and width of the 50/95 % intervals;\n- reported separately (descriptive, no decision): days with stale EXAA (age >= 2: Sunday, Monday, after holidays)\n  vs fresh days, per day set and pooled over summer + autumn + December.\n- LEAR gets the same information afterwards (fairness rule), only if an NN variant is adopted.\nOutput: reports/nn_tuning/D-1_12_exaa_age.json",
+ "sets": {
+  "summer": [
+   "2026-06-05",
+   "2026-08-31"
+  ],
+  "autumn": [
+   "2026-09-01",
+   "2026-11-30"
+  ],
+  "december": [
+   "2026-12-01",
+   "2026-12-14"
+  ]
+ },
+ "point": {
+  "configs": {
+   "V0": {
+    "hidden": [
+     128,
+     64
+    ],
+    "dropout": 0.1,
+    "weight_decay": 0.001,
+    "target": "level",
+    "level": "d",
+    "trend": false,
+    "gas": "level",
+    "holdout": "last",
+    "holdout_days": 28,
+    "epochs": 30,
+    "half_life": null,
+    "conformal": false,
+    "loss": "mse",
+    "dwind": true,
+    "bias_shift": true,
+    "cq_blocks": "",
+    "cq_asym": false,
+    "evening": false,
+    "peak": false,
+    "amp_scale": false,
+    "level_shrink": false,
+    "peak_weight": 0.0
+   },
+   "V1": {
+    "hidden": [
+     128,
+     64
+    ],
+    "dropout": 0.1,
+    "weight_decay": 0.001,
+    "target": "level",
+    "level": "exaa",
+    "trend": false,
+    "gas": "level",
+    "holdout": "last",
+    "holdout_days": 28,
+    "epochs": 30,
+    "half_life": null,
+    "conformal": false,
+    "loss": "mse",
+    "dwind": true,
+    "bias_shift": true,
+    "cq_blocks": "",
+    "cq_asym": false,
+    "evening": false,
+    "peak": false,
+    "amp_scale": false,
+    "level_shrink": false,
+    "peak_weight": 0.0
+   },
+   "V2": {
+    "hidden": [
+     128,
+     64
+    ],
+    "dropout": 0.1,
+    "weight_decay": 0.001,
+    "target": "level",
+    "level": "exaa",
+    "trend": false,
+    "gas": "level",
+    "holdout": "last",
+    "holdout_days": 28,
+    "epochs": 30,
+    "half_life": null,
+    "conformal": false,
+    "loss": "mse",
+    "dwind": true,
+    "bias_shift": true,
+    "cq_blocks": "",
+    "cq_asym": false,
+    "evening": false,
+    "peak": false,
+    "amp_scale": false,
+    "level_shrink": false,
+    "peak_weight": 0.0,
+    "exaa_age": true
+   },
+   "V3": {
+    "hidden": [
+     128,
+     64
+    ],
+    "dropout": 0.1,
+    "weight_decay": 0.001,
+    "target": "level",
+    "level": "exaa",
+    "trend": false,
+    "gas": "level",
+    "holdout": "last",
+    "holdout_days": 28,
+    "epochs": 30,
+    "half_life": null,
+    "conformal": false,
+    "loss": "mse",
+    "dwind": true,
+    "bias_shift": true,
+    "cq_blocks": "",
+    "cq_asym": false,
+    "evening": false,
+    "peak": false,
+    "amp_scale": false,
+    "level_shrink": false,
+    "peak_weight": 0.0,
+    "exaa_age": true,
+    "exaa_spread": true
+   },
+   "V4": {
+    "hidden": [
+     128,
+     64
+    ],
+    "dropout": 0.1,
+    "weight_decay": 0.001,
+    "target": "level",
+    "level": "exaa_fresh",
+    "trend": false,
+    "gas": "level",
+    "holdout": "last",
+    "holdout_days": 28,
+    "epochs": 30,
+    "half_life": null,
+    "conformal": false,
+    "loss": "mse",
+    "dwind": true,
+    "bias_shift": true,
+    "cq_blocks": "",
+    "cq_asym": false,
+    "evening": false,
+    "peak": false,
+    "amp_scale": false,
+    "level_shrink": false,
+    "peak_weight": 0.0,
+    "exaa_age": true,
+    "exaa_spread": true
+   }
+  },
+  "summer": {
+   "V0": {
+    "n_days": 86,
+    "loss_mean": 18.28,
+    "gain_vs_V0": 0.0
+   },
+   "V1": {
+    "n_days": 86,
+    "loss_mean": 18.598,
+    "gain_vs_V0": -0.0174,
+    "gw_two_sided_p": 0.931,
+    "gw_holm_p": 1.0
+   },
+   "V2": {
+    "n_days": 86,
+    "loss_mean": 18.357,
+    "gain_vs_V0": -0.0042,
+    "gw_two_sided_p": 0.8671,
+    "gw_holm_p": 1.0
+   },
+   "V3": {
+    "n_days": 86,
+    "loss_mean": 18.572,
+    "gain_vs_V0": -0.016,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "V4": {
+    "n_days": 86,
+    "loss_mean": 18.145,
+    "gain_vs_V0": 0.0074,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "stale_vs_fresh": {
+    "stale": {
+     "n_days": 27,
+     "V0": 17.966,
+     "V1": 18.41,
+     "V2": 18.715,
+     "V3": 17.738,
+     "V4": 17.502
+    },
+    "fresh": {
+     "n_days": 59,
+     "V0": 18.424,
+     "V1": 18.685,
+     "V2": 18.193,
+     "V3": 18.954,
+     "V4": 18.44
+    }
+   }
+  },
+  "autumn": {
+   "V0": {
+    "n_days": 91,
+    "loss_mean": 21.243,
+    "gain_vs_V0": 0.0
+   },
+   "V1": {
+    "n_days": 91,
+    "loss_mean": 20.511,
+    "gain_vs_V0": 0.0345,
+    "gw_two_sided_p": 0.5427,
+    "gw_holm_p": 1.0
+   },
+   "V2": {
+    "n_days": 91,
+    "loss_mean": 20.452,
+    "gain_vs_V0": 0.0372,
+    "gw_two_sided_p": 0.5638,
+    "gw_holm_p": 1.0
+   },
+   "V3": {
+    "n_days": 91,
+    "loss_mean": 20.583,
+    "gain_vs_V0": 0.0311,
+    "gw_two_sided_p": 0.3058,
+    "gw_holm_p": 0.9174
+   },
+   "V4": {
+    "n_days": 91,
+    "loss_mean": 20.375,
+    "gain_vs_V0": 0.0408,
+    "gw_two_sided_p": 0.0392,
+    "gw_holm_p": 0.1569
+   },
+   "stale_vs_fresh": {
+    "stale": {
+     "n_days": 27,
+     "V0": 30.172,
+     "V1": 29.57,
+     "V2": 29.912,
+     "V3": 28.822,
+     "V4": 28.547
+    },
+    "fresh": {
+     "n_days": 64,
+     "V0": 17.476,
+     "V1": 16.689,
+     "V2": 16.461,
+     "V3": 17.107,
+     "V4": 16.928
+    }
+   }
+  },
+  "december": {
+   "V0": {
+    "n_days": 14,
+    "loss_mean": 48.048,
+    "gain_vs_V0": 0.0
+   },
+   "V1": {
+    "n_days": 14,
+    "loss_mean": 37.582,
+    "gain_vs_V0": 0.2178,
+    "gw_two_sided_p": 0.3497,
+    "gw_holm_p": 1.0
+   },
+   "V2": {
+    "n_days": 14,
+    "loss_mean": 39.833,
+    "gain_vs_V0": 0.171,
+    "gw_two_sided_p": 0.2734,
+    "gw_holm_p": 1.0
+   },
+   "V3": {
+    "n_days": 14,
+    "loss_mean": 40.164,
+    "gain_vs_V0": 0.1641,
+    "gw_two_sided_p": 0.6079,
+    "gw_holm_p": 1.0
+   },
+   "V4": {
+    "n_days": 14,
+    "loss_mean": 42.768,
+    "gain_vs_V0": 0.1099,
+    "gw_two_sided_p": 0.5503,
+    "gw_holm_p": 1.0
+   },
+   "stale_vs_fresh": {
+    "stale": {
+     "n_days": 5,
+     "V0": 39.984,
+     "V1": 32.077,
+     "V2": 35.08,
+     "V3": 33.767,
+     "V4": 35.988
+    },
+    "fresh": {
+     "n_days": 9,
+     "V0": 52.527,
+     "V1": 40.641,
+     "V2": 42.474,
+     "V3": 43.718,
+     "V4": 46.535
+    }
+   }
+  },
+  "pooled_stale_vs_fresh": {
+   "stale": {
+    "n_days": 59,
+    "V0": 25.418,
+    "V1": 24.675,
+    "V2": 25.226,
+    "V3": 24.169,
+    "V4": 24.123
+   },
+   "fresh": {
+    "n_days": 132,
+    "V0": 20.289,
+    "V1": 19.214,
+    "V2": 19.009,
+    "V3": 19.747,
+    "V4": 19.623
+   }
+  },
+  "eligible": {
+   "V1": 0.0086,
+   "V2": 0.0165,
+   "V3": 0.0075,
+   "V4": 0.0241
+  },
+  "live_choice": "V4"
+ },
+ "quantile": {
+  "configs": {
+   "V0": {
+    "hidden": [
+     128,
+     64
+    ],
+    "dropout": 0.0,
+    "weight_decay": 0.001,
+    "target": "level",
+    "level": "d",
+    "trend": true,
+    "gas": "level",
+    "holdout": "last",
+    "holdout_days": 28,
+    "epochs": 30,
+    "half_life": null,
+    "conformal": true,
+    "loss": "pinball",
+    "dwind": true,
+    "bias_shift": false,
+    "cq_blocks": "",
+    "cq_asym": false,
+    "evening": false,
+    "peak": false,
+    "amp_scale": false,
+    "level_shrink": false,
+    "peak_weight": 0.0
+   },
+   "V1": {
+    "hidden": [
+     128,
+     64
+    ],
+    "dropout": 0.0,
+    "weight_decay": 0.001,
+    "target": "level",
+    "level": "exaa",
+    "trend": true,
+    "gas": "level",
+    "holdout": "last",
+    "holdout_days": 28,
+    "epochs": 30,
+    "half_life": null,
+    "conformal": true,
+    "loss": "pinball",
+    "dwind": true,
+    "bias_shift": false,
+    "cq_blocks": "",
+    "cq_asym": false,
+    "evening": false,
+    "peak": false,
+    "amp_scale": false,
+    "level_shrink": false,
+    "peak_weight": 0.0
+   },
+   "V2": {
+    "hidden": [
+     128,
+     64
+    ],
+    "dropout": 0.0,
+    "weight_decay": 0.001,
+    "target": "level",
+    "level": "exaa",
+    "trend": true,
+    "gas": "level",
+    "holdout": "last",
+    "holdout_days": 28,
+    "epochs": 30,
+    "half_life": null,
+    "conformal": true,
+    "loss": "pinball",
+    "dwind": true,
+    "bias_shift": false,
+    "cq_blocks": "",
+    "cq_asym": false,
+    "evening": false,
+    "peak": false,
+    "amp_scale": false,
+    "level_shrink": false,
+    "peak_weight": 0.0,
+    "exaa_age": true
+   },
+   "V3": {
+    "hidden": [
+     128,
+     64
+    ],
+    "dropout": 0.0,
+    "weight_decay": 0.001,
+    "target": "level",
+    "level": "exaa",
+    "trend": true,
+    "gas": "level",
+    "holdout": "last",
+    "holdout_days": 28,
+    "epochs": 30,
+    "half_life": null,
+    "conformal": true,
+    "loss": "pinball",
+    "dwind": true,
+    "bias_shift": false,
+    "cq_blocks": "",
+    "cq_asym": false,
+    "evening": false,
+    "peak": false,
+    "amp_scale": false,
+    "level_shrink": false,
+    "peak_weight": 0.0,
+    "exaa_age": true,
+    "exaa_spread": true
+   },
+   "V4": {
+    "hidden": [
+     128,
+     64
+    ],
+    "dropout": 0.0,
+    "weight_decay": 0.001,
+    "target": "level",
+    "level": "exaa_fresh",
+    "trend": true,
+    "gas": "level",
+    "holdout": "last",
+    "holdout_days": 28,
+    "epochs": 30,
+    "half_life": null,
+    "conformal": true,
+    "loss": "pinball",
+    "dwind": true,
+    "bias_shift": false,
+    "cq_blocks": "",
+    "cq_asym": false,
+    "evening": false,
+    "peak": false,
+    "amp_scale": false,
+    "level_shrink": false,
+    "peak_weight": 0.0,
+    "exaa_age": true,
+    "exaa_spread": true
+   }
+  },
+  "summer": {
+   "V0": {
+    "n_days": 86,
+    "loss_mean": 3.862,
+    "gain_vs_V0": 0.0,
+    "coverage_50": 0.495,
+    "coverage_95": 0.943,
+    "width_50": 17.59,
+    "width_95": 70.35
+   },
+   "V1": {
+    "n_days": 86,
+    "loss_mean": 3.739,
+    "gain_vs_V0": 0.0318,
+    "coverage_50": 0.509,
+    "coverage_95": 0.945,
+    "width_50": 17.84,
+    "width_95": 71.32,
+    "gw_two_sided_p": 0.4718,
+    "gw_holm_p": 0.9436
+   },
+   "V2": {
+    "n_days": 86,
+    "loss_mean": 3.672,
+    "gain_vs_V0": 0.0492,
+    "coverage_50": 0.506,
+    "coverage_95": 0.945,
+    "width_50": 17.52,
+    "width_95": 69.64,
+    "gw_two_sided_p": 0.1147,
+    "gw_holm_p": 0.4588
+   },
+   "V3": {
+    "n_days": 86,
+    "loss_mean": 3.699,
+    "gain_vs_V0": 0.0423,
+    "coverage_50": 0.508,
+    "coverage_95": 0.948,
+    "width_50": 17.61,
+    "width_95": 67.83,
+    "gw_two_sided_p": 0.5469,
+    "gw_holm_p": 0.9436
+   },
+   "V4": {
+    "n_days": 86,
+    "loss_mean": 3.676,
+    "gain_vs_V0": 0.0481,
+    "coverage_50": 0.508,
+    "coverage_95": 0.949,
+    "width_50": 17.81,
+    "width_95": 67.0,
+    "gw_two_sided_p": 0.2757,
+    "gw_holm_p": 0.8272
+   },
+   "stale_vs_fresh": {
+    "stale": {
+     "n_days": 27,
+     "V0": 4.162,
+     "V1": 4.133,
+     "V2": 4.067,
+     "V3": 3.871,
+     "V4": 3.913
+    },
+    "fresh": {
+     "n_days": 59,
+     "V0": 3.725,
+     "V1": 3.559,
+     "V2": 3.491,
+     "V3": 3.62,
+     "V4": 3.568
+    }
+   }
+  },
+  "autumn": {
+   "V0": {
+    "n_days": 91,
+    "loss_mean": 4.47,
+    "gain_vs_V0": 0.0,
+    "coverage_50": 0.471,
+    "coverage_95": 0.943,
+    "width_50": 21.38,
+    "width_95": 86.6
+   },
+   "V1": {
+    "n_days": 91,
+    "loss_mean": 4.482,
+    "gain_vs_V0": -0.0026,
+    "coverage_50": 0.468,
+    "coverage_95": 0.939,
+    "width_50": 21.27,
+    "width_95": 83.92,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "V2": {
+    "n_days": 91,
+    "loss_mean": 4.36,
+    "gain_vs_V0": 0.0247,
+    "coverage_50": 0.475,
+    "coverage_95": 0.943,
+    "width_50": 20.89,
+    "width_95": 81.11,
+    "gw_two_sided_p": 0.8203,
+    "gw_holm_p": 1.0
+   },
+   "V3": {
+    "n_days": 91,
+    "loss_mean": 4.438,
+    "gain_vs_V0": 0.0072,
+    "coverage_50": 0.472,
+    "coverage_95": 0.942,
+    "width_50": 21.43,
+    "width_95": 81.29,
+    "gw_two_sided_p": 0.9904,
+    "gw_holm_p": 1.0
+   },
+   "V4": {
+    "n_days": 91,
+    "loss_mean": 4.274,
+    "gain_vs_V0": 0.044,
+    "coverage_50": 0.479,
+    "coverage_95": 0.942,
+    "width_50": 20.89,
+    "width_95": 77.51,
+    "gw_two_sided_p": 0.0521,
+    "gw_holm_p": 0.2085
+   },
+   "stale_vs_fresh": {
+    "stale": {
+     "n_days": 27,
+     "V0": 6.47,
+     "V1": 6.677,
+     "V2": 6.621,
+     "V3": 6.428,
+     "V4": 6.148
+    },
+    "fresh": {
+     "n_days": 64,
+     "V0": 3.627,
+     "V1": 3.556,
+     "V2": 3.406,
+     "V3": 3.599,
+     "V4": 3.483
+    }
+   }
+  },
+  "december": {
+   "V0": {
+    "n_days": 14,
+    "loss_mean": 10.46,
+    "gain_vs_V0": 0.0,
+    "coverage_50": 0.483,
+    "coverage_95": 0.922,
+    "width_50": 34.38,
+    "width_95": 150.38
+   },
+   "V1": {
+    "n_days": 14,
+    "loss_mean": 9.214,
+    "gain_vs_V0": 0.1191,
+    "coverage_50": 0.516,
+    "coverage_95": 0.914,
+    "width_50": 33.21,
+    "width_95": 140.69,
+    "gw_two_sided_p": 0.7139,
+    "gw_holm_p": 1.0
+   },
+   "V2": {
+    "n_days": 14,
+    "loss_mean": 9.465,
+    "gain_vs_V0": 0.0951,
+    "coverage_50": 0.469,
+    "coverage_95": 0.917,
+    "width_50": 31.6,
+    "width_95": 135.27,
+    "gw_two_sided_p": 0.7746,
+    "gw_holm_p": 1.0
+   },
+   "V3": {
+    "n_days": 14,
+    "loss_mean": 9.645,
+    "gain_vs_V0": 0.078,
+    "coverage_50": 0.499,
+    "coverage_95": 0.912,
+    "width_50": 32.16,
+    "width_95": 136.35,
+    "gw_two_sided_p": 1.0,
+    "gw_holm_p": 1.0
+   },
+   "V4": {
+    "n_days": 14,
+    "loss_mean": 9.492,
+    "gain_vs_V0": 0.0925,
+    "coverage_50": 0.446,
+    "coverage_95": 0.935,
+    "width_50": 31.03,
+    "width_95": 120.69,
+    "gw_two_sided_p": 0.8625,
+    "gw_holm_p": 1.0
+   },
+   "stale_vs_fresh": {
+    "stale": {
+     "n_days": 5,
+     "V0": 6.855,
+     "V1": 7.885,
+     "V2": 8.102,
+     "V3": 8.08,
+     "V4": 6.804
+    },
+    "fresh": {
+     "n_days": 9,
+     "V0": 12.463,
+     "V1": 9.953,
+     "V2": 10.223,
+     "V3": 10.514,
+     "V4": 10.986
+    }
+   }
+  },
+  "pooled_stale_vs_fresh": {
+   "stale": {
+    "n_days": 59,
+    "V0": 5.446,
+    "V1": 5.615,
+    "V2": 5.578,
+    "V3": 5.398,
+    "V4": 5.181
+   },
+   "fresh": {
+    "n_days": 132,
+    "V0": 4.273,
+    "V1": 3.994,
+    "V2": 3.909,
+    "V3": 4.08,
+    "V4": 4.033
+   }
+  },
+  "eligible": {
+   "V1": 0.0146,
+   "V2": 0.0369,
+   "V3": 0.0247,
+   "V4": 0.046
+  },
+  "live_choice": "V4"
+ }
+}
