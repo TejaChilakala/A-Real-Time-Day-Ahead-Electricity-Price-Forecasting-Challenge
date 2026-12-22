@@ -1,0 +1,114 @@
+{
+ "track_offset_min": 0,
+ "days": [
+  "2026-12-10",
+  "2026-12-22"
+ ],
+ "price_ref": "origin/main",
+ "point_rmse_common_days": {
+  "n_days": 13,
+  "mean": {
+   "Spotmarket_Club": 12.61,
+   "utqkf": 13.41,
+   "EXAA-naive": 13.43,
+   "EnergyFox": 14.13,
+   "BigG": 14.44,
+   "Eiser_et_al_2026": 15.0,
+   "Jacks": 15.84,
+   "EnergyMaxxer": 16.77,
+   "uiyyx": 20.19,
+   "dryButter": 21.4,
+   "NaiveBenchmark": 32.74
+  }
+ },
+ "point_rmse_available_days": {
+  "BigG": {
+   "mean": 14.44,
+   "n_days": 13
+  },
+  "Eiser_et_al_2026": {
+   "mean": 15.0,
+   "n_days": 13
+  },
+  "EnergyFox": {
+   "mean": 14.13,
+   "n_days": 13
+  },
+  "EnergyMaxxer": {
+   "mean": 16.77,
+   "n_days": 13
+  },
+  "Jacks": {
+   "mean": 15.84,
+   "n_days": 13
+  },
+  "NaiveBenchmark": {
+   "mean": 32.74,
+   "n_days": 13
+  },
+  "Spotmarket_Club": {
+   "mean": 12.61,
+   "n_days": 13
+  },
+  "dryButter": {
+   "mean": 21.4,
+   "n_days": 13
+  },
+  "uiyyx": {
+   "mean": 20.19,
+   "n_days": 13
+  },
+  "utqkf": {
+   "mean": 13.41,
+   "n_days": 13
+  },
+  "EXAA-naive": {
+   "mean": 13.43,
+   "n_days": 13
+  }
+ },
+ "quantile": {
+  "utqkf": {
+   "pinball": 3.361,
+   "cov50": 0.518,
+   "cov95": 0.942,
+   "n_days": 13
+  },
+  "EnergyMaxxer": {
+   "pinball": 3.893,
+   "cov50": 0.558,
+   "cov95": 0.969,
+   "n_days": 13
+  },
+  "BigG": {
+   "pinball": 4.037,
+   "cov50": 0.564,
+   "cov95": 0.947,
+   "n_days": 13
+  },
+  "dryButter": {
+   "pinball": 4.094,
+   "cov50": 0.53,
+   "cov95": 0.985,
+   "n_days": 13
+  },
+  "Jacks": {
+   "pinball": 4.256,
+   "cov50": 0.438,
+   "cov95": 0.908,
+   "n_days": 13
+  },
+  "Eiser_et_al_2026": {
+   "pinball": 4.536,
+   "cov50": 0.659,
+   "cov95": 0.951,
+   "n_days": 13
+  },
+  "NaiveBenchmark": {
+   "pinball": 14.471,
+   "cov50": 0.245,
+   "cov95": 0.638,
+   "n_days": 13
+  }
+ }
+}

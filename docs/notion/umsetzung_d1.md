@@ -715,6 +715,54 @@ Quantil zusätzlich Überdeckung 95 % >= 0,90).
   (Code `cutoff_backtest --residual-exaa` fertig, Vorab-Skript `scripts/analysis/lear_residual_d1_12.py`, Volllauf
   am 21.12. wegen Laufzeit abgebrochen, ca. 3 h Cloud).
 
+### 5.16 Live-Stand D-1_12 gegen die Seminar-Accounts (Stand 22.12., Arena 12-Uhr-Track)
+
+Skript `scripts/analysis/arena_seminar_ranking.py --ref origin/main` -> `reports/arena_live/ranking.json`,
+`point_daily.csv`, `quantile_daily.csv` (öffentliche Arena-Zeitreihen, Preise aus `data/training/entsoe/` auf `main`).
+Arena-Wertung = Mittel der Tages-RMSE; nur Tage, an denen alle Accounts eine volle Prognose haben.
+
+| Account | RMSE/Tag 10.–22.12. (n = 13) | RMSE/Tag 18.–22.12. (n = 5, seit B6/P6) |
+|---|---|---|
+| Spotmarket_Club | **12,61** | 10,30 |
+| utqkf | 13,41 | 12,64 |
+| EXAA-naiv | 13,43 | 10,08 |
+| EnergyFox | 14,13 | 11,25 |
+| BigG (LEAR/SQRA) | 14,44 | **9,26** |
+| Eiser_et_al_2026 | 15,00 | 14,29 |
+| Jacks | 15,84 | 15,25 |
+| EnergyMaxxer (Ensemble) | 16,77 | 9,51 |
+| uiyyx | 20,19 | 19,95 |
+| dryButter (NN) | 21,40 | 11,30 |
+| NaiveBenchmark | 32,74 | 26,68 |
+
+Quantile 10.–22.12. (n = 13, Pinball/Tag, Überdeckung 50/95 %): utqkf 3,36 (0,52/0,94), EnergyMaxxer 3,89 (0,56/0,97),
+BigG 4,04 (0,56/0,95), dryButter 4,09 (0,53/0,99), Jacks 4,26 (0,44/0,91), Eiser 4,54 (0,66/0,95).
+
+- Seit B6/P6 (Liefertag 18.12.) liegen BigG und EnergyMaxxer vorn; n = 5, kein Test, in-sample nicht gemeint, nur
+  beschreibend. Der Rückstand über den ganzen Zeitraum stammt aus 10.–17.12. (alte Modelle; dryButter 10.12. 43,3, 17.12. 43,1).
+- Schwächen live (18.–21.12., Mitglieder aus den Run-Logs): Quantil-NN mit Tagesniveau-Fehlern am Wochenende
+  (+8,6 / +11,9 / −11,0 €/MWh); Montag 21.12. B6 11,9 vs. EXAA-naiv 8,9; 22.12. B6 10,2 vs. EXAA-naiv 7,7.
+- Betrieb: am 20./21.12. passte das Nacht-NN nicht zum Cut-off (Fingerabdruck; 20.12. 33 792 statt 33 888 Trainingszeilen,
+  also ein Trainingstag in der Nacht noch unvollständig) und wurde am Cut-off in 15–43 s neu trainiert; LEAR lief am
+  20.12. mit dem Nachtmodell. Ursache ungeprüft (Vermutung: Wochenend-Eingänge ändern sich zwischen Nacht und Mittag).
+- Abgabekontrolle (`scripts/live/verify_arena_submissions.py` -> `reports/arena_live/verify_submissions.csv`, 22.12.):
+  576 von 576 Track-Werten (3 Accounts × 2 Challenges × 6 Tracks × 16 Liefertage 07.–22.12.) gleich den lokalen Payloads
+  (max. Abweichung 0,0); ab 10.12. landet jeder Cut-off in seinem eigenen Track.
+
+### 5.17 Übergabe (22.12.): Stand und nächste Schritte
+
+- Live auf `main` (seit Liefertag 18.12.): Quantil-NN V4, Punkt-NN P6, Ensemble-Punkt B6 (5.13). Branch
+  `claude/optimization` enthält zusätzlich nur Optionen mit Standard aus (`exaa_ctx`, `window`, `--residual-exaa`),
+  Analyse-Skripte und Doku; ein Merge auf `main` ändert den Live-Betrieb nicht.
+- Entschieden, nicht umgesetzt: N5 (dryButter-Punkt = (P6 + Quantil-Median)/2), siehe 5.15.
+- Offen, dringend: EXAA-Feiertagskalender 24.12.–02.01. (Abschnitt 9, Punkt 14).
+- Nächste Ansätze: (1) Residual-LEAR auf SDAC − EXAA (`python -m pipeline.lear.cutoff_backtest --cutoff D-1_12
+  --days 2026-09-01:2026-12-14 --residual-exaa --out-tag residual`, dann `scripts/analysis/lear_residual_d1_12.py`;
+  ca. 3 h mit 4 Kernen, Fenster 364 dominiert); (2) NN mit Tagesvektor-Ausgabe; (3) Merkmal Wetteränderung seit der
+  EXAA-Auktion für Tage mit veraltetem EXAA; (4) Ursache der Nachtmodell-Abweichungen am Wochenende.
+- Tägliche Kontrolle: `python scripts/analysis/arena_seminar_ranking.py --ref origin/main` und
+  `python scripts/live/verify_arena_submissions.py` (nach `git pull` von `main`).
+
 ## 6. Entscheidungen
 
 | Nr. | Inhalt | Datum / wer | Begründung | Status |
@@ -1054,7 +1102,7 @@ ca. 05:30 noch auf dem alten Zeitplan):
    Präregistrierung vorgesehen — Entscheidung dokumentieren.
 8. **E5:** EPS-Historie extrahieren, dann Ablation. **E6:** Wochenlast-Logger auswerten (`log_week_load.py --report`).
 9. **GW-Implementierung prüfen** (viele p = 1,0, Abweichung zum t-Test).
-10. **Arena-Tracks** (geklärt 15.12., Abgleich über die Arena-API, Skript noch nicht im Repo): je Track zählt die letzte
+10. **Arena-Tracks** (geklärt 15.12., Skript seit 22.12. `scripts/live/verify_arena_submissions.py`, Stand 5.16): je Track zählt die letzte
     gültige Abgabe vor 12:00 − Offset (Offsets 0/60/…/300 min = Tracks 12 bis 07 Uhr); D-3/D-2 haben keine eigenen Tracks
     und erscheinen in allen Tracks, solange nichts Späteres kommt. Liefertage 07.–12.12.: 216 von 216 Track-Werten
     (3 Accounts × 2 Challenges × 6 Tracks × 6 Tage) gleich den lokalen Payloads (max. Abweichung 0,0). Arena-Wertung =
