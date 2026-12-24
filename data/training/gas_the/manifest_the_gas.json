@@ -2,11 +2,9 @@
  "source": "Trading Hub Europe, Gastagesindex final (https://api.tradinghub.eu/api/website/evoq/GetAusgleichsenergieFinalTabelle)",
  "start": "2025-10-01",
  "end": "2026-12-23",
- "retrieved_at": "2026-12-24T03:44:40+00:00",
- "rows": 448,
- "days_missing": [
-  "2026-12-23"
- ],
- "sha256": "17a32dbc0309332cd664f68a00e4c6fa8b110275ddb5d093af914d3c1172adc1",
+ "retrieved_at": "2026-12-24T05:01:46+00:00",
+ "rows": 449,
+ "days_missing": [],
+ "sha256": "ec1aec9e228b33013a7abe96174c773bcf075de425a05ee39a894705f41663df",
  "note": "gas day G = G 06:00 .. G+1 06:00 Berlin; index in EUR/MWh"
 }
