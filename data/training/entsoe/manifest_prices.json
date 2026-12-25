@@ -5,21 +5,18 @@
     "file": "data\\training\\entsoe\\day_ahead_prices_DE_LU_sdac.csv",
     "delivery_days": [
       "2025-09-20",
-      "2026-12-24"
+      "2026-12-25"
     ],
-    "fetched_at_utc": "2026-12-24T10:21:10+00:00",
-    "rows": 43468,
-    "filled_from_energy_charts": [
-      "2026-12-19"
-    ],
-    "days_requested": 461,
+    "fetched_at_utc": "2026-12-25T01:01:36+00:00",
+    "rows": 43564,
+    "days_requested": 462,
     "days_missing": [],
     "days_incomplete": [],
     "resolutions": {
       "15": {
         "first": "2025-10-01 00:00:00+02:00",
-        "last": "2026-12-24 23:45:00+01:00",
-        "n": 43204
+        "last": "2026-12-25 23:45:00+01:00",
+        "n": 43300
       },
       "60": {
         "first": "2025-09-20 00:00:00+02:00",
