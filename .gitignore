@@ -54,3 +54,8 @@ Thumbs.db
 # Monitor web app: data.js is built by .github/workflows/pages.yml from results/live
 webapp/data.js
 webapp/version.json
+webapp/widget.json
+# iPhone widget: only widget.js and widget.json are kept, the rest is written by the widget checker
+webapp/widget/*
+!webapp/widget/widget.js
+!webapp/widget/widget.json

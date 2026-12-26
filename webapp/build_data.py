@@ -1,6 +1,7 @@
 """Build webapp/data.js for the monitor web app from the VM outputs in results/live.
 
-Also writes webapp/version.json (build time only), which the open app polls to reload when a newer build is live.
+Also writes webapp/version.json (build time only), which the open app polls to reload when a newer build is live, and
+webapp/widget.json (a few KB: runs of the last two run days and one forecast), which the iPhone widget loads.
 
 Reads the PowerShell transcripts in results/live/vm_logs (one per run: <cutoff>_<date>_<HHMM>[_prefit].log)
 and the forecast CSVs in results/live/<cutoff>/<target>/. Writes one JS file `window.DATA = {...}`.
@@ -25,6 +26,7 @@ REPO = Path(__file__).resolve().parents[1]
 LIVE = REPO / "results" / "live"
 OUT = Path(__file__).resolve().parent / "data.js"
 VERSION = OUT.with_name("version.json")  # build time only; the open app polls it to reload on a newer build
+WIDGET = OUT.with_name("widget.json")  # small extract for the iPhone widget (webapp/widget/widget.js)
 NAME = re.compile(r"^(D-\d(?:_\d{2}L?)?)_(\d{4}-\d{2}-\d{2})_(\d{4})(_prefit|_prep)?(_r0)?\.log$")  # _prep: -Prepare, _r0: -FallbackOnly
 # flags that mean "handled by a fallback rule"; same list as scripts/live/notify.py FALLBACK_MARKS
 FALLBACK_MARKS = ("R0:", "R2:", "night model used", "fallback to the older run", "waiting for the retry",
@@ -301,6 +303,25 @@ def read_actuals(targets: set[str]) -> dict:
     return acts
 
 
+def widget_data(data: dict) -> dict:
+    """Small extract for the iPhone widget: status fields of the runs of the last two run days and the newest
+    submitted point forecasts (latest delivery day of a D-1 cut-off, latest cut-off for it; D-2/D-3 only without any D-1)."""
+    days = sorted({r["day"] for r in data["runs"]})[-2:]
+    keep = ("cutoff", "kind", "role", "day", "time", "target", "status", "submitted", "expected", "fallback", "waiting")
+    runs = [{k: r[k] for k in keep} for r in data["runs"] if r["day"] in days and r["kind"] != "test"]
+    sent = [(c.startswith("D-1"), t, CUTOFFS.index(c), c) for t, cuts in data["forecasts"].items() for c, pl in cuts.items()
+            if any(k.endswith("_point") and p["sent"] for k, p in pl.items())]
+    forecast = None
+    if sent:
+        _, target, _, cut = max(sent)
+        pl = data["forecasts"][target][cut]
+        forecast = {"target": target, "cutoff": cut,
+                    "point": {m: [round(v, 1) for v in pl[f"{m}_point"]["values"]] for m in MODELS
+                              if pl.get(f"{m}_point", {}).get("sent")}}
+    return {"generated": data["generated"], "cutoffs": data["cutoffs"], "schedule": data["schedule"],
+            "deadlines": data["deadlines"], "runs": runs, "forecast": forecast}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--days", type=int, default=7, help="runs of the last N run days")
@@ -322,6 +343,7 @@ def main() -> None:
     OUT.write_text("window.DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n",
                    encoding="utf-8")
     VERSION.write_text(json.dumps({"generated": data["generated"]}) + "\n", encoding="utf-8")
+    WIDGET.write_text(json.dumps(widget_data(data), ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     print(f"wrote {OUT.relative_to(REPO)}: {len(runs)} runs, {len(forecasts)} target days, {len(actuals)} with actuals, "
           f"{OUT.stat().st_size / 1024:.0f} KB")
 

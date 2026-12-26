@@ -847,6 +847,12 @@ wird in der Arbeit so berichtet. Das heutige D-1_10 (09 + Last) bleibt nur als b
     zwei Optionen gab es in `notify.py` gar nicht). Jetzt zeigt sie, was die VM tatsächlich je Lauf pusht (seit der Ampel Priorität 2/3 grün, 4 gelb, 5 rot,
     kein Push bei einer Wiederholung ohne Neues), wo man es ändert (`.env`: `NTFY_LEVEL`, `NOTIFY_MAIL`; ntfy-App) und
     die Läufe des Tages aus `schedule.py` mit ihrem Stand. Die App selbst kann nichts einstellen (statische Seite).
+- **iPhone-Widget** (`webapp/widget/widget.js`, 26.12.2026): Home- und Sperrbildschirm-Widget der Claude-App, dunkles Design.
+  Zeigt vollständige Cut-offs von 8, Zustand je Cut-off (gleiche Regeln wie das Dashboard), nächsten Lauf und die eingereichte
+  Punktprognose (Ensemble, SQRA oder NN) des jüngsten D-1-Cut-offs. Quelle: `widget.json` der Pages-Seite (`build_data.py`,
+  ca. 10 KB), Rückfall `data.js`. Grund für die eigene Datei: `data.js` ist 2,3 MB groß und wächst um ca. 0,1 MB je Liefertag,
+  ein Widget darf höchstens 4 MB laden. Fehlt 20 min nach einer Frist ein neuerer Datenstand, meldet das Widget „Keine Daten“
+  statt „verpasst“. iOS bestimmt den Abrufzeitpunkt (Ziel 30 min), als Alarm dienen weiter Mail und Push.
 
 ### 7.6 Absicherungen aus der Code-Prüfung (09.12.2026)
 
