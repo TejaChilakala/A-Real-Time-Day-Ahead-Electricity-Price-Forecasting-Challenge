@@ -1,0 +1,41 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261225170004
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-3 -Prefit
+Process ID: 5832
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-26 02:00, cutoff D-3, submit=False, prefit=True, prepare=False, finalize=False, jobs=2, waited for the lock 0 s
+code version de2d057c
+...............................................                                                                  [100%]
+47 passed in 48.07s
+[    0.0s] start {'cutoff': 'D-3', 'run_date': '2026-12-26', 'target': '2026-12-29', 'jobs': 2}
+[sdac] lade 2026-12-16_2026-12-26
+[sdac] 43660 Werte → data\training\entsoe\day_ahead_prices_DE_LU_sdac.csv; fehlende Tage 0, unvollständige Tage 0
+Manifest: data\training\entsoe\manifest_prices.json
+wrote C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\the_gas_day_index.csv: 450 gas days 2025-10-01..2026-12-25
+, missing 1
+appended 22 preliminary rows to C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\preliminary_log.csv
+[   27.7s] fetch (prefit) {'prices': 0, 'gas_final': 0, 'gas_preliminary': 0}
+[   33.9s] features {'n_days': 447}
+[   34.3s] history {'calib_days': 60, 'missing': 0}
+[  882.2s] prefit LEAR {'windows': [56, 112, 364], 'kept': [], 'seconds': 845.7}
+[  942.6s] prefit NN point {'seconds': 60.4, 'best_epochs': [25, 22, 20, 23, 21], 'n_train_rows': 34944}
+[  954.6s] prefit NN quantile {'seconds': 12.0, 'best_epochs': [5, 4, 4, 3, 4], 'n_train_rows': 34944}
+FLAGS: none
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261225171653
+**********************

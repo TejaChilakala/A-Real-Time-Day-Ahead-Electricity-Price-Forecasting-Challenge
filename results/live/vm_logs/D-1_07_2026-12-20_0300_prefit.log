@@ -1,0 +1,51 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261219180004
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-1_07 -Jobs 2 -Prefit
+Process ID: 3688
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-20 03:00, cutoff D-1_07, submit=False, prefit=True, prepare=False, finalize=False, jobs=2, waited for the lock 0 s
+code version 27e2639c
+...............................................                                                                  [100%]
+47 passed in 37.58s
+[sdac] 43084 Werte → data\training\entsoe\day_ahead_prices_DE_LU_sdac.csv; fehlende Tage 0, unvollständige Tage 0
+Manifest: data\training\entsoe\manifest_prices.json
+[   56.5s] fetch prices {'returncode': 0}
+20261219_03: exists leads=0 0.0 s
+20261219_06: exists leads=0 0.0 s
+20261220_03: not-yet leads=0 0.0 s files missing on server: {'u_10m': 27, 'v_10m': 27, 'aswdir_s': 105, 'aswdifd_s': 105
+, 'vmax_10m': 27, 't_2m': 27}
+20261220_06: not-yet leads=0 0.0 s files missing on server: {'u_10m': 27, 'v_10m': 27, 'aswdir_s': 105, 'aswdifd_s': 105
+, 'vmax_10m': 27, 't_2m': 27}
+[   61.8s] fetch ICON-D2 (DWD) {'returncode': 1, 'fetched_at': '2026-12-20T03:01:48+01:00'}
+wrote C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\the_gas_day_index.csv: 444 gas days 2025-10-01..2026-12-19
+, missing 1
+appended 23 preliminary rows to C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\preliminary_log.csv
+[   70.2s] fetch gas {'rc_final': 0, 'rc_preliminary': 0}
+[  103.0s] features {'n_days': 419}
+[  103.4s] history {'calib_days': 60, 'missing': 1}
+  2026-12-20  LARS  62.7s
+  2026-12-20  LARS  103.1s
+  2026-12-20  LARS  788.5s
+[  957.7s] backfill done {'days': 1, 'sklearn_convergence_warnings': 153}
+[ 1801.8s] prefit LEAR {'windows': [56, 112, 364], 'kept': [], 'seconds': 841.9}
+[ 1888.7s] prefit NN point {'seconds': 86.9, 'best_epochs': [43, 36, 31, 28, 34], 'n_train_rows': 34560}
+[ 1902.9s] prefit NN quantile {'seconds': 14.3, 'best_epochs': [6, 4, 7, 6, 6], 'n_train_rows': 34560}
+FLAGS: none
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261219183230
+**********************

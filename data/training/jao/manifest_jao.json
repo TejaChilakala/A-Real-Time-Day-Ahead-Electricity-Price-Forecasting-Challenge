@@ -23,33 +23,25 @@
   },
   "live_update": {
     "source": "JAO Publication Tool, Core FB DA (https://publicationtool.jao.eu/core/api/data/)",
-    "start": "2026-12-09",
-    "end": "2026-12-20",
-    "retrieved_at": "2026-12-19T03:49:43+00:00",
+    "start": "2026-12-16",
+    "end": "2026-12-27",
+    "retrieved_at": "2026-12-26T10:22:37+00:00",
     "series": {
       "maxbex": {
         "file": "maxbex_core.csv",
-        "rows": 10681,
+        "rows": 10873,
         "columns": 31,
-        "days_missing": [
-          "2026-12-20"
-        ],
+        "days_missing": [],
         "days_incomplete": {},
-        "errors": {
-          "2026-12-20": "\"None of [Index(['timestamp_utc'], dtype='str')] are in the [columns]\""
-        }
+        "errors": {}
       },
       "maxnetpos": {
         "file": "maxnetpos_core.csv",
-        "rows": 10681,
+        "rows": 10873,
         "columns": 5,
-        "days_missing": [
-          "2026-12-20"
-        ],
+        "days_missing": [],
         "days_incomplete": {},
-        "errors": {
-          "2026-12-20": "\"None of [Index(['timestamp_utc'], dtype='str')] are in the [columns]\""
-        }
+        "errors": {}
       }
     }
   }

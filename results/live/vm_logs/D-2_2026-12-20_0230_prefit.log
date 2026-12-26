@@ -1,0 +1,51 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261219173004
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-2 -Prefit
+Process ID: 1648
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-20 02:30, cutoff D-2, submit=False, prefit=True, prepare=False, finalize=False, jobs=2, waited for the lock 0 s
+code version 02b7f69f
+...............................................                                                                  [100%]
+47 passed in 38.18s
+        "documentType": "A44",
+    ...<4 lines>...
+        **ea.fmt_period(ca, cb),
+    })
+  File "C:\Users\ukgmb\Documents\dayahead\scripts\data\entsoe_api.py", line 66, in get_xml
+    raise RuntimeError(f"ENTSO-E lehnt Anfrage ab: {r.text[:500]}")
+RuntimeError: ENTSO-E lehnt Anfrage ab: <?xml version="1.0" encoding="UTF-8"?>
+<Acknowledgement_MarketDocument
+        xmlns="urn:iec62325.351:tc57wg16:451-1:acknowledgementdocument:7:0">
+        <mRID>8e1b22ac-84ad-4</mRID>
+        <createdDateTime>2026-12-20T01:31:58Z</createdDateTime>
+        <sender_MarketParticipant.mRID codingScheme="A01">10X1001A1001A450</sender_MarketParticipant.mRID>
+        <sender_MarketParticipant.marketRole.type>A32</sender_MarketParticipant.marketRole.type>
+        <receiver_MarketParticipant.mRID codingScheme="A01">10X1001A1001A450</receiver_Ma
+wrote C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\the_gas_day_index.csv: 444 gas days 2025-10-01..2026-12-19
+, missing 1
+appended 22 preliminary rows to C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\preliminary_log.csv
+[   81.1s] fetch (prefit) {'prices': 1, 'gas_final': 0, 'gas_preliminary': 0}
+[   83.5s] features {'n_days': 440}
+[   83.8s] history {'calib_days': 60, 'missing': 0}
+[ 1009.4s] prefit LEAR {'windows': [56, 112, 364], 'kept': [], 'seconds': 923.5}
+[ 1077.7s] prefit NN point {'seconds': 68.3, 'best_epochs': [14, 10, 25, 56, 27], 'n_train_rows': 34944}
+[ 1089.5s] prefit NN quantile {'seconds': 11.8, 'best_epochs': [4, 2, 4, 6, 3], 'n_train_rows': 34944}
+FLAGS: ['prefit fetch failed']
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261219174857
+**********************

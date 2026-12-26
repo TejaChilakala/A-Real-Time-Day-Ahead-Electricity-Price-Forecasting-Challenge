@@ -1,0 +1,51 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261222170004
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-3 -Prefit
+Process ID: 12392
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-23 02:00, cutoff D-3, submit=False, prefit=True, prepare=False, finalize=False, jobs=2, waited for the lock 0 s
+code version 6dc27934
+...............................................                                                                  [100%]
+47 passed in 48.03s
+[    0.0s] start {'cutoff': 'D-3', 'run_date': '2026-12-23', 'target': '2026-12-26', 'jobs': 2}
+[sdac] lade 2026-12-13_2026-12-23
+  Versuch 1/5 fehlgeschlagen (HTTP 599: {"uuAppErrorMap":{"uu-gateway-router/connectTimeout":{"id":"1cc9f06888f9f0c2770a
+cdaa618736d7","timestamp":"2026-12-23T01:01:03.522Z","type":"error","message":"Unable to access service within time limi
+); warte 10s
+  Versuch 2/5 fehlgeschlagen (HTTP 599: {"uuAppErrorMap":{"uu-gateway-router/connectTimeout":{"id":"1c4fc53996362502f3d5
+367ab0a45177","timestamp":"2026-12-23T01:01:18.742Z","type":"error","message":"Unable to access service within time limi
+); warte 20s
+  Versuch 3/5 fehlgeschlagen (HTTP 599: {"uuAppErrorMap":{"uu-gateway-router/connectTimeout":{"id":"1098cafc5692ece0c4db
+72e736fd4db5","timestamp":"2026-12-23T01:01:43.920Z","type":"error","message":"Unable to access service within time limi
+); warte 30s
+  [sdac] bei ENTSO-E fehlend: ['2026-12-19']; aus energy-charts ergänzt: ['2026-12-19']
+[sdac] 43372 Werte → data\training\entsoe\day_ahead_prices_DE_LU_sdac.csv; fehlende Tage 0, unvollständige Tage 0
+Manifest: data\training\entsoe\manifest_prices.json
+wrote C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\the_gas_day_index.csv: 447 gas days 2025-10-01..2026-12-22
+, missing 1
+appended 22 preliminary rows to C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\preliminary_log.csv
+[  115.7s] fetch (prefit) {'prices': 0, 'gas_final': 0, 'gas_preliminary': 0}
+[  122.1s] features {'n_days': 444}
+[  122.5s] history {'calib_days': 60, 'missing': 0}
+[  968.7s] prefit LEAR {'windows': [56, 112, 364], 'kept': [], 'seconds': 844.1}
+[ 1036.3s] prefit NN point {'seconds': 67.6, 'best_epochs': [18, 20, 22, 36, 33], 'n_train_rows': 34944}
+[ 1048.2s] prefit NN quantile {'seconds': 11.9, 'best_epochs': [4, 6, 4, 2, 5], 'n_train_rows': 34944}
+FLAGS: none
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261222171826
+**********************

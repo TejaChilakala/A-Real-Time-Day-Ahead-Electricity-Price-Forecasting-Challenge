@@ -1,0 +1,51 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261219020005
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-3 -Submit
+Process ID: 8696
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-19 11:00, cutoff D-3, submit=True, prefit=False, prepare=False, finalize=False, jobs=2, waited for the lock 0 s
+code version 8fd4f275
+...............................................                                                                  [100%]
+47 passed in 39.25s
+ 34944, 'seed_sd_mean': 6.77}
+[ 1192.5s] payloads {'deadline_point': '2026-12-19 12:00:00+01:00', 'deadline_quantile': '2026-12-19 12:00:00+01:00', 'q
+uantiles': [0.025, 0.25, 0.5, 0.75, 0.975]}
+[ 1192.7s] submitted ensemble point {'response': "{'submission_id': 274892, 'submission_ids': [274892], 'status': 'pendi
+ng', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-
+19T10:20:4"}
+[ 1192.8s] submitted ensemble quantile {'response': "{'submission_id': 274893, 'submission_ids': [274893], 'status': 'pe
+nding', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-
+12-19T10:20:4"}
+[ 1193.0s] submitted sqra point {'response': "{'submission_id': 274894, 'submission_ids': [274894], 'status': 'pending',
+ 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-19T1
+0:20:4"}
+[ 1193.2s] submitted sqra quantile {'response': "{'submission_id': 274895, 'submission_ids': [274895], 'status': 'pendin
+g', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-1
+9T10:20:4"}
+[ 1193.3s] submitted nn point {'response': "{'submission_id': 274896, 'submission_ids': [274896], 'status': 'pending', '
+message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-19T10:
+20:4"}
+[ 1193.6s] submitted nn quantile {'response': "{'submission_id': 274897, 'submission_ids': [274897], 'status': 'pending'
+, 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-19T
+10:20:4"}
+FLAGS: ['LEAR 56: prefit training rows changed; fit now', 'LEAR 112: prefit training rows changed; fit now', 'LEAR 364:
+prefit training rows changed; fit now', 'NN point: prefit model does not match (config or training rows); fit now', 'NN
+quantile: prefit model does not match (config or training rows); fit now']
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261219022043
+**********************
