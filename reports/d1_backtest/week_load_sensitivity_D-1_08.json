@@ -1,0 +1,33 @@
+{
+ "cutoff": "D-1_08",
+ "models": "2026-12-27",
+ "n_days": 60,
+ "mean_abs_error_max_gw": 2.74,
+ "LEAR mean": {
+  "mean_abs_shift": 5.72,
+  "p90_day": 11.58,
+  "max_day": 35.8,
+  "worst_day": "2026-11-15",
+  "eur_per_gw": 2.08,
+  "n_error_over_4gw": 10,
+  "mean_abs_shift_over_4gw": 18.03
+ },
+ "NN point": {
+  "mean_abs_shift": 4.23,
+  "p90_day": 8.61,
+  "max_day": 30.84,
+  "worst_day": "2026-12-07",
+  "eur_per_gw": 0.73,
+  "n_error_over_4gw": 10,
+  "mean_abs_shift_over_4gw": 9.24
+ },
+ "NN quantile": {
+  "mean_abs_shift": 2.35,
+  "p90_day": 4.36,
+  "max_day": 12.95,
+  "worst_day": "2026-11-08",
+  "eur_per_gw": 0.45,
+  "n_error_over_4gw": 10,
+  "mean_abs_shift_over_4gw": 5.05
+ }
+}
