@@ -1,0 +1,51 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261227000503
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-1_10 -Prepare
+Process ID: 8360
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-27 09:05, cutoff D-1_10, submit=False, prefit=False, prepare=True, finalize=False, jobs=2, waited for the lock 0 s
+code version 27265809
+...............................................                                                                  [100%]
+47 passed in 40.29s
+[   39.1s] fetch MaxBex {'returncode': 0, 'fetched_at': '2026-12-27T09:06:27+01:00', 'delivery_day': '2026-12-28', 'comp
+lete': False}
+[week_DE_LU] lade 2026-12-01_2026-12-28
+  Versuch 1/5 fehlgeschlagen (HTTP 599: {"uuAppErrorMap":{"uu-gateway-router/connectTimeout":{"id":"60454f7aac5ac4eea8ac
+a01a03cf4b62","timestamp":"2026-12-27T08:06:33.769Z","type":"error","message":"Unable to access service within time limi
+); warte 10s
+  Versuch 2/5 fehlgeschlagen (HTTP 599: {"uuAppErrorMap":{"uu-gateway-router/connectTimeout":{"id":"de13575123fa7d569a83
+0a26cf3085b0","timestamp":"2026-12-27T08:06:48.843Z","type":"error","message":"Unable to access service within time limi
+); warte 20s
+[week_DE_LU] 892 Werte → data\training\entsoe\load_week_DE_LU.csv
+  Typen/Auflösung: A60/1440min, A61/1440min
+  fehlende Tage 8, unvollständige Tag/Typ-Kombinationen 0
+Manifest: data\training\entsoe\manifest_load.json
+[  110.8s] fetch week load {'returncode': 0}
+wrote C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\the_gas_day_index.csv: 452 gas days 2025-10-01..2026-12-26
+, missing 0
+appended 5 preliminary rows to C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\preliminary_log.csv
+[  118.8s] fetch gas {'rc_final': 0, 'rc_preliminary': 0}
+[  152.3s] features {'n_days': 427}
+[  152.7s] history {'calib_days': 60, 'missing': 0}
+[  155.1s] prefit LEAR {'windows': [], 'kept': [56, 112, 364], 'seconds': 0.2}
+[  155.3s] prefit NN point {'kept': True}
+[  155.5s] prefit NN quantile {'kept': True}
+FLAGS: none
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261227000824
+**********************
