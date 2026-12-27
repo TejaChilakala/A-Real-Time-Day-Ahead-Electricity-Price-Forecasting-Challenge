@@ -1000,7 +1000,7 @@ von `main` (ENTSO-E ohne 19.12.): 19.12. mit 96 Werten ergänzt, 20.12. nicht, 2
 energy-charts = ENTSO-E ist nur an 193 Viertelstunden um den 21.11. geprüft (`fetch_entsoe_prices.py`, Docstring);
 für den 19.12. nachprüfen, sobald ENTSO-E den Tag liefert.
 
-### 7.10 Fehlende Wochenlast (27.12.2026, nur auf dem Arbeitsbranch, nicht auf `main`)
+### 7.10 Fehlende Wochenlast (27.12.2026, auf `main` seit `7303f968`)
 
 **Vorfall:** ENTSO-E hat ab Liefertag 28.12. keine Wochenlast DE-LU veröffentlicht. Der Logger sah sie am 11.12. und 18.12.
 (freitags) um 10:07; am Freitag, dem 25.12., kam nichts (vermutlich wegen des Feiertags, nicht belegt). D-1_08 wartete um
@@ -1033,6 +1033,28 @@ dort wenig bei; bei 08 und 10 ist sie die einzige Lastinformation.
 **Umgesetzt:** Ersatz nur für 11 und 12 (`WEEK_LOAD_FILL`), für 08 bis 10 weiter R0.
 R0 ersetzt bei 11 und 12 auch die Day-Ahead-Last und EXAA, bei 08 bis 10 gehen nur Schritte mit kleinem, nicht signifikantem
 Gewinn verloren (5.4).
+
+**Nutzen der Wochenlast je Cut-off** (`scripts/analysis/week_load_ablation.py` -> `reports/d1_backtest/week_load_ablation.json`; NN mit
+und ohne `load_week_min/max` neu trainiert, 01.09.–30.11.2026, n = 91 Tage, 5 Seeds; 08 = gespeicherte Backtests 07 gegen 08).
+Verlust ohne → mit, positiver Gewinn = Wochenlast hilft:
+
+| Cut-off | Punkt RMSE/Tag | Gewinn [95-%-KI] | GW p | Quantil Pinball/Tag | Gewinn [95-%-KI] | GW p |
+| --- | --- | --- | --- | --- | --- | --- |
+| D-1_08 | 33,32 → 32,79 | +1,6 % [−1,1; 4,3] | 0,86 | 7,65 → 7,76 | −1,4 % [−4,7; 1,9] | 0,65 |
+| D-1_09 | 32,87 → 32,74 | +0,4 % [−2,1; 2,8] | 1,00 | 7,89 → 7,86 | +0,4 % [−2,2; 3,0] | 1,00 |
+| D-1_10 | 32,53 → 32,71 | −0,6 % [−3,0; 1,9] | 1,00 | 7,82 → 7,71 | +1,4 % [−0,8; 3,6] | 0,69 |
+| D-1_11 | 31,40 → 32,09 | −2,2 % [−4,5; 0,2] | 0,038 | 7,68 → 7,58 | +1,4 % [−0,9; 3,6] | 0,18 |
+| D-1_12 | 18,21 → 18,29 | −0,4 % [−1,4; 0,5] | 0,80 | 4,24 → 4,28 | −1,0 % [−2,5; 0,6] | 0,76 |
+
+Kein Vergleich zeigt einen signifikanten Nutzen; das kleinste p (11, Punkt) spricht gegen die Wochenlast und hält Holm über
+10 Vergleiche nicht (0,38). Korrelation mit dem Tagesmittelpreis (n = 446): Minimum 0,28, Maximum 0,32; nur Mo–Fr (n = 318) 0,19 / 0,21;
+Tagesänderungen 0,33 / 0,45. Korrelation der Tagesänderung des Maximums mit dem Niveaufehler des Modells ohne Wochenlast:
+0,06 bis 0,21. Einschränkungen: Testtage gesehen, nur NN (LEAR nicht getestet), KI aus gepaartem t ohne Autokorrelation, Herbst ohne
+Weihnachtszeit; kein Beleg für Wirkungslosigkeit, das KI lässt einige Prozent in beide Richtungen zu.
+
+**Probe des Vorfalls** (Lauf 27.12. für den 28.12., Container, ohne Einreichung): 11 und 12 laufen mit Exit 0 und Flag, Ersatz vom 21.12.
+(43,9 / 69,8 GW), eigene Prognosen aller Modelle. Gegen die Preise von energy-charts (Tagesmittel 32,9 €/MWh) hätte das Ensemble
+einen Pinball von 7,42 (11) bzw. 5,60 (12) statt 9,50 (Kopie von 07) erreicht; n = 1, nur beschreibend.
 
 **Für die Auswertung:** Tage mit R0 oder Ersatz wegen der Wochenlast in den Nachbarvergleichen kennzeichnen.
 

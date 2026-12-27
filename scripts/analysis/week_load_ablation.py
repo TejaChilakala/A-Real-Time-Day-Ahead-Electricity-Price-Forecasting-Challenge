@@ -100,6 +100,8 @@ def evaluate() -> None:
             i = a.index.intersection(b.index)
             y = b.loc[i, "y_true"]
             la, lb = daily_loss(a.loc[i], y, kind), daily_loss(b.loc[i], y, kind)
+            gain = la - lb
+            half = float(stats.t.ppf(0.975, len(gain) - 1) * gain.std() / len(gain) ** 0.5)
             med = "y_pred" if kind == "point" else "q0.500"
             err = (y - a.loc[i, med]).groupby(level=0).mean()  # level error of the model without week load
             dl = week["load_week_max"].diff().reindex(err.index)
@@ -107,6 +109,7 @@ def evaluate() -> None:
             r, rp = stats.pearsonr(dl[ok], err[ok])
             res[c][kind] = {"n": len(la), "without": round(float(la.mean()), 2), "with": round(float(lb.mean()), 2),
                             "gain_pct": round(100 * float((la.mean() - lb.mean()) / la.mean()), 2),
+                            "gain_ci95_pct": [round(100 * float((gain.mean() + z * half) / la.mean()), 2) for z in (-1, 1)],
                             "gw_p": round(float(_gw(la, lb, kind)), 4), "t_p": round(float(stats.ttest_rel(la, lb).pvalue), 4),
                             "corr_dload_max_error_without": round(float(r), 2), "corr_p": round(float(rp), 4)}
     x = week.join(p.rename("price"), how="inner").dropna()
