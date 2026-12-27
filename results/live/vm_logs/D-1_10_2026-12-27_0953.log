@@ -1,0 +1,51 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261227005302
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-1_10 -Finalize -Submit
+Process ID: 3552
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-27 09:53, cutoff D-1_10, submit=True, prefit=False, prepare=False, finalize=True, jobs=2, waited for the lock 0 s
+code version 464a7b86
+  DE-Grenzen: ['AT>DE', 'BE>DE', 'CZ>DE', 'DE>AT', 'DE>BE', 'DE>CZ', 'DE>DE_DK1_VH', 'DE>DE_DK2_BigHub', 'DE>DE_NO2_BigH
+ub', 'DE>DE_SE4_Baltic', 'DE>DK1_VH_DE', 'DE>DK2_BigHub_DE', 'DE>FR', 'DE>HR', 'DE>HU', 'DE>NL', 'DE>NO2_BigHub_DE', 'DE
+>PL', 'DE>RO', 'DE>SE4_Baltic_DE', 'DE>SI', 'DE>SK', 'FR>DE', 'HR>DE', 'HU>DE', 'NL>DE', 'PL>DE', 'RO>DE', 'SI>DE', 'SK>
+DE']
+[maxnetpos 1/12     2s] 2026-12-17, Fehler bisher: 0
+[maxnetpos 2/12     2s] 2026-12-18, Fehler bisher: 0
+[maxnetpos 3/12     2s] 2026-12-19, Fehler bisher: 0
+[maxnetpos 4/12     2s] 2026-12-20, Fehler bisher: 0
+[maxnetpos 5/12     2s] 2026-12-21, Fehler bisher: 0
+[maxnetpos 6/12     2s] 2026-12-22, Fehler bisher: 0
+[maxnetpos 7/12     2s] 2026-12-23, Fehler bisher: 0
+[maxnetpos 8/12     2s] 2026-12-24, Fehler bisher: 0
+[maxnetpos 9/12     2s] 2026-12-25, Fehler bisher: 0
+[maxnetpos 10/12     2s] 2026-12-26, Fehler bisher: 0
+[maxnetpos 11/12     3s] 2026-12-27, Fehler bisher: 0
+[maxnetpos 12/12     4s] 2026-12-28, Fehler bisher: 0
+maxnetpos: 10897 Zeilen, 5 Spalten, fehlend 0, unvollständig 0
+  Spalten DE: ['minALDE', 'minDE', 'maxALDE', 'maxDE']
+fertig: C:\Users\ukgmb\Documents\dayahead\data\training\jao
+[    5.2s] fetch MaxBex {'returncode': 0, 'fetched_at': '2026-12-27T09:53:10+01:00', 'delivery_day': '2026-12-28', 'comp
+lete': True}
+[   39.9s] inputs ok {'weather_run': '20261227_06'}
+[   39.9s] features {'n_days': 427}
+[   40.2s] input missing {'reason': 'target 2026-12-28 has incomplete inputs: week load'}
+[   40.2s] R0 wait {'final_attempt': False}
+FLAGS: ['target 2026-12-28 has incomplete inputs: week load: nothing submitted, waiting for the retry']
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261227005345
+**********************
