@@ -46,8 +46,9 @@ D-1 fallbacks (decisions Teja 09.12.2026, docs/notion/umsetzung_d1.md section 7;
      A model/kind that could not be computed (e.g. an NN error) gets the predecessor payload at the last chance too.
  R2  MaxBex at 11/12 and the day-ahead load at 12 missing for the delivery day: filled with the values of the
      previous delivery day (R), flagged.
-     Week-ahead load at 08-12 missing (27.12.2026: nothing published on the holiday 25.12.): filled with the latest
-     published value of the same weekday, on public holidays of the last Sunday, flagged.
+     Week-ahead load at 11/12 missing (27.12.2026: nothing published on the holiday 25.12.): filled with the latest
+     published value of the same weekday, on public holidays of the last Sunday, flagged. 08-10 stay with R0: there it
+     is the only load information and the substitute moves the forecast too much (docs section 7.10).
  weather  cut-off run missing: next older run of the same model, 06 -> 03 -> 00 UTC (00 UTC fetched only then).
  night model  prefit training rows changed: refit only if 1.5 x the expected fit time ends before the retry (main
      run) or 5 min before the deadline (last chance); otherwise the night model is used and flagged.
@@ -341,6 +342,7 @@ def fill_from_previous_day(cutoff: str, frames: list[pd.DataFrame], target: pd.T
 
 
 WEEK_LOAD_COLUMNS = ["load_week_min", "load_week_max"]
+WEEK_LOAD_FILL = ("D-1_11", "D-1_12")
 WEEK_LOAD_MAX_WEEKS = 4  # older reference days are not used (rule R0 then applies as before)
 
 
@@ -363,7 +365,7 @@ def week_load_reference(week: pd.DataFrame, target: pd.Timestamp) -> pd.Timestam
 def fill_week_load(cutoff: str, frames: list[pd.DataFrame], target: pd.Timestamp, log: Log) -> None:
     """Rule R2 for the week-ahead load, in place on the training and the live table: only NaN values of the target
     row are replaced, so a published value is never touched and past days without a value stay out of the training."""
-    if cutoff not in icon_d1.WEEK_LOAD:
+    if cutoff not in WEEK_LOAD_FILL:
         return
     rows = [(f, pd.DatetimeIndex(f.index.get_level_values(0)) == target) for f in frames]
     rows = [(f, sel) for f, sel in rows if sel.any() and f.loc[sel, WEEK_LOAD_COLUMNS].isna().to_numpy().any()]

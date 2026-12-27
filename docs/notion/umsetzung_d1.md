@@ -700,7 +700,7 @@ wird in der Arbeit so berichtet. Das heutige D-1_10 (09 + Last) bleibt nur als b
 | R0 | die eigene neue Information des Cut-offs fehlt oder ein Eingang lässt sich nicht auffüllen | Hauptlauf reicht nichts ein (Flag „waiting for the retry“, Exit 0); die letzte Chance (Wiederholung oder ein Lauf nach der Wiederholungszeit) reicht die Payloads des nächsten Vorgängers mit Payload für denselben Liefertag ein: D-2 → 07 → 08 → 09 → 10 → 11 → 12 | `fallback_submit`, `schedule.chain` |
 | R0 je Modell | ein Modell/Payload ließ sich nicht rechnen (z. B. NN-Fehler) oder nicht einreichen | an der letzten Chance nur für dieses Modell/diese Art die Vorgänger-Payload | `main` (nach `forecast`) |
 | R2 | 11: MaxBex fehlt; 12: MaxBex und/oder Day-Ahead-Last fehlen | Werte des Vortags (Liefertag R) je MTU einsetzen, Flag | `fill_from_previous_day` |
-| R2 Wochenlast (27.12.) | 08–12: Wochenlast des Liefertags fehlt | Wert des letzten veröffentlichten gleichen Wochentags ohne Feiertag, höchstens 4 Wochen alt; an bundesweiten Feiertagen der letzte Sonntag; Flag. Kein Referenztag → R0 (7.10) | `fill_week_load`, `week_load_reference` |
+| R2 Wochenlast (27.12.) | 11, 12: Wochenlast des Liefertags fehlt (08–10: R0) | Wert des letzten veröffentlichten gleichen Wochentags ohne Feiertag, höchstens 4 Wochen alt; an bundesweiten Feiertagen der letzte Sonntag; Flag. Kein Referenztag → R0 (7.10) | `fill_week_load`, `week_load_reference` |
 | Wetter | Lauf des Cut-offs fehlt | nächstälterer Lauf desselben Modells: 06 → 03 → 00 UTC von R (00 UTC wird nur dann von DWD geholt); kein Lauf von R → R0 (bei 07: D-2) | `icon_d1.live_hours`, `fetch_d1` |
 | EXAA (12) | EXAA von D fehlt | Hauptlauf wartet, Wiederholung → R0 auf 11 (statt „nur NN ohne EXAA“ wie bei D-2) | `forecast` |
 | Nachtmodell | Trainingszeilen nachts ≠ am Cut-off | neu fitten nur, wenn jetzt + 1,5 × erwartete Fit-Dauer vor der Wiederholung (Hauptlauf) bzw. 5 min vor der Frist (letzte Chance) endet, sonst Nachtmodell mit Flag. Erwartet: LEAR 900 s (gemessen 853–878 s, n = 3), NN Punkt 80 s, Quantil 20 s | `refit_allowed`, `schedule.can_refit` |
@@ -1007,9 +1007,9 @@ für den 19.12. nachprüfen, sobald ENTSO-E den Tag liefert.
 07:05 und reichte um 07:20 per R0 die Payloads von D-1_07 ein. Betroffen sind alle Cut-offs mit Wochenlast (08 bis 12),
 nicht D-1_07, D-2 und D-3. Freitag, der 01.01., ist ebenfalls ein Feiertag.
 
-**Umsetzung (R2 Wochenlast):** Ersatz = letzter veröffentlichter Wert desselben Wochentags ohne bundesweiten Feiertag, höchstens
+**Umsetzung (R2 Wochenlast, nur 11 und 12):** Ersatz = letzter veröffentlichter Wert desselben Wochentags ohne bundesweiten Feiertag, höchstens
 4 Wochen alt; an Feiertagen der letzte Sonntag. Nur die Zielzeile wird gefüllt, der Lauf bekommt ein Flag; ohne Referenztag
-gilt weiter R0. Abweichung vom R1-Plan vom 09.12. (Modell ohne Wochenlast), weil dafür zusätzliche Nachtmodelle nötig wären.
+gilt weiter R0. Am 27.12. (Liefertag 28.12.) reichten 08 bis 12 alle die Payloads von D-1_07 ein. Abweichung vom R1-Plan vom 09.12. (Modell ohne Wochenlast), weil dafür zusätzliche Nachtmodelle nötig wären.
 Tests: `tests/test_live_fallbacks.py`.
 
 **Güte des Ersatzes** (`scripts/analysis/week_load_substitute.py` -> `reports/d1_backtest/week_load_substitute.json`; je Tag gilt die
@@ -1030,7 +1030,7 @@ Maximum). Nur die Änderung, keine Güte: die meisten Tage sind Trainingstage di
 D-1_09 ist nicht gemessen (gleiche Eingänge wie 10 ohne MaxBex). Bei 11 und 12 liegt die Day-Ahead-Last vor, die Wochenlast trägt
 dort wenig bei; bei 08 und 10 ist sie die einzige Lastinformation.
 
-**Empfehlung, Entscheidung Teja offen:** Ersatz nur für 11 und 12, für 08 bis 10 weiter R0. Der Code füllt derzeit 08 bis 12.
+**Umgesetzt:** Ersatz nur für 11 und 12 (`WEEK_LOAD_FILL`), für 08 bis 10 weiter R0.
 R0 ersetzt bei 11 und 12 auch die Day-Ahead-Last und EXAA, bei 08 bis 10 gehen nur Schritte mit kleinem, nicht signifikantem
 Gewinn verloren (5.4).
 

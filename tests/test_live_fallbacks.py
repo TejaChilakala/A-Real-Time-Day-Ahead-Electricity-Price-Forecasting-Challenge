@@ -111,7 +111,7 @@ def test_week_load_reference(target, last, ref):
     assert got == (None if ref is None else pd.Timestamp(ref))
 
 
-@pytest.mark.parametrize("cutoff", ["D-1_08", "D-1_09", "D-1_10", "D-1_11", "D-1_12"])
+@pytest.mark.parametrize("cutoff", ["D-1_11", "D-1_12"])
 def test_r2_fills_the_week_load(monkeypatch, cutoff):
     target, before = pd.Timestamp("2026-12-28"), pd.Timestamp("2026-12-27")
     week = _week("2026-12-01", "2026-12-27")
@@ -133,8 +133,10 @@ def test_week_load_untouched_when_published_or_not_used(monkeypatch):
     lc.fill_week_load("D-1_12", [f], TARGET, log)
     assert (f["load_week_min"] == 1.0).all() and not log.flags
     g = _frame(TARGET, {"load_week_min": np.nan, "load_week_max": np.nan})
-    lc.fill_week_load("D-1_07", [g], TARGET, log)
-    assert g["load_week_min"].isna().all() and not log.flags
+    for cutoff in ("D-1_07", "D-1_08", "D-1_09", "D-1_10"):  # 08-10: no substitute, rule R0
+        lc.fill_week_load(cutoff, [g], TARGET, log)
+        assert g["load_week_min"].isna().all() and not log.flags
+    assert "week load" in lc.missing_inputs(g, TARGET)
 
 
 # ----------------------------------------------------------------------------- R0
