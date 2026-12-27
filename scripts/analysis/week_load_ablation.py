@@ -1,12 +1,13 @@
 """Ablation of the week-ahead load per D-1 cut-off (question Teja 27.12.2026): NN refitted without load_week_min/max.
 
-Baseline = stored backtest with the week load (same configuration, seeds 0-4, test days 01.09.-30.11.2026); for D-1_12 the
-live configurations (quantile V4, point P6). D-1_08 without week load is D-1_07 by construction. `--check` refits the
-baseline on 4 days and prints the difference to the stored forecasts (machine dependence).
+Both arms (with / without) are refitted on the same machine: configuration of the stored backtest, seeds 0-4, test days
+01.09.-30.11.2026; for D-1_12 the live configurations (quantile V4, point P6). The stored backtests are not used as the
+baseline because `--check` (refit of a few days) differs by up to 35 EUR/MWh in single quantiles (machine dependence).
+D-1_08 without week load is D-1_07 by construction (stored backtests of one machine).
 Descriptive: the test days are already seen. Unit = day; loss = RMSE (point) / pinball (quantile) per day.
 
 Usage: python -m scripts.analysis.week_load_ablation [--check] [--cutoffs D-1_12 ...]   then --eval
-  -> results/nn_backtest/<cutoff>/[point/]no_week_load/, reports/d1_backtest/week_load_ablation.json
+  -> results/nn_backtest/<cutoff>/[point/]{with,no}_week_load/, reports/d1_backtest/week_load_ablation.json
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ BASE = {"D-1_12": {"quantile": "exaa_age/V4", "point": "point/night/P6"}}
 DEFAULT = {"quantile": "final", "point": "point/final"}
 WEEK = ["load_week_min", "load_week_max"]
 CUTOFFS = ["D-1_12", "D-1_11", "D-1_10", "D-1_09"]
+FIRST, LAST = pd.Timestamp("2026-09-01"), pd.Timestamp("2026-11-30")
 REPORT = Path(__file__).resolve().parents[2] / "reports" / "d1_backtest" / "week_load_ablation.json"
 FILE = {"quantile": "mlp.csv", "point": "mlp_point.csv"}
 
@@ -37,15 +39,16 @@ def base_dir(c: str, kind: str) -> Path:
     return OUT / c / BASE.get(c, DEFAULT)[kind]
 
 
-def out_dir(c: str, kind: str) -> Path:
-    return OUT / c / ("point/no_week_load" if kind == "point" else "no_week_load")
+def out_dir(c: str, kind: str, arm: str) -> Path:
+    return OUT / c / ("point" if kind == "point" else "") / f"{arm}_week_load"
 
 
 def read(p: Path) -> pd.DataFrame:
     return pd.read_csv(p, parse_dates=["delivery_date"]).set_index(["delivery_date", "mtu"]).sort_index()
 
 
-def run(cutoff: str, kind: str, jobs: int, check: bool) -> None:
+def run(cutoff: str, kind: str, jobs: int, arm: str) -> None:
+    check = arm == "check"
     meta = json.loads((base_dir(cutoff, kind) / "meta.json").read_text())
     over = {k: tuple(v) if isinstance(v, list) else v for k, v in meta["config"].items()}
     cfg = Config(**over)
@@ -53,10 +56,10 @@ def run(cutoff: str, kind: str, jobs: int, check: bool) -> None:
     f_live, _ = apply_config(compact_frame(cutoff, frame=icon_d1.load_cache(cutoff, live=True)), cfg)
     assert cols == meta["features"], "features differ from the stored baseline"
     base = read(base_dir(cutoff, kind) / FILE[kind])
-    days = list(base.index.get_level_values(0).unique())
+    days = [d for d in base.index.get_level_values(0).unique() if FIRST <= d <= LAST]
     if check:
         days = days[::25]
-    else:
+    elif arm == "no":
         cols = [c for c in cols if c not in WEEK]
     with ProcessPoolExecutor(jobs) as ex:
         res = list(ex.map(forecast_day, [(f, cols, d, fb.CUTOFFS[cutoff].lead_days, tuple(range(5)), cfg, f_live) for d in days]))
@@ -66,9 +69,9 @@ def run(cutoff: str, kind: str, jobs: int, check: bool) -> None:
         print("CHECK", cutoff, kind, "max abs diff to stored baseline",
               round(float((q[c] - base.loc[q.index, c]).abs().to_numpy().max()), 3), "days", len(days), flush=True)
         return
-    out_dir(cutoff, kind).mkdir(parents=True, exist_ok=True)
-    q.round(4).to_csv(out_dir(cutoff, kind) / FILE[kind])
-    print("DONE", cutoff, kind, len(days), flush=True)
+    out_dir(cutoff, kind, arm).mkdir(parents=True, exist_ok=True)
+    q.round(4).to_csv(out_dir(cutoff, kind, arm) / FILE[kind])
+    print("DONE", cutoff, kind, arm, len(days), flush=True)
 
 
 def daily_loss(q: pd.DataFrame, y: pd.Series, kind: str) -> pd.Series:
@@ -92,8 +95,8 @@ def evaluate() -> None:
     for c in ["D-1_08", *reversed(CUTOFFS)]:
         res[c] = {}
         for kind in ("point", "quantile"):
-            a = read((OUT / "D-1_07" / DEFAULT[kind] if c == "D-1_08" else out_dir(c, kind)) / FILE[kind])
-            b = read(base_dir(c, kind) / FILE[kind])
+            a = read((OUT / "D-1_07" / DEFAULT[kind] if c == "D-1_08" else out_dir(c, kind, "no")) / FILE[kind])
+            b = read((base_dir(c, kind) if c == "D-1_08" else out_dir(c, kind, "with")) / FILE[kind])
             i = a.index.intersection(b.index)
             y = b.loc[i, "y_true"]
             la, lb = daily_loss(a.loc[i], y, kind), daily_loss(b.loc[i], y, kind)
@@ -127,7 +130,8 @@ def main() -> None:
         return
     for c in a.cutoffs:
         for kind in ("quantile", "point"):
-            run(c, kind, a.jobs, a.check)
+            for arm in ("check",) if a.check else ("with", "no"):
+                run(c, kind, a.jobs, arm)
 
 
 if __name__ == "__main__":
