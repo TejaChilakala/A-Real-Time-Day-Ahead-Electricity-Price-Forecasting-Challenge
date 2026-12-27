@@ -92,6 +92,51 @@ def test_r2_fills_maxbex_and_load_from_previous_day(monkeypatch):
     assert lc.missing_inputs(g, TARGET) == ["day-ahead load"]
 
 
+def _week(first, last, drop=()):
+    days = pd.date_range(first, last)
+    w = pd.DataFrame({"load_week_min": np.arange(len(days)) + 40000.0, "load_week_max": np.arange(len(days)) + 60000.0},
+                     index=days)
+    return w.drop(pd.DatetimeIndex(list(drop)))
+
+
+@pytest.mark.parametrize("target,last,ref", [
+    ("2026-12-28", "2026-12-27", "2026-12-21"),  # Monday: the Monday before
+    ("2027-01-01", "2026-12-27", "2026-12-27"),  # holiday: the last Sunday
+    ("2027-01-04", "2026-12-27", "2026-12-21"),  # the week before is not published either: two weeks back
+    ("2027-01-08", "2026-12-27", "2026-12-18"),  # Friday: 01.01. missing, 25.12. is a holiday
+    ("2027-01-28", "2026-12-27", None),          # nothing within 4 weeks (24.12. is 5 weeks back)
+])
+def test_week_load_reference(target, last, ref):
+    got = lc.week_load_reference(_week("2026-12-01", last), pd.Timestamp(target))
+    assert got == (None if ref is None else pd.Timestamp(ref))
+
+
+@pytest.mark.parametrize("cutoff", ["D-1_08", "D-1_09", "D-1_10", "D-1_11", "D-1_12"])
+def test_r2_fills_the_week_load(monkeypatch, cutoff):
+    target, before = pd.Timestamp("2026-12-28"), pd.Timestamp("2026-12-27")
+    week = _week("2026-12-01", "2026-12-27")
+    monkeypatch.setattr(lc.fb, "week_load", lambda: week)
+    nan = {"load_week_min": np.nan, "load_week_max": np.nan}
+    f = pd.concat([_frame(before, nan), _frame(target, nan)])
+    f_live, log = f.copy(), lc.Log()
+    lc.fill_week_load(cutoff, [f, f_live], target, log)
+    for x in (f, f_live):
+        assert (x.loc[target, "load_week_max"] == week.at[pd.Timestamp("2026-12-21"), "load_week_max"]).all()
+        assert x.loc[before, "load_week_min"].isna().all()  # only the target row, never a training day
+    assert "week load" not in lc.missing_inputs(f_live, target)
+    assert len(log.flags) == 1 and log.flags[0].startswith("R2: week load of 2026-12-28 missing, filled with 2026-12-21")
+
+
+def test_week_load_untouched_when_published_or_not_used(monkeypatch):
+    monkeypatch.setattr(lc.fb, "week_load", lambda: _week("2026-12-01", "2026-12-27"))
+    f, log = _frame(TARGET, {"load_week_min": 1.0, "load_week_max": 2.0}), lc.Log()
+    lc.fill_week_load("D-1_12", [f], TARGET, log)
+    assert (f["load_week_min"] == 1.0).all() and not log.flags
+    g = _frame(TARGET, {"load_week_min": np.nan, "load_week_max": np.nan})
+    lc.fill_week_load("D-1_07", [g], TARGET, log)
+    assert g["load_week_min"].isna().all() and not log.flags
+
+
 # ----------------------------------------------------------------------------- R0
 def _payload(day, cid, v):
     return {"challenge_id": cid, "target_start": f"{day}T00:00:00+01:00", "values": [v] * 96}
