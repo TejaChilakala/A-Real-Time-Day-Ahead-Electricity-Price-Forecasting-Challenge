@@ -1000,6 +1000,42 @@ von `main` (ENTSO-E ohne 19.12.): 19.12. mit 96 Werten ergänzt, 20.12. nicht, 2
 energy-charts = ENTSO-E ist nur an 193 Viertelstunden um den 21.11. geprüft (`fetch_entsoe_prices.py`, Docstring);
 für den 19.12. nachprüfen, sobald ENTSO-E den Tag liefert.
 
+### 7.10 Fehlende Wochenlast (27.12.2026, nur auf dem Arbeitsbranch, nicht auf `main`)
+
+**Vorfall:** ENTSO-E hat ab Liefertag 28.12. keine Wochenlast DE-LU veröffentlicht. Der Logger sah sie am 11.12. und 18.12.
+(freitags) um 10:07; am Freitag, dem 25.12., kam nichts (vermutlich wegen des Feiertags, nicht belegt). D-1_08 wartete um
+07:05 und reichte um 07:20 per R0 die Payloads von D-1_07 ein. Betroffen sind alle Cut-offs mit Wochenlast (08 bis 12),
+nicht D-1_07, D-2 und D-3. Freitag, der 01.01., ist ebenfalls ein Feiertag.
+
+**Umsetzung (R2 Wochenlast):** Ersatz = letzter veröffentlichter Wert desselben Wochentags ohne bundesweiten Feiertag, höchstens
+4 Wochen alt; an Feiertagen der letzte Sonntag. Nur die Zielzeile wird gefüllt, der Lauf bekommt ein Flag; ohne Referenztag
+gilt weiter R0. Abweichung vom R1-Plan vom 09.12. (Modell ohne Wochenlast), weil dafür zusätzliche Nachtmodelle nötig wären.
+Tests: `tests/test_live_fallbacks.py`.
+
+**Güte des Ersatzes** (`scripts/analysis/week_load_substitute.py` -> `reports/d1_backtest/week_load_substitute.json`; je Tag gilt die
+ganze Veröffentlichung Mo–So als fehlend; mittlerer absoluter Fehler Minimum / Maximum in GW): normale Tage 1,41 / 1,90 (n = 408),
+Feiertage 2,56 / 4,61 (n = 10), 24.12.–06.01. ohne Feiertage 5,43 / 8,43 (n = 13).
+
+**Wirkung auf die Prognose** (`scripts/analysis/week_load_sensitivity.py` -> `week_load_sensitivity_<cutoff>.json`; Nachtmodelle für den
+27.12., 60 Liefertage bis 27.12., mittlere absolute Änderung in €/MWh, in Klammern die 10 Tage mit mehr als 4 GW Fehler im
+Maximum). Nur die Änderung, keine Güte: die meisten Tage sind Trainingstage dieser Modelle.
+
+| Cut-off | LEAR Ø3 | Punkt-NN | Quantil-NN (Median) |
+| --- | --- | --- | --- |
+| D-1_08 | 5,72 (18,03) | 4,23 (9,24) | 2,35 (5,05) |
+| D-1_10 | 5,75 (18,04) | 4,74 (10,72) | 2,64 (6,11) |
+| D-1_11 | 0,65 (1,24) | 3,09 (7,13) | 3,04 (4,79) |
+| D-1_12 | 0,08 (0,25) | 0,88 (3,19) | 0,85 (2,64) |
+
+D-1_09 ist nicht gemessen (gleiche Eingänge wie 10 ohne MaxBex). Bei 11 und 12 liegt die Day-Ahead-Last vor, die Wochenlast trägt
+dort wenig bei; bei 08 und 10 ist sie die einzige Lastinformation.
+
+**Empfehlung, Entscheidung Teja offen:** Ersatz nur für 11 und 12, für 08 bis 10 weiter R0. Der Code füllt derzeit 08 bis 12.
+R0 ersetzt bei 11 und 12 auch die Day-Ahead-Last und EXAA, bei 08 bis 10 gehen nur Schritte mit kleinem, nicht signifikantem
+Gewinn verloren (5.4).
+
+**Für die Auswertung:** Tage mit R0 oder Ersatz wegen der Wochenlast in den Nachbarvergleichen kennzeichnen.
+
 ## 8. Limitationen
 
 - **In-Sample:** E3 auf den Herbsttagen gewählt, Herbsttage gesehen, keine Validierungstage für D-1. SQRA und Ensembles
