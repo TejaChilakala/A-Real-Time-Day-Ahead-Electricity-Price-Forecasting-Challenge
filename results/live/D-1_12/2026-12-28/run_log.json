@@ -10,80 +10,125 @@
   },
   {
    "step": "fetch prices",
-   "t_s": 22.1,
+   "t_s": 55.8,
    "returncode": 0
   },
   {
    "step": "fetch ICON-D2 (DWD)",
-   "t_s": 23.1,
+   "t_s": 56.9,
    "returncode": 0,
-   "fetched_at": "2026-12-27T11:21:08+01:00"
+   "fetched_at": "2026-12-27T11:31:58+01:00"
   },
   {
    "step": "fetch day-ahead load",
-   "t_s": 119.6,
+   "t_s": 151.6,
    "returncodes": {
     "DE_LU": 0,
     "FR": 0,
     "NL": 0,
     "AT": 0
    },
-   "fetched_at": "2026-12-27T11:22:44+01:00"
+   "fetched_at": "2026-12-27T11:33:32+01:00"
   },
   {
    "step": "fetch MaxBex",
-   "t_s": 124.4,
+   "t_s": 156.6,
    "returncode": 0,
-   "fetched_at": "2026-12-27T11:22:49+01:00",
+   "fetched_at": "2026-12-27T11:33:37+01:00",
    "delivery_day": "2026-12-28",
    "complete": true
   },
   {
    "step": "fetch EXAA",
-   "t_s": 144.4,
+   "t_s": 177.7,
    "returncode": 0,
-   "fetched_at": "2026-12-27T11:23:09+01:00",
+   "fetched_at": "2026-12-27T11:33:58+01:00",
    "delivery_day": "2026-12-28",
    "complete": true
   },
   {
    "step": "fetch week load",
-   "t_s": 162.7,
+   "t_s": 199.4,
    "returncode": 0
   },
   {
    "step": "fetch gas",
-   "t_s": 170.9,
+   "t_s": 207.3,
    "rc_final": 0,
    "rc_preliminary": 0
   },
   {
    "step": "inputs ok",
-   "t_s": 213.9,
+   "t_s": 245.6,
    "weather_run": "20261227_06"
   },
   {
    "step": "features",
-   "t_s": 213.9,
+   "t_s": 245.6,
    "n_days": 427
   },
   {
    "step": "EXAA check",
-   "t_s": 213.9,
+   "t_s": 245.6,
    "target_complete": true
   },
   {
    "step": "input missing",
-   "t_s": 214.4,
+   "t_s": 246.0,
    "reason": "target 2026-12-28 has incomplete inputs: week load"
   },
   {
-   "step": "R0 wait",
-   "t_s": 214.4,
-   "final_attempt": false
+   "step": "submitted ensemble point",
+   "t_s": 246.2,
+   "response": "{'submission_id': 303844, 'submission_ids': [303844], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-27T10:35:0",
+   "fallback_from": "D-1_11"
+  },
+  {
+   "step": "submitted ensemble quantile",
+   "t_s": 246.3,
+   "response": "{'submission_id': 303845, 'submission_ids': [303845], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-27T10:35:0",
+   "fallback_from": "D-1_11"
+  },
+  {
+   "step": "submitted sqra point",
+   "t_s": 246.4,
+   "response": "{'submission_id': 303846, 'submission_ids': [303846], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-27T10:35:0",
+   "fallback_from": "D-1_11"
+  },
+  {
+   "step": "submitted sqra quantile",
+   "t_s": 246.5,
+   "response": "{'submission_id': 303847, 'submission_ids': [303847], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-27T10:35:0",
+   "fallback_from": "D-1_11"
+  },
+  {
+   "step": "submitted nn point",
+   "t_s": 246.6,
+   "response": "{'submission_id': 303848, 'submission_ids': [303848], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-27T10:35:0",
+   "fallback_from": "D-1_11"
+  },
+  {
+   "step": "submitted nn quantile",
+   "t_s": 246.7,
+   "response": "{'submission_id': 303849, 'submission_ids': [303849], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-27T10:35:0",
+   "fallback_from": "D-1_11"
+  },
+  {
+   "step": "R0 fallback",
+   "t_s": 246.7,
+   "reason": "target 2026-12-28 has incomplete inputs: week load",
+   "used": {
+    "ensemble point": "D-1_11",
+    "ensemble quantile": "D-1_11",
+    "sqra point": "D-1_11",
+    "sqra quantile": "D-1_11",
+    "nn point": "D-1_11",
+    "nn quantile": "D-1_11"
+   },
+   "failed": []
   }
  ],
  "flags": [
-  "target 2026-12-28 has incomplete inputs: week load: nothing submitted, waiting for the retry"
+  "R0: target 2026-12-28 has incomplete inputs: week load; submitted the payloads of D-1_11 (ensemble point, ensemble quantile, nn point, nn quantile, sqra point, sqra quantile)"
  ]
 }
