@@ -89,11 +89,11 @@
     "file": "data\\training\\entsoe\\load_week_DE_LU.csv",
     "delivery_days": [
       "2025-10-01",
-      "2026-12-28"
+      "2026-12-29"
     ],
-    "fetched_at_utc": "2026-12-27T10:34:20+00:00",
+    "fetched_at_utc": "2026-12-28T02:20:02+00:00",
     "rows": 892,
-    "days_requested": 454,
+    "days_requested": 455,
     "days_missing": [
       "2026-03-23",
       "2026-03-24",
@@ -102,7 +102,8 @@
       "2026-03-27",
       "2026-03-28",
       "2026-03-29",
-      "2026-12-28"
+      "2026-12-28",
+      "2026-12-29"
     ],
     "days_incomplete": [],
     "types": {
