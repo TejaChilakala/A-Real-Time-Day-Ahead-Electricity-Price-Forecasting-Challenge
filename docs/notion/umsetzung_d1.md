@@ -700,7 +700,7 @@ wird in der Arbeit so berichtet. Das heutige D-1_10 (09 + Last) bleibt nur als b
 | R0 | die eigene neue Information des Cut-offs fehlt oder ein Eingang lässt sich nicht auffüllen | Hauptlauf reicht nichts ein (Flag „waiting for the retry“, Exit 0); die letzte Chance (Wiederholung oder ein Lauf nach der Wiederholungszeit) reicht die Payloads des nächsten Vorgängers mit Payload für denselben Liefertag ein: D-2 → 07 → 08 → 09 → 10 → 11 → 12 | `fallback_submit`, `schedule.chain` |
 | R0 je Modell | ein Modell/Payload ließ sich nicht rechnen (z. B. NN-Fehler) oder nicht einreichen | an der letzten Chance nur für dieses Modell/diese Art die Vorgänger-Payload | `main` (nach `forecast`) |
 | R2 | 11: MaxBex fehlt; 12: MaxBex und/oder Day-Ahead-Last fehlen | Werte des Vortags (Liefertag R) je MTU einsetzen, Flag | `fill_from_previous_day` |
-| R1 Wochenlast (28.12., Arbeitsbranch) | 09–12: beim Nachttraining keine Wochenlast für den Zieltag veröffentlicht (08: R0, ohne Wochenlast = 07) | Modelle ohne die zwei Wochenlast-Spalten trainieren und anwenden; spätere Läufe folgen dem Nachtmodell; Flag (7.11) | `without_week_load` |
+| R1 Wochenlast (28.12.) | 09–12: beim Nachttraining keine Wochenlast für den Zieltag veröffentlicht (08: R0, ohne Wochenlast = 07) | Modelle ohne die zwei Wochenlast-Spalten trainieren und anwenden; spätere Läufe folgen dem Nachtmodell; Flag (7.11) | `without_week_load` |
 | R2 Wochenlast (27.12.) | 11, 12: Wochenlast des Liefertags fehlt (08–10: R0) | Wert des letzten veröffentlichten gleichen Wochentags ohne Feiertag, höchstens 4 Wochen alt; an bundesweiten Feiertagen der letzte Sonntag; Flag. Kein Referenztag → R0 (7.10) | `fill_week_load`, `week_load_reference` |
 | Wetter | Lauf des Cut-offs fehlt | nächstälterer Lauf desselben Modells: 06 → 03 → 00 UTC von R (00 UTC wird nur dann von DWD geholt); kein Lauf von R → R0 (bei 07: D-2) | `icon_d1.live_hours`, `fetch_d1` |
 | EXAA (12) | EXAA von D fehlt | Hauptlauf wartet, Wiederholung → R0 auf 11 (statt „nur NN ohne EXAA“ wie bei D-2) | `forecast` |
@@ -1059,7 +1059,7 @@ einen Pinball von 7,42 (11) bzw. 5,60 (12) statt 9,50 (Kopie von 07) erreicht; n
 
 **Für die Auswertung:** Tage mit R0 oder Ersatz wegen der Wochenlast in den Nachbarvergleichen kennzeichnen.
 
-### 7.11 Modelle ohne Wochenlast bei Ausfall (R1, 28.12.2026, nur auf dem Arbeitsbranch, nicht auf `main`)
+### 7.11 Modelle ohne Wochenlast bei Ausfall (R1, 28.12.2026, auf `main` seit `0d2b8e3f`)
 
 **Regel (Teja 28.12.):** Fehlt beim Nachttraining die Wochenlast des Zieltags, trainieren D-1_09 bis D-1_12 LEAR und beide NN ohne
 `load_week_min/max` anstelle der normalen Modelle (keine zusätzliche Trainingszeit, weil die Wochenlast wöchentlich erscheint).
