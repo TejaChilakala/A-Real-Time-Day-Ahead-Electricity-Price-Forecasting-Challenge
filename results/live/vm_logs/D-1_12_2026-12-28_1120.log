@@ -1,0 +1,51 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261228022002
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-1_12 -Submit
+Process ID: 6736
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-28 11:20, cutoff D-1_12, submit=True, prefit=False, prepare=False, finalize=False, jobs=2, waited for the lock 0 s
+code version 9590a800
+.......................................................                                                          [100%]
+55 passed in 38.67s
+te': False}
+[week_DE_LU] lade 2026-12-01_2026-12-29
+[week_DE_LU] 892 Werte → data\training\entsoe\load_week_DE_LU.csv
+  Typen/Auflösung: A60/1440min, A61/1440min
+  fehlende Tage 9, unvollständige Tag/Typ-Kombinationen 0
+Manifest: data\training\entsoe\manifest_load.json
+[  187.8s] fetch week load {'returncode': 0}
+wrote C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\the_gas_day_index.csv: 453 gas days 2025-10-01..2026-12-27
+, missing 0
+appended 7 preliminary rows to C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\preliminary_log.csv
+[  195.4s] fetch gas {'rc_final': 0, 'rc_preliminary': 0}
+C:\Users\ukgmb\documents\dayahead\pipeline\operational\live_cutoff.py:355: Pandas4Warning: Timestamp.dayofweek is deprec
+ated and will be removed in a future version. Use Timestamp.day_of_week instead.
+  weekday = 6 if target.date() in de else target.dayofweek
+C:\Users\ukgmb\documents\dayahead\pipeline\operational\live_cutoff.py:358: Pandas4Warning: Timestamp.dayofweek is deprec
+ated and will be removed in a future version. Use Timestamp.day_of_week instead.
+  if day.dayofweek != weekday or (weekday != 6 and day.date() in de) or day not in week.index:
+[  235.8s] inputs ok {'weather_run': '20261228_06'}
+[  235.8s] features {'n_days': 428}
+[  235.8s] EXAA check {'target_complete': False}
+[  235.8s] input missing {'reason': 'EXAA of 2026-12-29 missing'}
+[  235.8s] R0 wait {'final_attempt': False}
+FLAGS: ['R2: week load of 2026-12-29 missing, filled with 2026-12-22 (min 47.0, max 67.0 GW)', 'EXAA of 2026-12-29 missi
+ng: nothing submitted, waiting for the retry']
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261228022442
+**********************
