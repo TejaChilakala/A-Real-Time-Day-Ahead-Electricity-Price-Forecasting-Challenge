@@ -1,0 +1,63 @@
+{
+ "steps": [
+  {
+   "step": "start",
+   "t_s": 0.0,
+   "cutoff": "D-2",
+   "run_date": "2026-12-28",
+   "target": "2026-12-30",
+   "jobs": 2
+  },
+  {
+   "step": "fetch prices",
+   "t_s": 22.0,
+   "returncode": 0
+  },
+  {
+   "step": "fetch EXAA",
+   "t_s": 44.3,
+   "returncode": 0,
+   "fetched_at": "2026-12-28T11:11:31+01:00",
+   "delivery_day": "2026-12-29",
+   "complete": false
+  },
+  {
+   "step": "fetch IFS",
+   "t_s": 47.1,
+   "start": "2026-12-28",
+   "end": "2026-12-28",
+   "rc_oper": 0,
+   "rc_ens": 0
+  },
+  {
+   "step": "fetch gas",
+   "t_s": 55.2,
+   "rc_final": 0,
+   "rc_preliminary": 0
+  },
+  {
+   "step": "inputs ok",
+   "t_s": 55.2,
+   "ifs_run": "2026-12-28"
+  },
+  {
+   "step": "features",
+   "t_s": 58.6,
+   "n_days": 449
+  },
+  {
+   "step": "EXAA check",
+   "t_s": 58.6,
+   "target_complete": false
+  },
+  {
+   "step": "EXAA wait",
+   "t_s": 58.6,
+   "final_attempt": false
+  }
+ ],
+ "flags": [
+  "EXAA of 2026-12-29 missing: fallback NN without EXAA, no SQRA/ensemble",
+  "EXAA missing at the main run: nothing submitted, waiting for the retry"
+ ]
+}
