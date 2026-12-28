@@ -264,3 +264,28 @@ def test_schedule_fields(capsys):
     sch.main(["--cutoff", "D-2", "--field", "chain"])
     sch.main(["--field", "prefit_latest"])
     assert capsys.readouterr().out.split("\n")[:3] == ["11:54", "", "05:50"]
+
+
+# ----------------------------------------------------------------------------- R1 (28.12.2026)
+@pytest.mark.parametrize("last,stored,night,expected", [
+    ("2026-12-27", None, True, True),      # not published: the night run fits the variant without week load
+    ("2026-12-28", None, True, False),     # published: regular model
+    ("2026-12-27", None, False, True),     # no night models: the data decide
+    ("2026-12-28", "without", False, True),   # published after the night run: stay with the night models
+    ("2026-12-27", "with", False, False),     # regular night models: rules R2 (11, 12) and R0 as before
+    ("2026-12-28", "without", True, False),   # a new night run always looks at the data
+])
+def test_r1_decision(monkeypatch, tmp_path, last, stored, night, expected):
+    target = pd.Timestamp("2026-12-28")
+    monkeypatch.setattr(lc.fb, "week_load", lambda: _week("2026-12-01", last))
+    monkeypatch.setattr(lc.pf, "MODELS", tmp_path)
+    if stored:
+        cols = ["level"] + (lc.WEEK_LOAD_COLUMNS if stored == "with" else [])
+        lc.pf.save(lc.pf.model_dir("D-1_09", target) / "nn_point.pkl", {"cols": cols})
+    assert lc.without_week_load("D-1_09", target, night) is expected
+    assert not lc.without_week_load("D-1_07", target, night) and not lc.without_week_load("D-1_08", target, night)
+
+
+def test_r1_flag_is_shown_as_a_fallback():
+    from pipeline.operational.run_status import flag_level
+    assert flag_level("R1: week load of 2026-12-29 missing at the training, models without week load") == "warn"

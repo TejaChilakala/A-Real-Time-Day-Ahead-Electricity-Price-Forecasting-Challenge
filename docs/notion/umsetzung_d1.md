@@ -700,6 +700,7 @@ wird in der Arbeit so berichtet. Das heutige D-1_10 (09 + Last) bleibt nur als b
 | R0 | die eigene neue Information des Cut-offs fehlt oder ein Eingang lässt sich nicht auffüllen | Hauptlauf reicht nichts ein (Flag „waiting for the retry“, Exit 0); die letzte Chance (Wiederholung oder ein Lauf nach der Wiederholungszeit) reicht die Payloads des nächsten Vorgängers mit Payload für denselben Liefertag ein: D-2 → 07 → 08 → 09 → 10 → 11 → 12 | `fallback_submit`, `schedule.chain` |
 | R0 je Modell | ein Modell/Payload ließ sich nicht rechnen (z. B. NN-Fehler) oder nicht einreichen | an der letzten Chance nur für dieses Modell/diese Art die Vorgänger-Payload | `main` (nach `forecast`) |
 | R2 | 11: MaxBex fehlt; 12: MaxBex und/oder Day-Ahead-Last fehlen | Werte des Vortags (Liefertag R) je MTU einsetzen, Flag | `fill_from_previous_day` |
+| R1 Wochenlast (28.12.) | 09–12: beim Nachttraining keine Wochenlast für den Zieltag veröffentlicht (08: R0, ohne Wochenlast = 07) | Modelle ohne die zwei Wochenlast-Spalten trainieren und anwenden; spätere Läufe folgen dem Nachtmodell; Flag (7.11) | `without_week_load` |
 | R2 Wochenlast (27.12.) | 11, 12: Wochenlast des Liefertags fehlt (08–10: R0) | Wert des letzten veröffentlichten gleichen Wochentags ohne Feiertag, höchstens 4 Wochen alt; an bundesweiten Feiertagen der letzte Sonntag; Flag. Kein Referenztag → R0 (7.10) | `fill_week_load`, `week_load_reference` |
 | Wetter | Lauf des Cut-offs fehlt | nächstälterer Lauf desselben Modells: 06 → 03 → 00 UTC von R (00 UTC wird nur dann von DWD geholt); kein Lauf von R → R0 (bei 07: D-2) | `icon_d1.live_hours`, `fetch_d1` |
 | EXAA (12) | EXAA von D fehlt | Hauptlauf wartet, Wiederholung → R0 auf 11 (statt „nur NN ohne EXAA“ wie bei D-2) | `forecast` |
@@ -993,7 +994,7 @@ von `main` (ENTSO-E ohne 19.12.): 19.12. mit 96 Werten ergänzt, 20.12. nicht, 2
 energy-charts = ENTSO-E ist nur an 193 Viertelstunden um den 21.11. geprüft (`fetch_entsoe_prices.py`, Docstring);
 für den 19.12. nachprüfen, sobald ENTSO-E den Tag liefert.
 
-### 7.10 Fehlende Wochenlast (27.12.2026, nur auf dem Arbeitsbranch, nicht auf `main`)
+### 7.10 Fehlende Wochenlast (27.12.2026, auf `main` seit `7303f968`)
 
 **Vorfall:** ENTSO-E hat ab Liefertag 28.12. keine Wochenlast DE-LU veröffentlicht. Der Logger sah sie am 11.12. und 18.12.
 (freitags) um 10:07; am Freitag, dem 25.12., kam nichts (vermutlich wegen des Feiertags, nicht belegt). D-1_08 wartete um
@@ -1028,6 +1029,26 @@ R0 ersetzt bei 11 und 12 auch die Day-Ahead-Last und EXAA, bei 08 bis 10 gehen n
 Gewinn verloren (5.4).
 
 **Für die Auswertung:** Tage mit R0 oder Ersatz wegen der Wochenlast in den Nachbarvergleichen kennzeichnen.
+
+### 7.11 Modelle ohne Wochenlast bei Ausfall (R1, 28.12.2026, auf `main`)
+
+**Regel (Teja 28.12.):** Fehlt beim Nachttraining die Wochenlast des Zieltags, trainieren D-1_09 bis D-1_12 LEAR und beide NN ohne
+`load_week_min/max` anstelle der normalen Modelle (keine zusätzliche Trainingszeit, weil die Wochenlast wöchentlich erscheint).
+Tagesläufe folgen dem Nachtmodell, auch wenn die Wochenlast nachträglich erscheint (sonst LEAR-Neufit vor der Frist). R2 (Vorwochenwert,
+7.10) und R0 bleiben als Reserve. 08 bleibt bei R0. In R1 kein Nachrechnen fehlender SQRA-Historientage (ca. 15 min je Tag und
+Cut-off in der Nachtkette). Tests: `tests/test_live_fallbacks.py`.
+
+**Näherung:** Die SQRA-Kalibrierung nutzt gespeicherte LEAR-Prognosen mit Wochenlast.
+
+**LEAR mit und ohne Wochenlast** (`scripts/analysis/week_load_lear_ablation.py` -> `reports/d1_backtest/week_load_lear_ablation_<cutoff>.json`;
+Mittel der Fenster 56 und 112, jeder 4. Tag 01.10.–27.12., n = 22, RMSE/Tag): D-1_09 37,69 mit / 37,09 ohne (−1,6 %, 95-%-KI −13,5 bis
++10,3 %, t p = 0,78); D-1_10 37,85 / 36,86 (−2,6 %, KI −15,0 bis +9,8 %, p = 0,67). Kein nachweisbarer Unterschied, aber geringe
+Trennschärfe; Fenster 364 sowie 11 und 12 nicht geprüft. Mittlere absolute Differenz der Prognosen 12,5 bzw. 13,2 €/MWh.
+
+**Probe** (Lauf 27.12. für den 28.12., Container, ohne Einreichung, Training und Prognose Exit 0; Pinball Ensemble, n = 1, beschreibend):
+Kopie von 07 9,50; ohne Wochenlast 09: 10,67, 10: 8,52, 11: 8,22, 12: 5,29; mit Vorwochenwert 11: 7,42, 12: 5,60.
+
+**Für die Auswertung:** R1-Tage kennzeichnen (Flag `R1:` im `run_log.json`).
 
 ## 8. Limitationen
 

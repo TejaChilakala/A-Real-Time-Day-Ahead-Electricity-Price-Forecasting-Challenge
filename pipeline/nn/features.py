@@ -59,7 +59,7 @@ def compact_frame(cutoff: str, frame: pd.DataFrame | None = None) -> pd.DataFram
     for c in ENS:
         if c in f:  # D-1 (ICON-D2) has no ensemble spread yet (decision E5, 06.12.2026)
             out[c] = day[c].transform("mean")
-    if icon_d1.is_d1(cutoff) and cutoff in icon_d1.WEEK_LOAD:  # D-1_08/09 only (E2); D-3/D-2 NN unchanged
+    if icon_d1.is_d1(cutoff) and cutoff in icon_d1.WEEK_LOAD and "load_week_min" in f:  # not in rule-R1 tables
         out["load_week_min"], out["load_week_max"] = f["load_week_min"], f["load_week_max"]
     # D-1_10/11/12 (08.12.2026): day-ahead load forecast of D (slot value + daily mean), JAO MaxBex aggregates
     # (slot value); EXAA of D (exaa_lag0) is picked up above with the exaa_lag columns.
