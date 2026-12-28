@@ -1,0 +1,51 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261227220503
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-1_08 -Submit
+Process ID: 14980
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-28 07:05, cutoff D-1_08, submit=True, prefit=False, prepare=False, finalize=False, jobs=2, waited for the lock 0 s
+code version a4600afb
+.......................................................                                                          [100%]
+55 passed in 41.53s
+20261227_03: exists leads=0 0.0 s
+20261227_06: exists leads=0 0.0 s
+20261228_03: exists leads=0 0.0 s
+20261228_06: not-yet leads=0 0.0 s files missing on server: {'u_10m': 27, 'v_10m': 27, 'aswdir_s': 105, 'aswdifd_s': 105
+, 'vmax_10m': 27, 't_2m': 27}
+[   31.0s] fetch ICON-D2 (DWD) {'returncode': 1, 'fetched_at': '2026-12-28T07:06:20+01:00'}
+[week_DE_LU] lade 2026-12-01_2026-12-29
+  Versuch 1/5 fehlgeschlagen (HTTP 599: {"uuAppErrorMap":{"uu-gateway-router/connectTimeout":{"id":"0b8b2684585d2a33e1d4
+54cc66690a8b","timestamp":"2026-12-28T06:06:26.537Z","type":"error","message":"Unable to access service within time limi
+); warte 10s
+[week_DE_LU] 892 Werte → data\training\entsoe\load_week_DE_LU.csv
+  Typen/Auflösung: A60/1440min, A61/1440min
+  fehlende Tage 9, unvollständige Tag/Typ-Kombinationen 0
+Manifest: data\training\entsoe\manifest_load.json
+[   73.5s] fetch week load {'returncode': 0}
+wrote C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\the_gas_day_index.csv: 453 gas days 2025-10-01..2026-12-27
+, missing 0
+appended 3 preliminary rows to C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\preliminary_log.csv
+[   88.2s] fetch gas {'rc_final': 0, 'rc_preliminary': 0}
+[  116.1s] inputs ok {'weather_run': '20261228_03'}
+[  116.1s] features {'n_days': 428}
+[  116.3s] input missing {'reason': 'target 2026-12-29 has incomplete inputs: week load'}
+[  116.3s] R0 wait {'final_attempt': False}
+FLAGS: ['target 2026-12-29 has incomplete inputs: week load: nothing submitted, waiting for the retry']
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261227220746
+**********************
