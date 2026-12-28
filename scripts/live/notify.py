@@ -83,7 +83,7 @@ def _eur(v) -> str:
 
 
 # shared with webapp/build_data.py (FALLBACK_MARKS there): flags that mean "handled by a fallback rule"
-FALLBACK_MARKS = ("R0:", "R2:", "night model used", "fallback to the older run", "waiting for the retry",
+FALLBACK_MARKS = ("R0:", "R1:", "R2:", "night model used", "fallback to the older run", "waiting for the retry",
                   "previous-day weather for dwind", "fallback NN without EXAA", "SQRA/ensemble skipped")
 
 

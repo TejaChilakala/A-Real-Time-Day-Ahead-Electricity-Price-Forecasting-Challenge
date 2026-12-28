@@ -382,6 +382,29 @@ def fill_week_load(cutoff: str, frames: list[pd.DataFrame], target: pd.Timestamp
                      f"(min {week.at[ref, 'load_week_min'] / 1000:.1f}, max {week.at[ref, 'load_week_max'] / 1000:.1f} GW)")
 
 
+WEEK_LOAD_DROP = ("D-1_09", "D-1_10", "D-1_11", "D-1_12")  # not 08: without the week-ahead load it is D-1_07 (E2)
+
+
+def week_load_published(target: pd.Timestamp) -> bool:
+    week = fb.week_load()
+    return target in week.index and bool(np.isfinite(week.loc[target, WEEK_LOAD_COLUMNS].to_numpy(float)).all())
+
+
+def without_week_load(cutoff: str, target: pd.Timestamp, night: bool) -> bool:
+    """Rule R1 (Teja 28.12.2026): no week-ahead load published for the target -> the models of this cut-off are
+    fitted and applied without its two columns. ENTSO-E publishes it once a week, so the night training already knows
+    and fits this variant instead of the regular one. Later runs follow the stored night models, whatever was
+    published since (a switch would need a LEAR refit before the cut-off); without night models the data decide."""
+    if cutoff not in WEEK_LOAD_DROP:
+        return False
+    if not night:
+        for name in ("nn_point", "nn_quantile"):
+            b = pf.load(pf.model_dir(cutoff, target) / f"{name}.pkl")
+            if b is not None:
+                return not set(WEEK_LOAD_COLUMNS) & set(b["cols"])
+    return not week_load_published(target)
+
+
 def missing_inputs(frame_live: pd.DataFrame, target: pd.Timestamp) -> list[str]:
     """Columns of the target row (live table) that are not finite, grouped by data source for the log."""
     rows = frame_live[pd.DatetimeIndex(frame_live.index.get_level_values(0)) == target]
@@ -874,6 +897,7 @@ def forecast(a, run: pd.Timestamp, target: pd.Timestamp, out: Path, lead: int, l
     """The forecast part of a run (fetch, features, LEAR/SQRA, NN, payloads, submission). Returns the failed
     submissions (None for --prefit/--lear-days/--backfill-only); raises NeedFallback (D-1) if an input is missing."""
     d1 = icon_d1.is_d1(a.cutoff)
+    r1 = False  # rule R1: this run works without the week-ahead load
     wl = a.cutoff in icon_d1.WEEK_LOAD  # LEAR week-load columns (D-1_08/09), as in the backtest
     if a.finalize and not a.skip_fetch:  # 09:53: everything else was fetched by the preparation run at 09:05
         fetch_maxbex(run, log)
@@ -888,9 +912,17 @@ def forecast(a, run: pd.Timestamp, target: pd.Timestamp, out: Path, lead: int, l
         icon_d1.write_cache(a.cutoff, frame, live=False)
         frame_live = icon_d1.build(a.cutoff, "live", log=lambda *_: None)
         frame_live = fill_previous_day(frame_live, frame, target, log)
+        r1 = not (a.lear_days or a.backfill_only) and without_week_load(a.cutoff, target, a.prefit and not a.prepare)
+        if r1:
+            frame, frame_live = (f.drop(columns=WEEK_LOAD_COLUMNS) for f in (frame, frame_live))
+            wl = False
+            log.step("R1 week load", model="without week load")
+            if not a.prefit:
+                log.flags.append(f"R1: week load of {target.date()} missing at the training, models without week load")
         if not (a.prefit or a.lear_days or a.backfill_only):
             fill_from_previous_day(a.cutoff, [frame, frame_live], target, log)  # rule R2
-            fill_week_load(a.cutoff, [frame, frame_live], target, log)
+            if not r1:
+                fill_week_load(a.cutoff, [frame, frame_live], target, log)
             icon_d1.write_cache(a.cutoff, frame, live=False)
         icon_d1.write_cache(a.cutoff, frame_live, live=True)
         if not (a.prefit or a.lear_days or a.backfill_only):
@@ -939,6 +971,8 @@ def forecast(a, run: pd.Timestamp, target: pd.Timestamp, out: Path, lead: int, l
             missing = [d for d in calib if any(d not in h.index.get_level_values(0) for h in hist.values())]
             missing = [d.tz_localize(cb.TZ) for d in missing if d.tz_localize(cb.TZ) in X.index
                        and (X_live is None or d.tz_localize(cb.TZ) in X_live.index)]
+            if r1:  # no backfill (~15 min per day in the night chain): SQRA calibrates on the stored days
+                missing = []
             log.step("history", calib_days=len(calib), missing=len(missing))
             if missing:
                 append_live(a.cutoff, run_lear_days(X, Y, missing, lead, a.jobs, X_live))
@@ -994,6 +1028,8 @@ def forecast(a, run: pd.Timestamp, target: pd.Timestamp, out: Path, lead: int, l
         missing = [d for d in calib if any(d not in h.index.get_level_values(0) for h in hist.values())]
         missing = [d.tz_localize(cb.TZ) for d in missing if d.tz_localize(cb.TZ) in X.index
                    and (X_live is None or d.tz_localize(cb.TZ) in X_live.index)]
+        if r1:  # as in the night run: no backfill, SQRA calibrates on the stored days
+            missing = []
         log.step("history", calib_days=len(calib), missing=len(missing))
         # time rule (09.12.2026, review): the SQRA history backfill and a LEAR fit without night model are only run
         # if they end before the fit budget (retry time / deadline - 5 min); else SQRA/ensemble are skipped here

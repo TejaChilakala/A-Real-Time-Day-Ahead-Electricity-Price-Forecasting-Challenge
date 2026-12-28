@@ -29,7 +29,7 @@ VERSION = OUT.with_name("version.json")  # build time only; the open app polls i
 WIDGET = OUT.with_name("widget.json")  # small extract for the iPhone widget (webapp/widget/widget.js)
 NAME = re.compile(r"^(D-\d(?:_\d{2}L?)?)_(\d{4}-\d{2}-\d{2})_(\d{4})(_prefit|_prep)?(_r0)?\.log$")  # _prep: -Prepare, _r0: -FallbackOnly
 # flags that mean "handled by a fallback rule"; same list as scripts/live/notify.py FALLBACK_MARKS
-FALLBACK_MARKS = ("R0:", "R2:", "night model used", "fallback to the older run", "waiting for the retry",
+FALLBACK_MARKS = ("R0:", "R1:", "R2:", "night model used", "fallback to the older run", "waiting for the retry",
                   "previous-day weather for dwind", "fallback NN without EXAA", "SQRA/ensemble skipped")
 STEP = re.compile(r"^\[\s*([\d.]+)s\]\s+(.+?)(?:\s+(\{.*\}))?\s*$")
 PATH = re.compile(r"[A-Z]:(\\{1,2}|/)Users\1[^\\/]+\1[Dd]ocuments\1dayahead\1")
