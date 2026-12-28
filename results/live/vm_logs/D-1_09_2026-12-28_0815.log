@@ -1,0 +1,51 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261227231503
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-1_09 -Submit
+Process ID: 13928
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-28 08:15, cutoff D-1_09, submit=True, prefit=False, prepare=False, finalize=False, jobs=2, waited for the lock 0 s
+code version fdec8c64
+.......................................................                                                          [100%]
+55 passed in 38.26s
+[   23.2s] fetch prices {'returncode': 0}
+20261227_03: exists leads=0 0.0 s
+20261227_06: exists leads=0 0.0 s
+20261228_03: exists leads=0 0.0 s
+20261228_06: ok leads=27 27.6 s
+[   52.0s] fetch ICON-D2 (DWD) {'returncode': 0, 'fetched_at': '2026-12-28T08:16:38+01:00'}
+[week_DE_LU] lade 2026-12-01_2026-12-29
+  Versuch 1/5 fehlgeschlagen (HTTP 599: {"uuAppErrorMap":{"uu-gateway-router/connectTimeout":{"id":"5a02896476de29bb9082
+addb6ce95b01","timestamp":"2026-12-28T07:16:44.661Z","type":"error","message":"Unable to access service within time limi
+); warte 10s
+[week_DE_LU] 892 Werte → data\training\entsoe\load_week_DE_LU.csv
+  Typen/Auflösung: A60/1440min, A61/1440min
+  fehlende Tage 9, unvollständige Tag/Typ-Kombinationen 0
+Manifest: data\training\entsoe\manifest_load.json
+[   92.9s] fetch week load {'returncode': 0}
+wrote C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\the_gas_day_index.csv: 453 gas days 2025-10-01..2026-12-27
+, missing 0
+appended 4 preliminary rows to C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\preliminary_log.csv
+[  102.6s] fetch gas {'rc_final': 0, 'rc_preliminary': 0}
+[  137.6s] inputs ok {'weather_run': '20261228_06'}
+[  137.6s] features {'n_days': 428}
+[  137.8s] input missing {'reason': 'target 2026-12-29 has incomplete inputs: week load'}
+[  137.8s] R0 wait {'final_attempt': False}
+FLAGS: ['target 2026-12-29 has incomplete inputs: week load: nothing submitted, waiting for the retry']
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261227231804
+**********************
