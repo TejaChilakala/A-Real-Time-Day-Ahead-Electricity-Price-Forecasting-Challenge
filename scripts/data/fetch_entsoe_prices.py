@@ -39,6 +39,7 @@ SERIES = {
 }
 QH_START = pd.Timestamp("2025-10-01", tz="Europe/Berlin")
 ENERGY_CHARTS = "https://api.energy-charts.info/price"
+EXAA_SITE = "https://www.exaa.at/data/trading-results"  # data behind the public page "Aktuelle Handelsergebnisse"
 
 
 def fillable_gaps(days_missing: list[str], now: pd.Timestamp | None = None) -> list[str]:
@@ -95,6 +96,90 @@ def fill_from_energy_charts(df: pd.DataFrame, days: list[str]) -> pd.DataFrame:
     add["resolution_min"], add["sequence"], add["business_type"], add["source"] = 15, 1, "A62", "energy-charts"
     out = pd.concat([df.assign(source=df.get("source", "entsoe")), add], ignore_index=True)
     return out.sort_values(["timestamp_utc", "resolution_min"]).reset_index(drop=True)
+
+
+def exaa_site_path(day: str) -> Path:
+    return OUT / "raw" / "exaa_site" / f"{day}.json.gz"
+
+
+def parse_exaa_site(doc, day: str) -> list[float] | None:
+    """The 96 quarter-hour prices (EUR/MWh, CET) of one delivery day, or None if the answer is not complete and plausible:
+    products Q01_1 ... Q24_4 in order, auction before the delivery day. Clock-change days are not supported."""
+    if not isinstance(doc, dict) or not str(doc.get("auction_day") or "") or not str(doc["auction_day"]) < day:
+        return None
+    q = (doc.get("data") or {}).get("q") or []
+    if [x.get("Product") for x in q] != [f"Q{h:02d}_{i}" for h in range(1, 25) for i in range(1, 5)]:
+        return None
+    try:
+        prices = [float(x["Price"]) for x in q]
+    except (TypeError, ValueError, KeyError):
+        return None
+    a, b = (pd.Timestamp(day) + pd.Timedelta(days=k) for k in (0, 1))
+    hours = (b.tz_localize("Europe/Berlin") - a.tz_localize("Europe/Berlin")) / pd.Timedelta(hours=1)
+    return prices if hours == 24 and all(abs(x) <= 10000 for x in prices) else None
+
+
+def cache_exaa_site() -> None:
+    """Store the EXAA prices (10:15 auction, Germany) of every delivery day the EXAA site currently offers.
+
+    The site only shows the latest delivery days, so they are kept at every fetch, also when ENTSO-E has them: a day missing
+    at ENTSO-E (first case 29./30.12.2026) can then be filled later, also as a training row. Only the auction day and
+    the 96 prices are stored. A backup source: any error is printed and never breaks the ENTSO-E fetch."""
+    import requests
+
+    try:
+        r = requests.get(EXAA_SITE, timeout=20)
+        r.raise_for_status()
+        for day in r.json()["days"]:
+            day = pd.Timestamp(day).strftime("%Y-%m-%d")
+            path = exaa_site_path(day)
+            if path.exists():
+                continue
+            r = requests.get(EXAA_SITE, params={"delivery_day": day, "market": "DE", "auction": "grey"}, timeout=20)
+            r.raise_for_status()
+            doc = r.json()
+            prices = parse_exaa_site(doc, day)
+            if prices is None:
+                print(f"  WARNING: exaa.at answer for {day} incomplete, not stored", flush=True)
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(gzip.compress(json.dumps({"auction_day": doc["auction_day"], "q": prices}).encode(), mtime=0))
+            print(f"  [exaa] {day} stored from exaa.at (auction {doc['auction_day']})", flush=True)
+    except Exception as e:
+        print(f"  WARNING: exaa.at not available: {type(e).__name__}: {e}", flush=True)
+
+
+def exaa_site_rows(day: str) -> pd.DataFrame | None:
+    """Stored exaa.at prices of one delivery day in the format of the ENTSO-E series, None if not stored."""
+    path = exaa_site_path(day)
+    if not path.exists():
+        return None
+    ts = pd.date_range(pd.Timestamp(day, tz="Europe/Berlin"), periods=96, freq="15min")
+    return pd.DataFrame({"timestamp_utc": ts.tz_convert("UTC"), "timestamp_berlin": ts,
+                         "price_eur_mwh": json.loads(gzip.decompress(path.read_bytes()))["q"],
+                         "resolution_min": 15, "sequence": 2, "business_type": "A62", "source": "exaa.at"})
+
+
+def fill_from_exaa_site(df: pd.DataFrame, days: list[str]) -> pd.DataFrame:
+    """Add EXAA delivery days that are missing at ENTSO-E from the stored exaa.at prices (source="exaa.at")."""
+    add = [x for x in map(exaa_site_rows, days) if x is not None]
+    if not add:
+        return df
+    base = [df.assign(source="entsoe")] if len(df) else []
+    return pd.concat(base + add, ignore_index=True).sort_values(["timestamp_utc", "resolution_min"]).reset_index(drop=True)
+
+
+def compare_exaa_site(df: pd.DataFrame, start_day: str, end_day: str) -> dict[str, float]:
+    """Largest absolute difference (EUR/MWh) between ENTSO-E and exaa.at per delivery day that both sources have."""
+    out = {}
+    for d in pd.date_range(start_day, end_day).strftime("%Y-%m-%d"):
+        x = exaa_site_rows(d)
+        if x is None or df.empty:
+            continue
+        m = x.merge(df[df.resolution_min == 15], on="timestamp_utc", suffixes=("", "_entsoe"))
+        if len(m):
+            out[d] = round(float((m.price_eur_mwh - m.price_eur_mwh_entsoe).abs().max()), 4)
+    return out
 
 
 def fetch_series(name: str, start_day: str, end_day: str, refresh: bool) -> pd.DataFrame:
@@ -177,7 +262,10 @@ def merge_with_stored(path: Path, new: pd.DataFrame, start_day: str, end_day: st
     for c in ("resolution_min", "ts_id", "sequence"):  # keep integers integer (NaN rows from energy-charts)
         if c in df.columns:
             df[c] = pd.to_numeric(df[c]).astype("Int64")
-    return df[[c for c in old.columns if c in df.columns]], first
+    cols = [c for c in old.columns if c in df.columns]
+    if "source" not in cols and (df["source"] != "entsoe").any():
+        cols.append("source")
+    return df[cols], first
 
 
 def main() -> None:
@@ -203,6 +291,16 @@ def main() -> None:
                 ec = df[df.get("source", pd.Series("entsoe", index=df.index)) == "energy-charts"]
                 filled = sorted(set(ec.timestamp_berlin.astype(str).str[:10]) & set(gaps))
                 print(f"  [sdac] bei ENTSO-E fehlend: {gaps}; aus energy-charts ergänzt: {filled}")
+        elif name == "exaa":
+            cache_exaa_site()
+            diff = compare_exaa_site(df, args.start, args.end)
+            if diff:
+                print(f"  [exaa] max. difference ENTSO-E vs. exaa.at: {diff}")
+            gaps = coverage(df, args.start, args.end, name)["days_missing"]
+            if gaps:
+                df = fill_from_exaa_site(df, gaps)
+                filled = [d for d in gaps if exaa_site_path(d).exists()]
+                print(f"  [exaa] missing at ENTSO-E: {gaps}; filled from exaa.at: {filled}")
         out = OUT / f"day_ahead_prices_DE_LU_{name}.csv"
         out.parent.mkdir(parents=True, exist_ok=True)
         start = args.start
@@ -221,7 +319,7 @@ def main() -> None:
             "delivery_days": [start, args.end],
             "fetched_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "rows": len(df),
-            **({"filled_from_energy_charts": filled} if filled else {}),
+            **({"filled_from_energy_charts" if name == "sdac" else "filled_from_exaa_site": filled} if filled else {}),
             **cov,
         }
         print(f"[{name}] {len(df)} Werte → {out.relative_to(ea.REPO_ROOT)}; "

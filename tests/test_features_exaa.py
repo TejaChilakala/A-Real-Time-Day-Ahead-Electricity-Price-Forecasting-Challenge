@@ -67,14 +67,15 @@ def test_live_level_exaa_falls_back_without_exaa_columns():
 
 # --- EXAA age and previous-day spread (D-1_12 optimisation, 15.12.2026) ---
 
-def test_auction_age_weekdays_and_holidays():
-    days = pd.date_range("2026-12-07", "2026-12-31")
+def test_auction_age_follows_the_exaa_trading_calendar():
+    days = pd.date_range("2026-12-07", "2027-01-11")
     age = dict(zip(days.strftime("%m-%d"), fx.auction_age(days)))
-    assert age["12-08"] == 1 and age["12-12"] == 1  # Tue..Sat after a working day
-    assert age["12-09"] == 2  # 08.12. is an Austrian holiday (Maria Empfaengnis): cleared on Mon 07.12.
+    assert age["12-08"] == age["12-09"] == age["12-12"] == 1  # 08.12. is a trading day at EXAA
     assert age["12-13"] == 2 and age["12-14"] == 3  # Sunday, Monday from the Friday auction
-    assert age["12-25"] == 1  # auction Thu 24.12. (assumed working day)
-    assert age["12-26"] == 2 and age["12-27"] == 3 and age["12-28"] == 4  # 25./26.12. holidays
+    assert [age[f"12-{d}"] for d in (24, 25, 26, 27, 28, 29)] == [1, 2, 3, 4, 5, 1]  # no auction on 24. and 25.12.
+    assert [age[f"01-0{d}"] for d in range(1, 8)] == [2, 3, 4, 5, 1, 1, 1]  # none on 31.12./01.01., auction on 06.01.
+    with pytest.raises(ValueError):
+        fx.auction_age([pd.Timestamp("2030-01-01")])
     assert fx.auction_age([]).shape == (0,)
 
 
