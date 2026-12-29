@@ -653,6 +653,52 @@ B6 mit Q5-Median: Herbst 16,95, Dezember 33,48 (B6 mit Q0: 16,78 / 33,37).
   wie im Backtest. Beobachtung (vorbestehend): beim Replay holt `resolve_targets` die Arena-Frist des nächsten offenen
   Liefertags (17.12.); die Payload-Dateien eines Replays sind deshalb nicht wörtlich zu nehmen, live passt es.
 
+### 5.14 Wetteränderung seit der EXAA-Auktion (vorab registriert 29.12., Cloud, Branch `claude/clever-cray-xtv8d4`)
+
+**Anlass.** Live 09.–28.12. (n = 20 Liefertage) entfallen 62 % des RMSE von D-1_12 auf die 8 Tage, an denen der EXAA-Preis
+2 bis 4 Tage alt ist (Auktionen nur an österreichischen Werktagen).
+
+**Merkmal** (`pipeline/features/exaa_surprise.py`, Tests `tests/test_exaa_surprise.py`): aktuelle ICON-D2-Prognose minus
+IFS-Prognose vom Morgen der EXAA-Auktion (Alter 2: IFS lead 2, Alter ≥ 3: lead 3; bei Alter 4 also unterschätzt), Tagesmittel
+für Wind Land, Wind Offshore, Strahlung; IFS → ICON über eine expandierende Regression auf früheren Tagen, in Standardabweichungen,
+0 an frischen Tagen. **Niveaukorrektur:** Ridge (λ = 5, nur frühere alte Tage, mindestens 15) von SDAC − EXAA (Tagesmittel) auf die
+drei Änderungen und den Vortags-Spread; ergibt einen korrigierten EXAA-Preis an alten Tagen.
+
+**Varianten und Regel** (Liste vor jedem Ergebnis committet, `scripts/analysis/nn_d1_12_exaa_surprise.py` →
+`reports/nn_tuning/D-1_12_exaa_surprise.json`): NN zulässig bei ≥ +2 % im Sommer oder Herbst und ≥ −2 % im jeweils anderen und im
+Dezember; Ensemble bei ≥ +2 % im Herbst und ≥ −2 % im Dezember (kein LEAR-Backtest im Sommer). GW zweiseitig, Holm je Gruppe.
+Sommer 05.06.–31.08. (n = 86, 27 alt), Herbst 01.09.–30.11. (n = 91, 27 alt), Dezember 01.–27.12. (n = 27, 9 alt).
+Verlust: RMSE/Tag (Punkt), Pinball/Tag (Quantil).
+
+| Variante | Sommer | Herbst | Dezember | GW p (Holm) Herbst | zulässig |
+| --- | --- | --- | --- | --- | --- |
+| Quantil Q0 (= V4, live) | 3,68 | 4,28 | 6,66 | – | Basis |
+| Q0S: + Wetteränderung als Eingabe | 3,62 (+1,5 %) | 4,28 (+0,1 %) | 6,44 (+3,3 %) | 1,00 | nein |
+| Punkt P6 (live) | 14,89 | 18,29 | 24,37 | – | Basis |
+| P6S: + Wetteränderung als Eingabe | 14,81 (+0,5 %) | 18,05 (+1,3 %) | 23,67 (+2,9 %) | 0,35 | nein |
+| P6C: korrigierter EXAA-Preis an alten Tagen | 14,75 (+0,9 %) | 17,79 (+2,7 %) | 24,03 (+1,4 %) | 0,44 | **ja** |
+| Ensemble B6 (live) | – | 16,78 | 23,74 | – | Basis |
+| S1: B6 mit Q0S-Median | – | 16,68 (+0,6 %) | 23,56 (+0,7 %) | 1,00 | nein |
+| S2: alte Tage (Q0-Median + LEAR + korrigierter EXAA)/3 | – | 16,88 (−0,6 %) | 23,60 (+0,6 %) | 0,69 | nein |
+| S3: S1 und S2 | – | 16,80 (−0,1 %) | 23,41 (+1,4 %) | 0,60 | nein |
+
+**Nur alte Tage, P6 → P6C** (mittlere Verringerung des RMSE in €/MWh, 95-%-t-Intervall, nachträglich berechnet, beschreibend):
+Sommer 0,71 [0,29; 1,13], Herbst 1,26 [−0,03; 2,55], Dezember 1,63 [−1,03; 4,28]. EXAA allein: Herbst 29,48 → 28,09,
+Dezember 30,04 → 28,49. 95-%-Überdeckung Q0S 0,945 im Herbst (Q0 0,942).
+
+**Einordnung.**
+- Die Wetteränderung erklärt einen Teil des Niveaufehlers (Korrelation mit SDAC − EXAA −0,39 an 137 alten Tagen, −0,07 an frischen),
+  aber die Prognosen gewinnen kaum. Mögliche Erklärung (nicht getestet): NN und LEAR sehen das aktuelle Wetter bereits, und B6
+  lässt EXAA an alten Tagen ohnehin weg.
+- P6C besteht die Regel, der Unterschied ist aber nicht signifikant. P6C (17,79) bleibt im Herbst schlechter als B6 (16,78) und
+  beträfe nur die Punkt-Einreichung des NN-Accounts.
+- Der große Fehler vom 14.12. bleibt (B6 54,2, S2 58,0): Die Windprognose hatte sich dort kaum geändert.
+- Einschränkungen: alle Tage waren gesehen (In-Sample-Charakter), nur 9 alte Tage im Dezember, die LEAR-Werte ab 15.12. sind
+  Live-Werte der VM.
+
+**Status:** live unverändert. Über P6C entscheidet Teja; dafür bräuchte der 12-Uhr-Lauf zusätzlich die IFS-Merkmale von D-2 und D-3
+samt Rückfall. Verbleibende alte Liefertage bis 10.01. nach dem EXAA-Kalender: 02., 03., 04., 07. und 10.01.
+
 ## 6. Entscheidungen
 
 | Nr. | Inhalt | Datum / wer | Begründung | Status |

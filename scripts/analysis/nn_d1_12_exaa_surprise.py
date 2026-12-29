@@ -30,6 +30,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.stats import t
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(REPO), str(REPO / "scripts" / "analysis")]
@@ -101,6 +102,12 @@ def read(p: Path) -> pd.DataFrame:
     return pd.read_csv(p, parse_dates=["delivery_date"]).set_index(["delivery_date", "mtu"]).sort_index()
 
 
+def ci95(d: pd.Series) -> list[float]:
+    """Mean daily loss reduction with its 95 % t interval over days (no autocorrelation correction)."""
+    h = t.ppf(0.975, len(d) - 1) * d.std() / len(d) ** 0.5
+    return [round(float(v), 2) for v in (d.mean(), d.mean() - h, d.mean() + h)]
+
+
 def evaluate(live_lear: Path) -> None:
     from nn_d2_variants import _gw
     from week_load_ablation import daily_loss
@@ -141,11 +148,14 @@ def evaluate(live_lear: Path) -> None:
             if X.empty:
                 continue
             o = oldd.reindex(X.index)
+            o = o.astype(bool)
             r = {"n": len(X), "n_old": int(o.sum()),
                  "loss": X.mean().round(2).to_dict(), "loss_old": X[o].mean().round(2).to_dict(),
                  "loss_fresh": X[~o].mean().round(2).to_dict(),
                  "gain_pct": {c: round(100 * (1 - X[c].mean() / X[ref].mean()), 2) for c in X.columns[1:]},
                  "gw_p": {c: round(float(_gw(X[ref], X[c], "quantile" if g == "quantile" else "point")), 4) for c in X.columns[1:]}}
+            r["diff_ci95"] = {c: ci95(X[ref] - X[c]) for c in X.columns[1:]}  # descriptive, added after the results
+            r["diff_ci95_old"] = {c: ci95((X[ref] - X[c])[o]) for c in X.columns[1:]}
             if g == "quantile":
                 i = y.index[(day >= a) & (day <= b)]
                 r["cov95"] = {k: round(float(((y[i] >= v["q0.025"].reindex(i)) & (y[i] <= v["q0.975"].reindex(i))).mean()), 3) for k, v in q.items()}
