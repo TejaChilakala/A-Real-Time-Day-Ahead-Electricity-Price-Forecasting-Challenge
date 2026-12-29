@@ -697,7 +697,8 @@ Dezember 30,04 → 28,49. 95-%-Überdeckung Q0S 0,945 im Herbst (Q0 0,942).
   Live-Werte der VM.
 
 **Status:** live unverändert. Über P6C entscheidet Teja; dafür bräuchte der 12-Uhr-Lauf zusätzlich die IFS-Merkmale von D-2 und D-3
-samt Rückfall. Verbleibende alte Liefertage bis 10.01. nach dem EXAA-Kalender: 02., 03., 04., 07. und 10.01.
+samt Rückfall. Verbleibende alte Liefertage bis 10.01. nach dem
+offiziellen EXAA-Handelskalender: 01., 02., 03., 04. und 10.01. (korrigiert 29.12., siehe 7.12).
 
 ## 6. Entscheidungen
 
@@ -1124,6 +1125,23 @@ Trennschärfe; Fenster 364 sowie 11 und 12 nicht geprüft. Mittlere absolute Dif
 Kopie von 07 9,50; ohne Wochenlast 09: 10,67, 10: 8,52, 11: 8,22, 12: 5,29; mit Vorwochenwert 11: 7,42, 12: 5,60.
 
 **Für die Auswertung:** R1-Tage kennzeichnen (Flag `R1:` im `run_log.json`).
+
+### 7.12 EXAA-Preise fehlen bei ENTSO-E (28./29.12.2026, Rückfall noch nicht gebaut)
+
+- **Befund:** Für die Liefertage 29. und 30.12. liefert ENTSO-E keine EXAA-Preise (sequence 2), auch am Folgetag nicht
+  (`manifest_prices.json`, Abruf 29.12. 11:41: `days_missing` 29. und 30.12.). SDAC kommt normal. An den 20 Lauftagen
+  08.–27.12. war EXAA in D-2 und D-1_12 immer vollständig.
+- **Die Auktionen fanden statt:** EXAA zeigt auf der eigenen Seite alle 96 Viertelstunden für DE (Auktionstage 28. und 29.12.,
+  Tagesmittel Base 58,70 und 78,79 €/MWh). Die Lücke liegt also zwischen EXAA und ENTSO-E, nicht am Markt; Ursache unbekannt.
+- **Folge:** D-2 am 28. und 29.12. je 2 von 6 Einreichungen (NN ohne EXAA um 11:40, Regel 10.3n), D-1_12 an beiden Tagen
+  6 von 6 als Kopie von D-1_11 (R0).
+- **Gesichert:** `data/training/exaa_site/DE_grey_<Liefertag>.json` (Quelle
+  `https://www.exaa.at/data/trading-results?delivery_day=<Tag>&market=DE&auction=grey`; der Endpunkt lieferte am 29.12. nur
+  die Liefertage 29. und 30.12., ältere leer). Gleichheit mit der ENTSO-E-Reihe noch ungeprüft (kein gemeinsamer Tag).
+- **Kalender:** `pipeline/features/exaa.py:auction_age` nimmt österreichische Feiertage an. Laut EXAA-Handelskalender 2026/2027 ist
+  zusätzlich am Karfreitag, 24.12. und 31.12. keine Auktion, dafür am 06.01., 04.06. und 08.12.2026 eine.
+  Betroffen live: Liefertag 09.12. galt als alt, war aber frisch; 25.12. galt als frisch, war aber 2 Tage alt; 01.01. gilt als frisch, ist aber 2 Tage alt;
+  07.01. gilt als alt, ist aber frisch. Auch die Backtests in 5.9–5.14 nutzen die Annahme. Noch nicht korrigiert.
 
 ## 8. Limitationen
 
