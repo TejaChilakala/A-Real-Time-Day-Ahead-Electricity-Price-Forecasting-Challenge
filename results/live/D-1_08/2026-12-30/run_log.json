@@ -1,0 +1,57 @@
+{
+ "steps": [
+  {
+   "step": "start",
+   "t_s": 0.0,
+   "cutoff": "D-1_08",
+   "run_date": "2026-12-29",
+   "target": "2026-12-30",
+   "jobs": 2
+  },
+  {
+   "step": "fetch prices",
+   "t_s": 19.6,
+   "returncode": 0
+  },
+  {
+   "step": "fetch ICON-D2 (DWD)",
+   "t_s": 22.7,
+   "returncode": 1,
+   "fetched_at": "2026-12-29T07:06:12+01:00"
+  },
+  {
+   "step": "fetch week load",
+   "t_s": 39.5,
+   "returncode": 0
+  },
+  {
+   "step": "fetch gas",
+   "t_s": 47.6,
+   "rc_final": 0,
+   "rc_preliminary": 0
+  },
+  {
+   "step": "inputs ok",
+   "t_s": 75.6,
+   "weather_run": "20261229_03"
+  },
+  {
+   "step": "features",
+   "t_s": 75.6,
+   "n_days": 429
+  },
+  {
+   "step": "input missing",
+   "t_s": 75.9,
+   "reason": "target 2026-12-30 has incomplete inputs: week load"
+  },
+  {
+   "step": "R0 wait",
+   "t_s": 75.9,
+   "final_attempt": false
+  }
+ ],
+ "flags": [
+  "target 2026-12-30 has incomplete inputs: week load: nothing submitted, waiting for the retry"
+ ]
+}
