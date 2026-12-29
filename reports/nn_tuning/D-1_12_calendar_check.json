@@ -1,0 +1,94 @@
+{
+ "quantile": {
+  "autumn": {
+   "n": 91,
+   "loss_old_calendar": 4.279,
+   "loss_new_calendar": 4.275,
+   "gain_pct": 0.09,
+   "gain_ci95": [
+    0.0,
+    -0.05,
+    0.06
+   ]
+  },
+  "december": {
+   "n": 27,
+   "loss_old_calendar": 6.656,
+   "loss_new_calendar": 6.486,
+   "gain_pct": 2.55,
+   "gain_ci95": [
+    0.17,
+    -0.17,
+    0.51
+   ]
+  },
+  "days_with_changed_age": {
+   "2026-12-09": {
+    "old": 6.44,
+    "new": 2.32,
+    "age": 1.0
+   },
+   "2026-12-25": {
+    "old": 2.08,
+    "new": 2.51,
+    "age": 2.0
+   },
+   "2026-12-26": {
+    "old": 4.6,
+    "new": 3.46,
+    "age": 3.0
+   },
+   "2026-12-27": {
+    "old": 13.71,
+    "new": 12.72,
+    "age": 4.0
+   }
+  }
+ },
+ "point": {
+  "autumn": {
+   "n": 91,
+   "loss_old_calendar": 18.288,
+   "loss_new_calendar": 18.249,
+   "gain_pct": 0.21,
+   "gain_ci95": [
+    0.04,
+    -0.04,
+    0.12
+   ]
+  },
+  "december": {
+   "n": 27,
+   "loss_old_calendar": 24.365,
+   "loss_new_calendar": 24.004,
+   "gain_pct": 1.48,
+   "gain_ci95": [
+    0.36,
+    -0.07,
+    0.79
+   ]
+  },
+  "days_with_changed_age": {
+   "2026-12-09": {
+    "old": 16.39,
+    "new": 14.89,
+    "age": 1.0
+   },
+   "2026-12-25": {
+    "old": 9.21,
+    "new": 8.98,
+    "age": 2.0
+   },
+   "2026-12-26": {
+    "old": 16.91,
+    "new": 14.98,
+    "age": 3.0
+   },
+   "2026-12-27": {
+    "old": 31.71,
+    "new": 27.75,
+    "age": 4.0
+   }
+  }
+ }
+}

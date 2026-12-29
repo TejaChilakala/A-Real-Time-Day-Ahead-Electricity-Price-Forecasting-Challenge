@@ -1126,7 +1126,7 @@ Kopie von 07 9,50; ohne Wochenlast 09: 10,67, 10: 8,52, 11: 8,22, 12: 5,29; mit 
 
 **Für die Auswertung:** R1-Tage kennzeichnen (Flag `R1:` im `run_log.json`).
 
-### 7.12 EXAA-Preise fehlen bei ENTSO-E (28./29.12.2026, Rückfall noch nicht gebaut)
+### 7.12 EXAA-Preise fehlen bei ENTSO-E (28./29.12.2026; Ersatzquelle und Kalenderkorrektur gebaut, noch nicht auf `main`)
 
 - **Befund:** Für die Liefertage 29. und 30.12. liefert ENTSO-E keine EXAA-Preise (sequence 2), auch am Folgetag nicht
   (`manifest_prices.json`, Abruf 29.12. 11:41: `days_missing` 29. und 30.12.). SDAC kommt normal. An den 20 Lauftagen
@@ -1135,13 +1135,24 @@ Kopie von 07 9,50; ohne Wochenlast 09: 10,67, 10: 8,52, 11: 8,22, 12: 5,29; mit 
   Tagesmittel Base 58,70 und 78,79 €/MWh). Die Lücke liegt also zwischen EXAA und ENTSO-E, nicht am Markt; Ursache unbekannt.
 - **Folge:** D-2 am 28. und 29.12. je 2 von 6 Einreichungen (NN ohne EXAA um 11:40, Regel 10.3n), D-1_12 an beiden Tagen
   6 von 6 als Kopie von D-1_11 (R0).
-- **Gesichert:** `data/training/exaa_site/DE_grey_<Liefertag>.json` (Quelle
-  `https://www.exaa.at/data/trading-results?delivery_day=<Tag>&market=DE&auction=grey`; der Endpunkt lieferte am 29.12. nur
-  die Liefertage 29. und 30.12., ältere leer). Gleichheit mit der ENTSO-E-Reihe noch ungeprüft (kein gemeinsamer Tag).
-- **Kalender:** `pipeline/features/exaa.py:auction_age` nimmt österreichische Feiertage an. Laut EXAA-Handelskalender 2026/2027 ist
-  zusätzlich am Karfreitag, 24.12. und 31.12. keine Auktion, dafür am 06.01., 04.06. und 08.12.2026 eine.
-  Betroffen live: Liefertag 09.12. galt als alt, war aber frisch; 25.12. galt als frisch, war aber 2 Tage alt; 01.01. gilt als frisch, ist aber 2 Tage alt;
-  07.01. gilt als alt, ist aber frisch. Auch die Backtests in 5.9–5.14 nutzen die Annahme. Noch nicht korrigiert.
+- **Ersatzquelle exaa.at** (`scripts/data/fetch_entsoe_prices.py`, Tests `tests/test_exaa_site_fill.py`): Jeder EXAA-Abruf sichert die auf
+  `https://www.exaa.at/data/trading-results` angebotenen Liefertage (am 29.12. zwei) als Auktionstag + 96 Preise unter
+  `data/training/entsoe/raw/exaa_site/<Tag>.json.gz`. Fehlt ein Tag bei ENTSO-E, wird er daraus ergänzt (Spalte `source = exaa.at`), auch als
+  Trainingszeile. ENTSO-E hat Vorrang. Gespeichert wird nur bei 96 vollständigen Produkten und Auktionstag vor dem Liefertag; ein Fehler
+  der Seite bricht den Abruf nie ab. Das Log zeigt die Quelle, der Lauf bekommt ein Flag (gelb). Tage mit Zeitumstellung sind nicht abgedeckt.
+- **Noch ungeprüft:** Gleichheit mit der ENTSO-E-Reihe (kein gemeinsamer Tag; der Abruf protokolliert ab dann die maximale
+  Differenz) und die Uhrzeit, ab der die Seite die Preise zeigt. Das Mittel der Viertelstundenpreise entspricht dem Stundenpreis auf 0,005 €/MWh.
+- **Datennutzung:** Historische EXAA-Daten vertreibt die Wiener Börse; ob die Ablage im öffentlichen Repo zulässig ist, ist nicht geklärt.
+- **Probelauf** (Cloud, Stand `main` plus Änderung, Lauftag 29.12., ENTSO-E-Lücke nachgestellt, Nachttraining und Wiederholung, ohne Einreichung):
+  D-2 und D-1_12 Exit 0, alle vier Prognosen (Punkt-NN, Quantil-NN, SQRA, Ensemble) mit je 96 Werten, Nachtmodelle ohne
+  Neufit verwendet. D-1_12 rechnet das Ensemble wieder als B6 mit EXAA (Mittel 80,9 €/MWh). Payload-Schritt nicht prüfbar (Arena-API in der Cloud gesperrt).
+- **Kalender korrigiert:** `pipeline/features/exaa.py:auction_age` nutzt jetzt den offiziellen EXAA-Handelskalender 2026/2027 (`EXAA_CLOSED`) statt der
+  österreichischen Feiertage: keine Auktion am Karfreitag, 24.12. und 31.12., dafür am 06.01., 04.06. und 08.12.2026 eine. Für 2025 ist der
+  Kalender nicht mehr online, gleiche Regel, 26.12.2025 als geschlossen angenommen. Vorher falsch: Liefertag 09.12. galt als alt, war
+  aber frisch; 25.12. und 01.01. galten als frisch, sind aber 2 Tage alt; 07.01. galt als alt, ist aber frisch.
+- **Wirkung der Korrektur** (`scripts/analysis/nn_d1_12_calendar_check.py` → `reports/nn_tuning/D-1_12_calendar_check.json`, Fehlerkorrektur, keine
+  Auswahlregel): Quantil-NN Pinball Herbst (n = 91) 4,279 → 4,275, Dezember (n = 27) 6,66 → 6,49 (+2,6 %); Punkt-NN RMSE Herbst
+  18,29 → 18,25, Dezember 24,37 → 24,00 (+1,5 %). Alle 95-%-Intervalle enthalten 0. Die Backtests in 5.9–5.14 nutzen noch den alten Kalender.
 
 ## 8. Limitationen
 
