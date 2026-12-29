@@ -1,0 +1,179 @@
+{
+ "steps": [
+  {
+   "step": "start",
+   "t_s": 0.0,
+   "cutoff": "D-1_11",
+   "run_date": "2026-12-29",
+   "target": "2026-12-30",
+   "jobs": 2
+  },
+  {
+   "step": "fetch prices",
+   "t_s": 20.9,
+   "returncode": 0
+  },
+  {
+   "step": "fetch ICON-D2 (DWD)",
+   "t_s": 21.9,
+   "returncode": 0,
+   "fetched_at": "2026-12-29T10:31:13+01:00"
+  },
+  {
+   "step": "fetch day-ahead load",
+   "t_s": 107.3,
+   "returncodes": {
+    "DE_LU": 0,
+    "FR": 0,
+    "NL": 0,
+    "AT": 0
+   },
+   "fetched_at": "2026-12-29T10:32:39+01:00"
+  },
+  {
+   "step": "fetch MaxBex",
+   "t_s": 112.2,
+   "returncode": 0,
+   "fetched_at": "2026-12-29T10:32:44+01:00",
+   "delivery_day": "2026-12-30",
+   "complete": true
+  },
+  {
+   "step": "fetch week load",
+   "t_s": 130.8,
+   "returncode": 0
+  },
+  {
+   "step": "fetch gas",
+   "t_s": 138.4,
+   "rc_final": 0,
+   "rc_preliminary": 0
+  },
+  {
+   "step": "R1 week load",
+   "t_s": 179.1,
+   "model": "without week load"
+  },
+  {
+   "step": "inputs ok",
+   "t_s": 179.7,
+   "weather_run": "20261229_06"
+  },
+  {
+   "step": "features",
+   "t_s": 179.7,
+   "n_days": 429
+  },
+  {
+   "step": "history",
+   "t_s": 180.2,
+   "calib_days": 60,
+   "missing": 0
+  },
+  {
+   "step": "LEAR source",
+   "t_s": 339.0,
+   "prefit": [
+    56,
+    112,
+    364
+   ],
+   "fitted_now": []
+  },
+  {
+   "step": "LEAR target",
+   "t_s": 339.1,
+   "windows": [
+    56,
+    112,
+    364
+   ],
+   "sklearn_convergence_warnings": 0
+  },
+  {
+   "step": "SQRA",
+   "t_s": 344.1,
+   "q_mean": 83.19,
+   "width95": 64.1
+  },
+  {
+   "step": "NN point",
+   "t_s": 344.5,
+   "mean": 62.41,
+   "source": "prefit",
+   "config_from": "D-1_11",
+   "best_epochs": [
+    28,
+    28,
+    18,
+    17,
+    24
+   ],
+   "n_train_rows": 34560,
+   "seed_sd_mean": 7.84
+  },
+  {
+   "step": "NN",
+   "t_s": 344.9,
+   "q_mean": 87.83,
+   "width95": 124.99,
+   "source": "prefit",
+   "config_from": "D-1_11",
+   "best_epochs": [
+    6,
+    4,
+    3,
+    6,
+    11
+   ],
+   "n_train_rows": 34560,
+   "seed_sd_mean": 6.05
+  },
+  {
+   "step": "payloads",
+   "t_s": 345.5,
+   "deadline_point": "2026-12-29 12:00:00+01:00",
+   "deadline_quantile": "2026-12-29 12:00:00+01:00",
+   "quantiles": [
+    0.025,
+    0.25,
+    0.5,
+    0.75,
+    0.975
+   ]
+  },
+  {
+   "step": "submitted ensemble point",
+   "t_s": 345.6,
+   "response": "{'submission_id': 312114, 'submission_ids': [312114], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-29T09:36:3"
+  },
+  {
+   "step": "submitted ensemble quantile",
+   "t_s": 345.7,
+   "response": "{'submission_id': 312115, 'submission_ids': [312115], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-29T09:36:3"
+  },
+  {
+   "step": "submitted sqra point",
+   "t_s": 345.8,
+   "response": "{'submission_id': 312116, 'submission_ids': [312116], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-29T09:36:3"
+  },
+  {
+   "step": "submitted sqra quantile",
+   "t_s": 345.9,
+   "response": "{'submission_id': 312117, 'submission_ids': [312117], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-29T09:36:3"
+  },
+  {
+   "step": "submitted nn point",
+   "t_s": 346.0,
+   "response": "{'submission_id': 312118, 'submission_ids': [312118], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-29T09:36:3"
+  },
+  {
+   "step": "submitted nn quantile",
+   "t_s": 346.1,
+   "response": "{'submission_id': 312119, 'submission_ids': [312119], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-29T09:36:3"
+  }
+ ],
+ "flags": [
+  "R1: week load of 2026-12-30 missing at the training, models without week load"
+ ]
+}
