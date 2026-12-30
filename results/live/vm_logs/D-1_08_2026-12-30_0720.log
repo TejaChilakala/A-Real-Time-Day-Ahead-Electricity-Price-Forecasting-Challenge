@@ -1,0 +1,48 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261229222006
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-1_08 -Retry -Submit
+Process ID: 2872
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-30 07:20, cutoff D-1_08, submit=True, prefit=False, prepare=False, finalize=False, jobs=2, waited for the lock 0 s
+code version 731f262d
+..............................................................                                                   [100%]
+62 passed in 38.18s
+30T06:21:5", 'fallback_from': 'D-1_07'}
+[   69.9s] submitted ensemble quantile {'response': "{'submission_id': 315486, 'submission_ids': [315486], 'status': 'pe
+nding', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-
+12-30T06:21:5", 'fallback_from': 'D-1_07'}
+[   70.1s] submitted sqra point {'response': "{'submission_id': 315487, 'submission_ids': [315487], 'status': 'pending',
+ 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-30T0
+6:21:5", 'fallback_from': 'D-1_07'}
+[   70.2s] submitted sqra quantile {'response': "{'submission_id': 315488, 'submission_ids': [315488], 'status': 'pendin
+g', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-3
+0T06:21:5", 'fallback_from': 'D-1_07'}
+[   70.3s] submitted nn point {'response': "{'submission_id': 315489, 'submission_ids': [315489], 'status': 'pending', '
+message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-30T06:
+21:5", 'fallback_from': 'D-1_07'}
+[   70.4s] submitted nn quantile {'response': "{'submission_id': 315490, 'submission_ids': [315490], 'status': 'pending'
+, 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-30T
+06:21:5", 'fallback_from': 'D-1_07'}
+[   70.4s] R0 fallback {'reason': 'target 2026-12-31 has incomplete inputs: week load', 'used': {'ensemble point': 'D-1_
+07', 'ensemble quantile': 'D-1_07', 'sqra point': 'D-1_07', 'sqra quantile': 'D-1_07', 'nn point': 'D-1_07', 'nn quantil
+e': 'D-1_07'}, 'failed': []}
+FLAGS: ['R0: target 2026-12-31 has incomplete inputs: week load; submitted the payloads of D-1_07 (ensemble point, ensem
+ble quantile, nn point, nn quantile, sqra point, sqra quantile)']
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261229222159
+**********************

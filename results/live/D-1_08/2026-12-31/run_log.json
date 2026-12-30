@@ -10,48 +10,93 @@
   },
   {
    "step": "fetch prices",
-   "t_s": 19.2,
+   "t_s": 20.1,
    "returncode": 0
   },
   {
    "step": "fetch ICON-D2 (DWD)",
-   "t_s": 22.3,
+   "t_s": 23.2,
    "returncode": 1,
-   "fetched_at": "2026-12-30T07:06:10+01:00"
+   "fetched_at": "2026-12-30T07:21:12+01:00"
   },
   {
    "step": "fetch week load",
-   "t_s": 51.8,
+   "t_s": 34.9,
    "returncode": 0
   },
   {
    "step": "fetch gas",
-   "t_s": 59.7,
+   "t_s": 42.5,
    "rc_final": 0,
    "rc_preliminary": 0
   },
   {
    "step": "inputs ok",
-   "t_s": 87.6,
+   "t_s": 69.4,
    "weather_run": "20261230_03"
   },
   {
    "step": "features",
-   "t_s": 87.6,
+   "t_s": 69.4,
    "n_days": 430
   },
   {
    "step": "input missing",
-   "t_s": 87.9,
+   "t_s": 69.7,
    "reason": "target 2026-12-31 has incomplete inputs: week load"
   },
   {
-   "step": "R0 wait",
-   "t_s": 87.9,
-   "final_attempt": false
+   "step": "submitted ensemble point",
+   "t_s": 69.8,
+   "response": "{'submission_id': 315485, 'submission_ids': [315485], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-30T06:21:5",
+   "fallback_from": "D-1_07"
+  },
+  {
+   "step": "submitted ensemble quantile",
+   "t_s": 69.9,
+   "response": "{'submission_id': 315486, 'submission_ids': [315486], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-30T06:21:5",
+   "fallback_from": "D-1_07"
+  },
+  {
+   "step": "submitted sqra point",
+   "t_s": 70.1,
+   "response": "{'submission_id': 315487, 'submission_ids': [315487], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-30T06:21:5",
+   "fallback_from": "D-1_07"
+  },
+  {
+   "step": "submitted sqra quantile",
+   "t_s": 70.2,
+   "response": "{'submission_id': 315488, 'submission_ids': [315488], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-30T06:21:5",
+   "fallback_from": "D-1_07"
+  },
+  {
+   "step": "submitted nn point",
+   "t_s": 70.3,
+   "response": "{'submission_id': 315489, 'submission_ids': [315489], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-30T06:21:5",
+   "fallback_from": "D-1_07"
+  },
+  {
+   "step": "submitted nn quantile",
+   "t_s": 70.4,
+   "response": "{'submission_id': 315490, 'submission_ids': [315490], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-30T06:21:5",
+   "fallback_from": "D-1_07"
+  },
+  {
+   "step": "R0 fallback",
+   "t_s": 70.4,
+   "reason": "target 2026-12-31 has incomplete inputs: week load",
+   "used": {
+    "ensemble point": "D-1_07",
+    "ensemble quantile": "D-1_07",
+    "sqra point": "D-1_07",
+    "sqra quantile": "D-1_07",
+    "nn point": "D-1_07",
+    "nn quantile": "D-1_07"
+   },
+   "failed": []
   }
  ],
  "flags": [
-  "target 2026-12-31 has incomplete inputs: week load: nothing submitted, waiting for the retry"
+  "R0: target 2026-12-31 has incomplete inputs: week load; submitted the payloads of D-1_07 (ensemble point, ensemble quantile, nn point, nn quantile, sqra point, sqra quantile)"
  ]
 }
