@@ -10,86 +10,131 @@
   },
   {
    "step": "fetch prices",
-   "t_s": 20.6,
+   "t_s": 20.7,
    "returncode": 0
   },
   {
    "step": "fetch ICON-D2 (DWD)",
    "t_s": 21.7,
    "returncode": 0,
-   "fetched_at": "2026-12-30T11:21:08+01:00"
+   "fetched_at": "2026-12-30T11:31:11+01:00"
   },
   {
    "step": "fetch day-ahead load",
-   "t_s": 116.0,
+   "t_s": 134.9,
    "returncodes": {
     "DE_LU": 0,
     "FR": 0,
     "NL": 0,
     "AT": 0
    },
-   "fetched_at": "2026-12-30T11:22:43+01:00"
+   "fetched_at": "2026-12-30T11:33:04+01:00"
   },
   {
    "step": "fetch MaxBex",
-   "t_s": 120.9,
+   "t_s": 139.7,
    "returncode": 0,
-   "fetched_at": "2026-12-30T11:22:48+01:00",
+   "fetched_at": "2026-12-30T11:33:09+01:00",
    "delivery_day": "2026-12-31",
    "complete": true
   },
   {
    "step": "fetch EXAA",
-   "t_s": 139.5,
+   "t_s": 177.2,
    "returncode": 0,
-   "fetched_at": "2026-12-30T11:23:06+01:00",
+   "fetched_at": "2026-12-30T11:33:46+01:00",
    "delivery_day": "2026-12-31",
    "complete": false
   },
   {
    "step": "fetch week load",
-   "t_s": 157.6,
+   "t_s": 197.0,
    "returncode": 0
   },
   {
    "step": "fetch gas",
-   "t_s": 165.3,
+   "t_s": 205.1,
    "rc_final": 0,
    "rc_preliminary": 0
   },
   {
    "step": "R1 week load",
-   "t_s": 208.0,
+   "t_s": 246.7,
    "model": "without week load"
   },
   {
    "step": "inputs ok",
-   "t_s": 208.7,
+   "t_s": 247.3,
    "weather_run": "20261230_06"
   },
   {
    "step": "features",
-   "t_s": 208.7,
+   "t_s": 247.3,
    "n_days": 430
   },
   {
    "step": "EXAA check",
-   "t_s": 208.7,
+   "t_s": 247.3,
    "target_complete": false
   },
   {
    "step": "input missing",
-   "t_s": 208.7,
+   "t_s": 247.3,
    "reason": "EXAA of 2026-12-31 missing"
   },
   {
-   "step": "R0 wait",
-   "t_s": 208.7,
-   "final_attempt": false
+   "step": "submitted ensemble point",
+   "t_s": 247.5,
+   "response": "{'submission_id': 316961, 'submission_ids': [316961], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-30T10:34:5",
+   "fallback_from": "D-1_11"
+  },
+  {
+   "step": "submitted ensemble quantile",
+   "t_s": 247.5,
+   "response": "{'submission_id': 316962, 'submission_ids': [316962], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-30T10:34:5",
+   "fallback_from": "D-1_11"
+  },
+  {
+   "step": "submitted sqra point",
+   "t_s": 247.7,
+   "response": "{'submission_id': 316963, 'submission_ids': [316963], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-30T10:34:5",
+   "fallback_from": "D-1_11"
+  },
+  {
+   "step": "submitted sqra quantile",
+   "t_s": 247.8,
+   "response": "{'submission_id': 316964, 'submission_ids': [316964], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-30T10:34:5",
+   "fallback_from": "D-1_11"
+  },
+  {
+   "step": "submitted nn point",
+   "t_s": 247.9,
+   "response": "{'submission_id': 316965, 'submission_ids': [316965], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-30T10:34:5",
+   "fallback_from": "D-1_11"
+  },
+  {
+   "step": "submitted nn quantile",
+   "t_s": 248.0,
+   "response": "{'submission_id': 316966, 'submission_ids': [316966], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-30T10:34:5",
+   "fallback_from": "D-1_11"
+  },
+  {
+   "step": "R0 fallback",
+   "t_s": 248.0,
+   "reason": "EXAA of 2026-12-31 missing",
+   "used": {
+    "ensemble point": "D-1_11",
+    "ensemble quantile": "D-1_11",
+    "sqra point": "D-1_11",
+    "sqra quantile": "D-1_11",
+    "nn point": "D-1_11",
+    "nn quantile": "D-1_11"
+   },
+   "failed": []
   }
  ],
  "flags": [
   "R1: week load of 2026-12-31 missing at the training, models without week load",
-  "EXAA of 2026-12-31 missing: nothing submitted, waiting for the retry"
+  "R0: EXAA of 2026-12-31 missing; submitted the payloads of D-1_11 (ensemble point, ensemble quantile, nn point, nn quantile, sqra point, sqra quantile)"
  ]
 }
