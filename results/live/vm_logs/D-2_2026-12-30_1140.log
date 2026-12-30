@@ -1,0 +1,48 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261230024006
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-2 -Retry -Submit
+Process ID: 4592
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-30 11:40, cutoff D-2, submit=True, prefit=False, prepare=False, finalize=False, jobs=2, waited for the lock 0 s
+code version c64f75f1
+..............................................................                                                   [100%]
+62 passed in 38.59s
+dout_days': 28, 'epochs': 30, 'half_life': None, 'conformal': False, 'loss': 'mse', 'dwind': True, 'bias_shift': True, '
+cq_blocks': '', 'cq_asym': False, 'evening': False, 'peak': False, 'amp_scale': False, 'level_shrink': False, 'peak_weig
+ht': 0.0}, 'seeds': [0, 1, 2, 3, 4], 'fit_s': 49.5, 'best_epochs': [29, 8, 26, 6, 14], 'n_train_rows': 34944, 'seed_sd_m
+ean': 11.17}
+  2027-01-01  15.9s
+[  126.5s] NN {'q_mean': 54.28, 'width95': 328.95, 'source': 'fitted now', 'config_from': 'D-2', 'config': {'hidden': (1
+28, 64), 'dropout': 0.0, 'weight_decay': 0.001, 'target': 'level', 'level': 'd', 'trend': True, 'gas': 'level', 'holdout
+': 'last', 'holdout_days': 28, 'epochs': 30, 'half_life': None, 'conformal': True, 'loss': 'pinball', 'dwind': True, 'bi
+as_shift': False, 'cq_blocks': '', 'cq_asym': False, 'evening': False, 'peak': False, 'amp_scale': False, 'level_shrink'
+: False, 'peak_weight': 0.0}, 'seeds': [0, 1, 2, 3, 4], 'fit_s': 15.9, 'best_epochs': [5, 9, 9, 6, 6], 'n_train_rows': 3
+4944, 'seed_sd_mean': 11.82}
+[  127.0s] payloads {'deadline_point': '2026-12-30 12:00:00+01:00', 'deadline_quantile': '2026-12-30 12:00:00+01:00', 'q
+uantiles': [0.025, 0.25, 0.5, 0.75, 0.975]}
+[  127.1s] submitted nn point {'response': "{'submission_id': 317036, 'submission_ids': [317036], 'status': 'pending', '
+message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-30T10:
+42:5"}
+[  127.3s] submitted nn quantile {'response': "{'submission_id': 317037, 'submission_ids': [317037], 'status': 'pending'
+, 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-30T
+10:42:5"}
+FLAGS: ['EXAA of 2026-12-31 missing: fallback NN without EXAA, no SQRA/ensemble', 'NN point: prefit model does not match
+ (config or training rows); fit now', 'NN quantile: prefit model does not match (config or training rows); fit now']
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261230024258
+**********************
