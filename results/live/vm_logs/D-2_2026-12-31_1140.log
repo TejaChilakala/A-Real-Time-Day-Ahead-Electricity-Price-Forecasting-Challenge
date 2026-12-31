@@ -1,0 +1,48 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261231024006
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-2 -Retry -Submit
+Process ID: 3544
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2026-12-31 11:40, cutoff D-2, submit=True, prefit=False, prepare=False, finalize=False, jobs=2, waited for the lock 0 s
+code version e6dc8b3b
+..............................................................                                                   [100%]
+62 passed in 37.68s
+ 'cq_blocks': '', 'cq_asym': False, 'evening': False, 'peak': False, 'amp_scale': False, 'level_shrink': False, 'peak_we
+ight': 0.0}, 'seeds': [0, 1, 2, 3, 4], 'fit_s': 67.7, 'best_epochs': [38, 26, 24, 12, 24], 'n_train_rows': 34944, 'seed_
+sd_mean': 4.74}
+  2027-01-02  14.3s
+[  156.0s] NN {'q_mean': 131.71, 'width95': 259.77, 'source': 'fitted now', 'config_from': 'D-2', 'config': {'hidden': (
+128, 64), 'dropout': 0.0, 'weight_decay': 0.001, 'target': 'level', 'level': 'd', 'trend': True, 'gas': 'level', 'holdou
+t': 'last', 'holdout_days': 28, 'epochs': 30, 'half_life': None, 'conformal': True, 'loss': 'pinball', 'dwind': True, 'b
+ias_shift': False, 'cq_blocks': '', 'cq_asym': False, 'evening': False, 'peak': False, 'amp_scale': False, 'level_shrink
+': False, 'peak_weight': 0.0}, 'seeds': [0, 1, 2, 3, 4], 'fit_s': 14.4, 'best_epochs': [5, 11, 3, 6, 5], 'n_train_rows':
+ 34944, 'seed_sd_mean': 15.17}
+[  156.5s] payloads {'deadline_point': '2026-12-31 12:00:00+01:00', 'deadline_quantile': '2026-12-31 12:00:00+01:00', 'q
+uantiles': [0.025, 0.25, 0.5, 0.75, 0.975]}
+[  156.6s] submitted nn point {'response': "{'submission_id': 321719, 'submission_ids': [321719], 'status': 'pending', '
+message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-31T10:
+43:2"}
+[  156.7s] submitted nn quantile {'response': "{'submission_id': 321720, 'submission_ids': [321720], 'status': 'pending'
+, 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2026-12-31T
+10:43:2"}
+FLAGS: ['EXAA fetch failed', 'EXAA of 2027-01-01 missing: fallback NN without EXAA, no SQRA/ensemble', 'NN point: prefit
+ model does not match (config or training rows); fit now', 'NN quantile: prefit model does not match (config or training
+ rows); fit now']
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261231024325
+**********************
