@@ -207,8 +207,6 @@ def fetch_series(name: str, start_day: str, end_day: str, refresh: bool) -> pd.D
             ea.archive_xml(text, path)
         frames.append(ea.parse_timeseries(text, "price.amount"))
     df = pd.concat(frames, ignore_index=True)
-    if df.empty:
-        return df
     # Nur angeforderte Liefertage, Duplikate an Chunk-Grenzen entfernen.
     df = df[(df.timestamp_utc >= a) & (df.timestamp_utc < b)]
     df = df.drop_duplicates(["timestamp_utc", "resolution_min"], keep="last")

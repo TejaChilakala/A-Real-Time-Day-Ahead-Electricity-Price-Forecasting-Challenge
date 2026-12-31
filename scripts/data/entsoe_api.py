@@ -96,11 +96,14 @@ def parse_timeseries(text: str | None, value_tag: str) -> pd.DataFrame:
     timestamp_utc, value, resolution_min, ts_id, sequence, business_type.
     """
     cols = ["timestamp_utc", "value", "resolution_min", "ts_id", "sequence", "business_type"]
+    # typed: an untyped empty month chunk turned timestamp_utc into object when joined with a filled one, and the fetch
+    # crashed (31.12.2026: no EXAA and load data for January yet)
+    empty = pd.DataFrame(columns=cols).astype({"timestamp_utc": "datetime64[ns, UTC]", "value": float, "resolution_min": int})
     if not text:
-        return pd.DataFrame(columns=cols)
+        return empty
     root = _strip_ns(ET.fromstring(text))
     if root.tag == "Acknowledgement_MarketDocument":
-        return pd.DataFrame(columns=cols)
+        return empty
     rows = []
     for ts in root.iter("TimeSeries"):
         ts_id = ts.findtext("mRID", "")
@@ -127,9 +130,10 @@ def parse_timeseries(text: str | None, value_tag: str) -> pd.DataFrame:
             else:
                 for pos, val in points.items():
                     rows.append((start + (pos - 1) * step, val, _RES_MIN[res], ts_id, seq, btype))
+    if not rows:
+        return empty
     df = pd.DataFrame(rows, columns=cols)
-    if not df.empty:
-        df["timestamp_utc"] = pd.to_datetime(df["timestamp_utc"], utc=True)
+    df["timestamp_utc"] = pd.to_datetime(df["timestamp_utc"], utc=True)
     return df
 
 

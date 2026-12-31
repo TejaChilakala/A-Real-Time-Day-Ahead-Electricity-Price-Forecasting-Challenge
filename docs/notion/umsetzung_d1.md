@@ -1153,6 +1153,10 @@ Kopie von 07 9,50; ohne Wochenlast 09: 10,67, 10: 8,52, 11: 8,22, 12: 5,29; mit 
 - **Wirkung der Korrektur** (Branch `claude/clever-cray-xtv8d4`: `scripts/analysis/nn_d1_12_calendar_check.py` → `reports/nn_tuning/D-1_12_calendar_check.json`, Fehlerkorrektur, keine
   Auswahlregel): Quantil-NN Pinball Herbst (n = 91) 4,279 → 4,275, Dezember (n = 27) 6,66 → 6,49 (+2,6 %); Punkt-NN RMSE Herbst
   18,29 → 18,25, Dezember 24,37 → 24,00 (+1,5 %). Alle 95-%-Intervalle enthalten 0. Die Backtests in 5.9–5.14 nutzen noch den alten Kalender.
+- **Absturz am Monatswechsel (31.12.):** Der Abruf lädt je Kalendermonat. Für Januar hatte ENTSO-E noch keine EXAA-Preise und keine Last;
+  der leere Teil machte aus der Zeitspalte Text, und der Abruf brach ab („EXAA fetch failed“, Last: `Can only use .dt accessor`). Folge am 31.12.:
+  D-2 2 von 6, D-1_11 Kopie von D-1_10 (Day-Ahead-Last fehlte), D-1_12 Kopie von D-1_11. Behoben in `scripts/data/entsoe_api.py`
+  (`parse_timeseries` liefert leere Tabellen mit festen Datentypen), Test `test_fetch_survives_a_month_without_data` (scheitert ohne die Korrektur).
 
 ## 8. Limitationen
 
