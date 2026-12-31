@@ -1,0 +1,5 @@
+{
+  "fallback_from": "D-1_11",
+  "fallback_reason": "EXAA of 2027-01-01 missing",
+  "source_file": "results\\live\\D-1_11\\2027-01-01\\payload_sqra_point.json"
+}
