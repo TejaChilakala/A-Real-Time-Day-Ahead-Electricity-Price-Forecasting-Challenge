@@ -49,28 +49,33 @@ def exaa_canonical() -> pd.DataFrame:
     return m
 
 
+# Weekdays without an EXAA 10:15 auction. 2026 and 2027: official EXAA trading calendars (exaa.at, read 29.12.2026);
+# Epiphany, Corpus Christi and 8 December are trading days there. 2025: calendar no longer online, same rule applied and
+# 26.12. (a Friday in 2025) taken as closed (ASSUMPTION).
+EXAA_CLOSED = {
+    2025: "01-01 04-18 04-21 05-01 05-29 06-09 12-24 12-25 12-26 12-31",
+    2026: "01-01 04-03 04-06 05-01 05-14 05-25 10-26 12-24 12-25 12-31",
+    2027: "01-01 03-29 05-06 05-17 10-26 12-24 12-31",
+}
+
+
 def auction_age(days) -> np.ndarray:
     """Days between the EXAA auction that cleared each delivery day and the delivery day itself (D-1_12, 15.12.2026).
 
-    EXAA auctions on working days only (docs/notion/datenquellen.md: "werktags", Friday clears Saturday to Monday);
-    Austrian public holidays as non-working days follow datenquellen.md section 14 (holidays AT for EXAA gaps). Rule used here (ASSUMPTION, not checked against the EXAA
-    trading calendar): delivery day D is cleared by the latest Austrian working day <= D-1, i.e. the working day
-    before a holiday also clears every day up to the next working day. 24.12. and 31.12. count as working days.
-    Typical values: Tue-Sat 1, Sun 2, Mon 3; e.g. Sun 27.12.2026 4 (auction Thu 24.12.).
+    Delivery day D is cleared by the latest EXAA trading day <= D-1 (Mon-Fri without EXAA_CLOSED). Until 29.12.2026 the
+    Austrian public holidays were used instead, which was wrong for 24.12., 31.12., Good Friday, 06.01., Corpus Christi and
+    08.12. Typical values: Tue-Sat 1, Sun 2, Mon 3; e.g. Mon 28.12.2026 5 (auction Wed 23.12.).
     """
-    import holidays
-
+    closed = {pd.Timestamp(f"{y}-{md}") for y, x in EXAA_CLOSED.items() for md in x.split()}
     days = pd.DatetimeIndex(days).normalize()
-    if len(days) == 0:
-        return np.zeros(0, dtype=float)
-    years = range(days.min().year - 1, days.max().year + 1)
-    at = holidays.Austria(years=years)
+    if len(days) and not {*days.year, *(days - pd.Timedelta(days=1)).year} <= EXAA_CLOSED.keys():
+        raise ValueError(f"no EXAA trading calendar for {days.min().date()} to {days.max().date()}")
     out = np.empty(len(days), dtype=float)
     cache: dict = {}
     for i, d in enumerate(days):
         if d not in cache:
             a = d - pd.Timedelta(days=1)
-            while a.dayofweek >= 5 or a.date() in at:
+            while a.dayofweek >= 5 or a in closed:
                 a -= pd.Timedelta(days=1)
             cache[d] = float((d - a).days)
         out[i] = cache[d]

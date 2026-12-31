@@ -181,6 +181,15 @@ def fetch_weather(script: str, start: str, end: str, log: Log, serial: tuple[str
     return rc
 
 
+def exaa_source(day: pd.Timestamp) -> str | None:
+    """Where the stored EXAA prices of a delivery day come from: "entsoe", "exaa.at" (backup) or None (no prices)."""
+    p = pd.read_csv(fx.EXAA_CSV)
+    p = p[p.timestamp_berlin.str[:10] == str(day.date())]
+    if p.empty:
+        return None
+    return str(p["source"].iloc[0]) if "source" in p.columns else "entsoe"
+
+
 def fetch_exaa(run: pd.Timestamp, log: Log) -> None:
     """EXAA prices up to delivery day R+1 (auction 10:15 on R); logs the fetch time and the completeness of R+1,
     so the ENTSO-E publication time of EXAA (not measured so far) is documented by the live runs."""
@@ -191,9 +200,11 @@ def fetch_exaa(run: pd.Timestamp, log: Log) -> None:
     nxt = run + pd.Timedelta(days=1)
     ok = bool(nxt in m.index and np.isfinite(m.loc[nxt].to_numpy(float)).all())
     log.step("fetch EXAA", returncode=rc, fetched_at=datetime.now(BERLIN).isoformat(timespec="seconds"),
-             delivery_day=str(nxt.date()), complete=ok)
+             delivery_day=str(nxt.date()), complete=ok, source=(src := exaa_source(nxt)))
     if rc:
         log.flags.append("EXAA fetch failed")
+    if ok and src == "exaa.at":
+        log.flags.append(f"EXAA of {nxt.date()} missing at ENTSO-E, taken from exaa.at")
 
 
 def fetch(run: pd.Timestamp, log: Log, cutoff: str = "D-3") -> None:
