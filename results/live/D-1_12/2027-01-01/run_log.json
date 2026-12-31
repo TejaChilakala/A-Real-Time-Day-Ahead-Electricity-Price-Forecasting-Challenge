@@ -1,0 +1,97 @@
+{
+ "steps": [
+  {
+   "step": "start",
+   "t_s": 0.0,
+   "cutoff": "D-1_12",
+   "run_date": "2026-12-31",
+   "target": "2027-01-01",
+   "jobs": 2
+  },
+  {
+   "step": "fetch prices",
+   "t_s": 18.9,
+   "returncode": 0
+  },
+  {
+   "step": "fetch ICON-D2 (DWD)",
+   "t_s": 19.9,
+   "returncode": 0,
+   "fetched_at": "2026-12-31T11:21:05+01:00"
+  },
+  {
+   "step": "fetch day-ahead load",
+   "t_s": 177.0,
+   "returncodes": {
+    "DE_LU": 0,
+    "FR": 0,
+    "NL": 0,
+    "AT": 0
+   },
+   "fetched_at": "2026-12-31T11:23:42+01:00"
+  },
+  {
+   "step": "fetch MaxBex",
+   "t_s": 181.9,
+   "returncode": 0,
+   "fetched_at": "2026-12-31T11:23:47+01:00",
+   "delivery_day": "2027-01-01",
+   "complete": true
+  },
+  {
+   "step": "fetch EXAA",
+   "t_s": 218.3,
+   "returncode": 1,
+   "fetched_at": "2026-12-31T11:24:23+01:00",
+   "delivery_day": "2027-01-01",
+   "complete": false
+  },
+  {
+   "step": "fetch week load",
+   "t_s": 251.6,
+   "returncode": 0
+  },
+  {
+   "step": "fetch gas",
+   "t_s": 261.0,
+   "rc_final": 0,
+   "rc_preliminary": 0
+  },
+  {
+   "step": "R1 week load",
+   "t_s": 301.7,
+   "model": "without week load"
+  },
+  {
+   "step": "inputs ok",
+   "t_s": 302.3,
+   "weather_run": "20261231_06"
+  },
+  {
+   "step": "features",
+   "t_s": 302.3,
+   "n_days": 431
+  },
+  {
+   "step": "EXAA check",
+   "t_s": 302.3,
+   "target_complete": false
+  },
+  {
+   "step": "input missing",
+   "t_s": 302.3,
+   "reason": "EXAA of 2027-01-01 missing"
+  },
+  {
+   "step": "R0 wait",
+   "t_s": 302.3,
+   "final_attempt": false
+  }
+ ],
+ "flags": [
+  "EXAA fetch failed",
+  "R1: week load of 2027-01-01 missing at the training, models without week load",
+  "R2: day_load of 2027-01-01 missing, filled with 2026-12-31 (192 values)",
+  "EXAA of 2027-01-01 missing: nothing submitted, waiting for the retry"
+ ]
+}
