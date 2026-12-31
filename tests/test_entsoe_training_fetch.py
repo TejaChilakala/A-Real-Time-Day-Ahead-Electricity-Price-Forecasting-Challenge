@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "data"))
 import entsoe_api as ea  # noqa: E402
@@ -140,3 +141,26 @@ def test_week_values_at_23h_belong_to_next_day():
     df = pd.DataFrame({"timestamp_utc": ts, "timestamp_berlin": ts.tz_convert("Europe/Berlin"),
                        "resolution_min": [1440, 1440, 15]})
     assert fl.delivery_day(df).tolist() == ["2025-10-27", "2025-11-01", "2025-10-01"]
+
+
+# --- month boundary (31.12.2026): ENTSO-E has data for December but none for January yet ---
+
+DEC = """<Publication_MarketDocument><TimeSeries><mRID>1</mRID><businessType>A62</businessType><curveType>A03</curveType>
+<classificationSequence_AttributeInstanceComponent.position>2</classificationSequence_AttributeInstanceComponent.position>
+<Period><timeInterval><start>2026-12-30T23:00Z</start><end>2026-12-31T23:00Z</end></timeInterval><resolution>PT15M</resolution>
+<Point><position>1</position><{tag}>50.0</{tag}></Point></Period></TimeSeries></Publication_MarketDocument>"""
+
+
+@pytest.mark.parametrize("december", [True, False])
+def test_fetch_survives_a_month_without_data(tmp_path, monkeypatch, december):
+    import fetch_entsoe_load as fel
+    import fetch_entsoe_prices as fep
+    for mod, tag, name in ((fep, "price.amount", "exaa"), (fel, "quantity", "day_DE_LU")):
+        monkeypatch.setattr(mod, "OUT", tmp_path)
+        monkeypatch.setattr(mod.ea, "get_xml", lambda p, tag=tag: DEC.replace("{tag}", tag)
+                            if december and p["periodStart"].startswith("202612") and p["periodStart"] < "202612312300" else None)
+        df = mod.fetch_series(name, "2026-12-31", "2027-01-01", False)
+        assert len(df) == (96 if december else 0)
+        if mod is fep:
+            assert fep.coverage(df, "2026-12-31", "2027-01-01", name)["days_missing"] == (
+                ["2027-01-01"] if december else ["2026-12-31", "2027-01-01"])
