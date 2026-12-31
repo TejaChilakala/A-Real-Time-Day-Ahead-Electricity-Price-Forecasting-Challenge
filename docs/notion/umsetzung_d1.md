@@ -1126,14 +1126,14 @@ Kopie von 07 9,50; ohne Wochenlast 09: 10,67, 10: 8,52, 11: 8,22, 12: 5,29; mit 
 
 **Für die Auswertung:** R1-Tage kennzeichnen (Flag `R1:` im `run_log.json`).
 
-### 7.12 EXAA-Preise fehlen bei ENTSO-E (28./29.12.2026; Ersatzquelle und Kalenderkorrektur gebaut, noch nicht auf `main`)
+### 7.12 EXAA-Preise fehlen bei ENTSO-E (28./29.12.2026; Ersatzquelle und Kalenderkorrektur auf `main` seit 31.12.)
 
 - **Befund:** Für die Liefertage 29. und 30.12. liefert ENTSO-E keine EXAA-Preise (sequence 2), auch am Folgetag nicht
   (`manifest_prices.json`, Abruf 29.12. 11:41: `days_missing` 29. und 30.12.). SDAC kommt normal. An den 20 Lauftagen
   08.–27.12. war EXAA in D-2 und D-1_12 immer vollständig.
 - **Die Auktionen fanden statt:** EXAA zeigt auf der eigenen Seite alle 96 Viertelstunden für DE (Auktionstage 28. und 29.12.,
   Tagesmittel Base 58,70 und 78,79 €/MWh). Die Lücke liegt also zwischen EXAA und ENTSO-E, nicht am Markt; Ursache unbekannt.
-- **Folge:** D-2 am 28. und 29.12. je 2 von 6 Einreichungen (NN ohne EXAA um 11:40, Regel 10.3n), D-1_12 an beiden Tagen
+- **Folge:** D-2 am 28., 29. und 30.12. je 2 von 6 Einreichungen (NN ohne EXAA um 11:40, Regel 10.3n), D-1_12 an diesen Tagen
   6 von 6 als Kopie von D-1_11 (R0).
 - **Ersatzquelle exaa.at** (`scripts/data/fetch_entsoe_prices.py`, Tests `tests/test_exaa_site_fill.py`): Jeder EXAA-Abruf sichert die auf
   `https://www.exaa.at/data/trading-results` angebotenen Liefertage (am 29.12. zwei) als Auktionstag + 96 Preise unter
@@ -1150,7 +1150,7 @@ Kopie von 07 9,50; ohne Wochenlast 09: 10,67, 10: 8,52, 11: 8,22, 12: 5,29; mit 
   österreichischen Feiertage: keine Auktion am Karfreitag, 24.12. und 31.12., dafür am 06.01., 04.06. und 08.12.2026 eine. Für 2025 ist der
   Kalender nicht mehr online, gleiche Regel, 26.12.2025 als geschlossen angenommen. Vorher falsch: Liefertag 09.12. galt als alt, war
   aber frisch; 25.12. und 01.01. galten als frisch, sind aber 2 Tage alt; 07.01. galt als alt, ist aber frisch.
-- **Wirkung der Korrektur** (`scripts/analysis/nn_d1_12_calendar_check.py` → `reports/nn_tuning/D-1_12_calendar_check.json`, Fehlerkorrektur, keine
+- **Wirkung der Korrektur** (Branch `claude/clever-cray-xtv8d4`: `scripts/analysis/nn_d1_12_calendar_check.py` → `reports/nn_tuning/D-1_12_calendar_check.json`, Fehlerkorrektur, keine
   Auswahlregel): Quantil-NN Pinball Herbst (n = 91) 4,279 → 4,275, Dezember (n = 27) 6,66 → 6,49 (+2,6 %); Punkt-NN RMSE Herbst
   18,29 → 18,25, Dezember 24,37 → 24,00 (+1,5 %). Alle 95-%-Intervalle enthalten 0. Die Backtests in 5.9–5.14 nutzen noch den alten Kalender.
 
