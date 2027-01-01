@@ -1,0 +1,97 @@
+{
+ "steps": [
+  {
+   "step": "start",
+   "t_s": 0.0,
+   "cutoff": "D-1_12",
+   "run_date": "2027-01-01",
+   "target": "2027-01-02",
+   "jobs": 2
+  },
+  {
+   "step": "fetch prices",
+   "t_s": 30.8,
+   "returncode": 0
+  },
+  {
+   "step": "fetch ICON-D2 (DWD)",
+   "t_s": 31.8,
+   "returncode": 0,
+   "fetched_at": "2027-01-01T11:21:17+01:00"
+  },
+  {
+   "step": "fetch day-ahead load",
+   "t_s": 172.3,
+   "returncodes": {
+    "DE_LU": 0,
+    "FR": 0,
+    "NL": 0,
+    "AT": 0
+   },
+   "fetched_at": "2027-01-01T11:23:38+01:00"
+  },
+  {
+   "step": "fetch MaxBex",
+   "t_s": 177.2,
+   "returncode": 0,
+   "fetched_at": "2027-01-01T11:23:42+01:00",
+   "delivery_day": "2027-01-02",
+   "complete": true
+  },
+  {
+   "step": "fetch EXAA",
+   "t_s": 232.0,
+   "returncode": 0,
+   "fetched_at": "2027-01-01T11:24:37+01:00",
+   "delivery_day": "2027-01-02",
+   "complete": true,
+   "source": "exaa.at"
+  },
+  {
+   "step": "fetch week load",
+   "t_s": 273.0,
+   "returncode": 0
+  },
+  {
+   "step": "fetch gas",
+   "t_s": 281.7,
+   "rc_final": 0,
+   "rc_preliminary": 0
+  },
+  {
+   "step": "R1 week load",
+   "t_s": 322.2,
+   "model": "without week load"
+  },
+  {
+   "step": "inputs ok",
+   "t_s": 322.9,
+   "weather_run": "20270101_06"
+  },
+  {
+   "step": "features",
+   "t_s": 322.9,
+   "n_days": 432
+  },
+  {
+   "step": "EXAA check",
+   "t_s": 322.9,
+   "target_complete": true
+  },
+  {
+   "step": "input missing",
+   "t_s": 323.3,
+   "reason": "target 2027-01-02 has incomplete inputs: day-ahead load"
+  },
+  {
+   "step": "R0 wait",
+   "t_s": 323.3,
+   "final_attempt": false
+  }
+ ],
+ "flags": [
+  "EXAA of 2027-01-02 missing at ENTSO-E, taken from exaa.at",
+  "R1: week load of 2027-01-02 missing at the training, models without week load",
+  "target 2027-01-02 has incomplete inputs: day-ahead load: nothing submitted, waiting for the retry"
+ ]
+}
