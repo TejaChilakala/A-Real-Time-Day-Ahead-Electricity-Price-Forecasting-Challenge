@@ -1,0 +1,51 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261231173003
+Username: KIT\ukgmb
+RunAs User: KIT\ukgmb
+Configuration Name: 
+Machine: IIP-VCOMP125 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Users\ukgmb\documents\dayahead\scripts\live\run_cutoff.ps1 -Cutoff D-2 -Prefit
+Process ID: 2696
+PSVersion: 5.1.26100.32522
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.32522
+BuildVersion: 10.0.26100.32522
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Berlin time 2027-01-01 02:30, cutoff D-2, submit=False, prefit=True, prepare=False, finalize=False, jobs=2, waited for the lock 0 s
+code version a909c53c
+..............................................................                                                   [100%]
+62 passed in 41.12s
+appended 22 preliminary rows to C:\Users\ukgmb\Documents\dayahead\data\training\gas_the\preliminary_log.csv
+[   45.6s] fetch (prefit) {'prices': 0, 'gas_final': 0, 'gas_preliminary': 0}
+[   48.3s] features {'n_days': 452}
+[   48.6s] history {'calib_days': 60, 'missing': 3}
+  2026-12-31  LARS  67.2s
+  clipped 18 LEAR forecasts (window 56, 2026-12-31)
+  2026-12-30  LARS  67.9s
+  clipped 4 LEAR forecasts (window 56, 2026-12-30)
+  2027-01-01  LARS  66.6s
+  clipped 1 LEAR forecasts (window 56, 2027-01-01)
+  2026-12-30  LARS  107.1s
+  clipped 3 LEAR forecasts (window 112, 2026-12-30)
+  2026-12-31  LARS  107.5s
+  clipped 4 LEAR forecasts (window 112, 2026-12-31)
+  2027-01-01  LARS  108.0s
+  clipped 7 LEAR forecasts (window 112, 2027-01-01)
+  2026-12-30  LARS  874.7s
+  2026-12-31  LARS  874.8s
+  2027-01-01  LARS  845.5s
+[ 2013.4s] backfill done {'days': 3, 'sklearn_convergence_warnings': 5022}
+[ 2917.6s] prefit LEAR {'windows': [56, 112, 364], 'kept': [], 'seconds': 902.0}
+[ 2992.0s] prefit NN point {'seconds': 74.4, 'best_epochs': [20, 32, 30, 29, 34], 'n_train_rows': 34944}
+[ 3001.0s] prefit NN quantile {'seconds': 9.0, 'best_epochs': [1, 1, 1, 2, 1], 'n_train_rows': 34944}
+FLAGS: none
+live_cutoff exit code 0
+**********************
+Windows PowerShell transcript end
+End time: 20261231182051
+**********************
