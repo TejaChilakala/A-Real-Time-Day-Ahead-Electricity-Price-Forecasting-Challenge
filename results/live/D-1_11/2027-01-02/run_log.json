@@ -10,73 +10,118 @@
   },
   {
    "step": "fetch prices",
-   "t_s": 38.1,
+   "t_s": 27.1,
    "returncode": 0
   },
   {
    "step": "fetch ICON-D2 (DWD)",
-   "t_s": 39.1,
+   "t_s": 28.1,
    "returncode": 0,
-   "fetched_at": "2027-01-01T10:31:28+01:00"
+   "fetched_at": "2027-01-01T10:46:17+01:00"
   },
   {
    "step": "fetch day-ahead load",
-   "t_s": 180.3,
+   "t_s": 196.8,
    "returncodes": {
     "DE_LU": 0,
     "FR": 0,
     "NL": 0,
     "AT": 0
    },
-   "fetched_at": "2027-01-01T10:33:49+01:00"
+   "fetched_at": "2027-01-01T10:49:06+01:00"
   },
   {
    "step": "fetch MaxBex",
-   "t_s": 185.2,
+   "t_s": 201.6,
    "returncode": 0,
-   "fetched_at": "2027-01-01T10:33:54+01:00",
+   "fetched_at": "2027-01-01T10:49:11+01:00",
    "delivery_day": "2027-01-02",
    "complete": true
   },
   {
    "step": "fetch week load",
-   "t_s": 219.0,
+   "t_s": 239.2,
    "returncode": 0
   },
   {
    "step": "fetch gas",
-   "t_s": 228.7,
+   "t_s": 247.8,
    "rc_final": 0,
    "rc_preliminary": 0
   },
   {
    "step": "R1 week load",
-   "t_s": 269.8,
+   "t_s": 287.7,
    "model": "without week load"
   },
   {
    "step": "inputs ok",
-   "t_s": 270.4,
+   "t_s": 288.3,
    "weather_run": "20270101_06"
   },
   {
    "step": "features",
-   "t_s": 270.4,
+   "t_s": 288.3,
    "n_days": 432
   },
   {
    "step": "input missing",
-   "t_s": 270.8,
+   "t_s": 288.7,
    "reason": "target 2027-01-02 has incomplete inputs: day-ahead load"
   },
   {
-   "step": "R0 wait",
-   "t_s": 270.8,
-   "final_attempt": false
+   "step": "submitted ensemble point",
+   "t_s": 288.8,
+   "response": "{'submission_id': 325725, 'submission_ids': [325725], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2027-01-01T09:50:3",
+   "fallback_from": "D-1_10"
+  },
+  {
+   "step": "submitted ensemble quantile",
+   "t_s": 288.9,
+   "response": "{'submission_id': 325726, 'submission_ids': [325726], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2027-01-01T09:50:3",
+   "fallback_from": "D-1_10"
+  },
+  {
+   "step": "submitted sqra point",
+   "t_s": 289.0,
+   "response": "{'submission_id': 325727, 'submission_ids': [325727], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2027-01-01T09:50:3",
+   "fallback_from": "D-1_10"
+  },
+  {
+   "step": "submitted sqra quantile",
+   "t_s": 289.2,
+   "response": "{'submission_id': 325728, 'submission_ids': [325728], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2027-01-01T09:50:3",
+   "fallback_from": "D-1_10"
+  },
+  {
+   "step": "submitted nn point",
+   "t_s": 289.3,
+   "response": "{'submission_id': 325729, 'submission_ids': [325729], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2027-01-01T09:50:3",
+   "fallback_from": "D-1_10"
+  },
+  {
+   "step": "submitted nn quantile",
+   "t_s": 289.4,
+   "response": "{'submission_id': 325730, 'submission_ids': [325730], 'status': 'pending', 'message': 'Submission stored and will be evaluated once realized prices are available.', 'submitted_at': '2027-01-01T09:50:3",
+   "fallback_from": "D-1_10"
+  },
+  {
+   "step": "R0 fallback",
+   "t_s": 289.4,
+   "reason": "target 2027-01-02 has incomplete inputs: day-ahead load",
+   "used": {
+    "ensemble point": "D-1_10",
+    "ensemble quantile": "D-1_10",
+    "sqra point": "D-1_10",
+    "sqra quantile": "D-1_10",
+    "nn point": "D-1_10",
+    "nn quantile": "D-1_10"
+   },
+   "failed": []
   }
  ],
  "flags": [
   "R1: week load of 2027-01-02 missing at the training, models without week load",
-  "target 2027-01-02 has incomplete inputs: day-ahead load: nothing submitted, waiting for the retry"
+  "R0: target 2027-01-02 has incomplete inputs: day-ahead load; submitted the payloads of D-1_10 (ensemble point, ensemble quantile, nn point, nn quantile, sqra point, sqra quantile)"
  ]
 }
