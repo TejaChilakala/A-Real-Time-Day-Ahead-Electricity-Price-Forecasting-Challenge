@@ -1,0 +1,5 @@
+{
+  "fallback_from": "D-1_11",
+  "fallback_reason": "target 2027-01-02 has incomplete inputs: day-ahead load",
+  "source_file": "results\\live\\D-1_11\\2027-01-02\\payload_ensemble_point.json"
+}
