@@ -1,0 +1,5 @@
+{
+  "fallback_from": "D-1_07",
+  "fallback_reason": "target 2027-01-03 has incomplete inputs: week load",
+  "source_file": "results\\live\\D-1_07\\2027-01-03\\payload_nn_point.json"
+}
