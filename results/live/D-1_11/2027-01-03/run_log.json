@@ -1,0 +1,82 @@
+{
+ "steps": [
+  {
+   "step": "start",
+   "t_s": 0.0,
+   "cutoff": "D-1_11",
+   "run_date": "2027-01-02",
+   "target": "2027-01-03",
+   "jobs": 2
+  },
+  {
+   "step": "fetch prices",
+   "t_s": 57.3,
+   "returncode": 0
+  },
+  {
+   "step": "fetch ICON-D2 (DWD)",
+   "t_s": 58.3,
+   "returncode": 0,
+   "fetched_at": "2027-01-02T10:31:48+01:00"
+  },
+  {
+   "step": "fetch day-ahead load",
+   "t_s": 234.8,
+   "returncodes": {
+    "DE_LU": 0,
+    "FR": 0,
+    "NL": 0,
+    "AT": 0
+   },
+   "fetched_at": "2027-01-02T10:34:45+01:00"
+  },
+  {
+   "step": "fetch MaxBex",
+   "t_s": 239.7,
+   "returncode": 0,
+   "fetched_at": "2027-01-02T10:34:50+01:00",
+   "delivery_day": "2027-01-03",
+   "complete": true
+  },
+  {
+   "step": "fetch week load",
+   "t_s": 286.2,
+   "returncode": 0
+  },
+  {
+   "step": "fetch gas",
+   "t_s": 295.3,
+   "rc_final": 0,
+   "rc_preliminary": 0
+  },
+  {
+   "step": "R1 week load",
+   "t_s": 337.2,
+   "model": "without week load"
+  },
+  {
+   "step": "inputs ok",
+   "t_s": 337.8,
+   "weather_run": "20270102_06"
+  },
+  {
+   "step": "features",
+   "t_s": 337.8,
+   "n_days": 433
+  },
+  {
+   "step": "input missing",
+   "t_s": 338.2,
+   "reason": "target 2027-01-03 has incomplete inputs: day-ahead load"
+  },
+  {
+   "step": "R0 wait",
+   "t_s": 338.2,
+   "final_attempt": false
+  }
+ ],
+ "flags": [
+  "R1: week load of 2027-01-03 missing at the training, models without week load",
+  "target 2027-01-03 has incomplete inputs: day-ahead load: nothing submitted, waiting for the retry"
+ ]
+}
