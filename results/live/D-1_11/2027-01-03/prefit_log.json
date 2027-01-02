@@ -1,0 +1,107 @@
+{
+ "steps": [
+  {
+   "step": "start",
+   "t_s": 0.0,
+   "cutoff": "D-1_11",
+   "run_date": "2027-01-02",
+   "target": "2027-01-03",
+   "jobs": 2
+  },
+  {
+   "step": "fetch prices",
+   "t_s": 26.4,
+   "returncode": 0
+  },
+  {
+   "step": "fetch ICON-D2 (DWD)",
+   "t_s": 31.6,
+   "returncode": 1,
+   "fetched_at": "2027-01-02T04:15:12+01:00"
+  },
+  {
+   "step": "fetch day-ahead load",
+   "t_s": 223.4,
+   "returncodes": {
+    "DE_LU": 0,
+    "FR": 0,
+    "NL": 0,
+    "AT": 0
+   },
+   "fetched_at": "2027-01-02T04:18:24+01:00"
+  },
+  {
+   "step": "fetch MaxBex",
+   "t_s": 228.1,
+   "returncode": 0,
+   "fetched_at": "2027-01-02T04:18:29+01:00",
+   "delivery_day": "2027-01-03",
+   "complete": false
+  },
+  {
+   "step": "fetch week load",
+   "t_s": 266.7,
+   "returncode": 0
+  },
+  {
+   "step": "fetch gas",
+   "t_s": 275.9,
+   "rc_final": 0,
+   "rc_preliminary": 0
+  },
+  {
+   "step": "R1 week load",
+   "t_s": 313.5,
+   "model": "without week load"
+  },
+  {
+   "step": "features",
+   "t_s": 313.8,
+   "n_days": 432
+  },
+  {
+   "step": "history",
+   "t_s": 314.4,
+   "calib_days": 60,
+   "missing": 0
+  },
+  {
+   "step": "prefit LEAR",
+   "t_s": 1314.1,
+   "windows": [
+    56,
+    112,
+    364
+   ],
+   "kept": [],
+   "seconds": 997.6
+  },
+  {
+   "step": "prefit NN point",
+   "t_s": 1361.7,
+   "seconds": 47.6,
+   "best_epochs": [
+    12,
+    2,
+    23,
+    31,
+    12
+   ],
+   "n_train_rows": 34368
+  },
+  {
+   "step": "prefit NN quantile",
+   "t_s": 1374.3,
+   "seconds": 12.6,
+   "best_epochs": [
+    3,
+    5,
+    5,
+    4,
+    5
+   ],
+   "n_train_rows": 34368
+  }
+ ],
+ "flags": []
+}
